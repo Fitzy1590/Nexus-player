@@ -42,10 +42,11 @@ class Prefs(ctx: Context) {
             voiceBoostDb = sp.getFloat("voice", 0f),
             eqDb = List(5) { sp.getFloat("eq$it", 0f) },
             volume = sp.getFloat("volume", 1f),
+            clarity = sp.getFloat("clarity", 0f),
         )
         set(p) {
             val e = sp.edit().putString("preset", p.preset.name).putFloat("voice", p.voiceBoostDb)
-                .putFloat("volume", p.volume)
+                .putFloat("volume", p.volume).putFloat("clarity", p.clarity)
             p.eqDb.forEachIndexed { i, v -> e.putFloat("eq$i", v) }
             e.apply()
         }

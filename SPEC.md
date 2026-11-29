@@ -150,10 +150,10 @@ Status: **VOTED — Option A (2026-11-29).**
 - "Best possible" voice clarity is subjective and content-dependent; needs A/B on real files. [UNCERTAIN]
 
 ### 8.2 Vote (pick any combination)
-- [ ] **A [RECOMMENDED]** — Buffer-ahead bar + faster fill (mint segment, `+Ns` readout, real mpv cache, lower start/rebuffer thresholds, seek-into-buffer logged).
-- [ ] **B [RECOMMENDED]** — Clarity Engine v2 (80 Hz high-pass, 3 kHz presence, soft de-esser, speech-weighted compressor, `Clarity` 0–100 %; atomic swap, tests).
-- [ ] **C [RECOMMENDED]** — Explainers: `?` text for every Sound/Settings control.
+- [x] **A [RECOMMENDED]** — Buffer-ahead bar + faster fill (mint segment, `+Ns` readout, real mpv cache, lower start/rebuffer thresholds, seek-into-buffer logged).
+- [x] **B [RECOMMENDED]** — Clarity Engine v2 (80 Hz high-pass, 3 kHz presence, soft de-esser, speech-weighted compressor, `Clarity` 0–100 %; atomic swap, tests).
+- [x] **C [RECOMMENDED]** — Explainers: `?` text for every Sound/Settings control.
 - [ ] **D** — App-wide audit pass (findings list first, fixes only to what you approve).
 - [ ] **E** — Hold.
 
-Status: **OPEN.**
+Status: **VOTED — A+B+C (2026-11-29).**

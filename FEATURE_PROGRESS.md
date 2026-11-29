@@ -84,4 +84,7 @@
 
 ## Phase 5 — 0.4 scope (2026-11-29)
 - [x] Audit (SPEC §8.1); VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
-- [ ] **User vote** — SPEC §8.2 (no app code until marked)
+- [x] **User vote** — A+B+C (2026-11-29)
+- [x] Vote 8.2 A+B+C built (0.4.0): mint buffered-ahead segment + `+m:ss ahead` readout; mpv real cache (`demuxer-cache-time`); seek log adds `inBuffer`/`aheadMs`. Clarity Engine v2 (`DspParams.clarity`: 80 Hz HPF, 3.2 kHz presence ≤+4 dB, split-band de-esser >5.5 kHz, gentle compressor), Clarity slider, persisted. One global "? Explain settings" toggle (not per-control) shows captions under every Sound/Settings control.
+- [x] `assembleDebug` OK; 16 DSP/explainer tests pass (run directly with JUnit); full `testDebugUnitTest`/`lintDebug` blocked by Maven Central 429 on robolectric jar; not device-tested.
+- [ ] Fill-speed thresholds unchanged (already 250/500 ms start/rebuffer; lowering risks stutter) — measure `seek` log `inBuffer`/`aheadMs` on device first. Seek latency and clarity quality need your device/ears.

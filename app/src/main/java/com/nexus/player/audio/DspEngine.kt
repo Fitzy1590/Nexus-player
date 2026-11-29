@@ -21,6 +21,8 @@ data class DspParams(
     val eqDb: List<Float> = List(5) { 0f },
     /** Software volume 0..2 (0–200 %). */
     val volume: Float = 1f,
+    /** Clarity 0..1: 80 Hz high-pass, 3.2 kHz presence (≤ +4 dB), split-band de-esser, gentle speech compressor. */
+    val clarity: Float = 0f,
 ) {
     companion object {
         val EQ_FREQS = floatArrayOf(60f, 250f, 1000f, 4000f, 12000f)
@@ -30,7 +32,7 @@ data class DspParams(
 /**
  * Interleaved float PCM chain:
  * mid/side (vocal isolation) → low-shelf bass preserve → dialogue peak (1–4 kHz, centre channel
- * when ≥3 ch) → 5-band EQ → DRC compressor → software gain → peak limiter (-1 dBFS).
+ * when ≥3 ch) → 5-band EQ → clarity (80 Hz high-pass, 3.2 kHz presence on centre when ≥3 ch, de-esser) → DRC compressor → software gain → peak limiter (-1 dBFS).
  * No allocation in [process].
  */
 class DspEngine {
@@ -42,8 +44,9 @@ class DspEngine {
     private var sampleRate = 48_000
     private var channels = 2
 
-    // Filter slots: 0 = bass shelf, 1 = dialogue peak, 2..6 = EQ bands.
-    private val nFilters = 7
+    // Filter slots: 0 = bass shelf, 1 = dialogue peak, 2..6 = EQ bands, 7 = high-pass, 8 = presence, 9 = de-ess sibilance detector.
+    private val nFilters = 10
+    private val chainEnd = 9 // slots 0..8 run in the signal chain; 9 only feeds the de-esser
     private val coef = Array(nFilters) { FloatArray(5) } // b0 b1 b2 a1 a2 (a0-normalised)
     private val enabled = BooleanArray(nFilters)
     private var state = Array(nFilters) { FloatArray(MAX_CH * 4) } // x1 x2 y1 y2 per channel; resized for >8 ch (e.g. Atmos 7.1.4)
@@ -57,6 +60,12 @@ class DspEngine {
     private var compRel = 0f
     private var limGain = 1f
     private var limRel = 0f
+    private var deEssOn = false
+    private var deEssExp = 0f
+    private var deEssEnv = 0f
+    private var deEssR = 1f
+    private var deEssAtk = 0f
+    private var deEssRel = 0f
 
     fun configure(sampleRate: Int, channels: Int) {
         this.sampleRate = sampleRate
@@ -65,6 +74,8 @@ class DspEngine {
         compAtk = exp(-1f / (0.010f * sampleRate))
         compRel = exp(-1f / (0.150f * sampleRate))
         limRel = exp(-1f / (0.050f * sampleRate))
+        deEssAtk = exp(-1f / (0.001f * sampleRate))
+        deEssRel = exp(-1f / (0.040f * sampleRate))
         applied = null
         reset()
     }
@@ -73,6 +84,8 @@ class DspEngine {
         state.forEach { it.fill(0f) }
         compEnvDb = -120f
         limGain = 1f
+        deEssEnv = 0f
+        deEssR = 1f
     }
 
     fun process(buf: FloatArray, frames: Int, ch: Int) {
@@ -90,15 +103,26 @@ class DspEngine {
                 buf[i] = m + s; buf[i + 1] = m - s
             }
             var peak = 0f
+            var hpk = 0f
             for (c in 0 until ch) {
                 var x = buf[i + c]
-                for (k in 0 until nFilters) {
+                for (k in 0 until chainEnd) {
                     if (!enabled[k]) continue
-                    if (k == 1 && dialogueOnCentre && c != 2) continue
+                    if ((k == 1 || k == 8) && dialogueOnCentre && c != 2) continue
                     x = biquad(k, c, x)
+                }
+                if (deEssOn) {
+                    // Split-band de-esser: attenuate only the >5.5 kHz band by last frame's linked gain.
+                    val h = biquad(9, c, x)
+                    x -= (1f - deEssR) * h
+                    hpk = max(hpk, abs(h))
                 }
                 buf[i + c] = x
                 peak = max(peak, abs(x))
+            }
+            if (deEssOn) {
+                deEssEnv = hpk + (if (hpk > deEssEnv) deEssAtk else deEssRel) * (deEssEnv - hpk)
+                deEssR = if (deEssEnv > DEESS_THR) (DEESS_THR / deEssEnv).pow(deEssExp) else 1f
             }
             // DRC (feed-forward, linked across channels).
             var g = volume
@@ -137,6 +161,8 @@ class DspEngine {
             Preset.NIGHT -> { presetDialogue = 3f; bass = 0f; sideGain = 1f; setComp(-32f, 4f, 8f) }
             Preset.CUSTOM -> { presetDialogue = 0f; bass = 0f; sideGain = 1f; setComp(0f, 1f, 0f) }
         }
+        val clarity = p.clarity.coerceIn(0f, 1f)
+        if (clarity > 0f && compRatio == 1f) setComp(-26f, 1f + 1.5f * clarity, 2f * clarity)
         val dialogue = (presetDialogue + p.voiceBoostDb.coerceIn(0f, 12f)).coerceAtMost(18f)
         // Bass preservation: shelf below the vocal band compensates perceived thinning from dialogue lift.
         val shelf = (bass + dialogue / 3f).coerceIn(-12f, 6f)
@@ -146,6 +172,12 @@ class DspEngine {
             val db = if (p.preset == Preset.CUSTOM) p.eqDb.getOrElse(b) { 0f }.coerceIn(-12f, 12f) else 0f
             setFilter(2 + b, db != 0f) { peaking(it, DspParams.EQ_FREQS[b], 1.0f, db) }
         }
+        setFilter(7, clarity > 0f) { highPass(it, 80f, 0.707f) }
+        setFilter(8, clarity > 0f) { peaking(it, 3200f, 0.9f, 4f * clarity) }
+        setFilter(9, clarity > 0f) { highPass(it, 5500f, 0.707f) }
+        deEssOn = clarity > 0f
+        deEssExp = 0.6f * clarity
+        if (!deEssOn) { deEssEnv = 0f; deEssR = 1f }
         applied = p
     }
 
@@ -166,6 +198,12 @@ class DspEngine {
         val w = 2 * PI * f / sampleRate
         val alpha = sin(w) / (2 * q)
         norm(out, 1 + alpha * a, -2 * cos(w), 1 - alpha * a, 1 + alpha / a, -2 * cos(w), 1 - alpha / a)
+    }
+
+    private fun highPass(out: FloatArray, f0: Float, q: Float) {
+        val w = 2 * PI * f0.coerceAtMost(sampleRate * 0.45f) / sampleRate
+        val cw = cos(w); val alpha = sin(w) / (2 * q)
+        norm(out, (1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + alpha, -2 * cw, 1 - alpha)
     }
 
     private fun lowShelf(out: FloatArray, f0: Float, db: Float) {
@@ -189,6 +227,7 @@ class DspEngine {
     companion object {
         const val MAX_CH = 8
         const val CEILING = 0.891f // -1 dBFS
+        const val DEESS_THR = 0.04f // ≈ -28 dBFS in the sibilance band
         fun dbToLin(db: Float): Float = 10f.pow(db / 20f)
     }
 }

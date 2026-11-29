@@ -44,6 +44,9 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
     val positionMs: Long get() = ((mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()
     val durationMs: Long get() = ((mpv.getPropertyDouble("duration") ?: 0.0) * 1000).toLong()
 
+    /** Absolute time the demuxer cache reaches; falls back to the playhead when mpv reports none. */
+    val bufferedMs: Long get() = ((mpv.getPropertyDouble("demuxer-cache-time") ?: mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong().coerceAtLeast(positionMs)
+
     fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
 
     fun tracks(): List<MpvTrack> {

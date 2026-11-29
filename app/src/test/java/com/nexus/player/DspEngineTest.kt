@@ -102,3 +102,37 @@ class DspEngineTest {
         e.process(FloatArray(1024 * 12) { 0.1f }, 1024, 12)
     }
 }
+
+class ClarityTest {
+    private val sr = 48_000
+    private fun gainDb(p: DspParams, freq: Float, amp: Float = 0.02f): Float {
+        val e = DspEngine().apply { configure(sr, 2); params = p }
+        val buf = FloatArray(sr * 2) { i -> amp * sin(2 * PI * freq * (i / 2) / sr).toFloat() }
+        e.process(buf, sr, 2)
+        var a = 0.0; var b = 0.0
+        for (f in sr / 2 until sr) { val x = amp * sin(2 * PI * freq * f / sr); a += x * x; b += buf[f * 2].toDouble().let { it * it } }
+        return (20 * log10(sqrt(b / a))).toFloat()
+    }
+
+    @Test fun zeroClarityIsTransparent() = assertEquals(0f, gainDb(DspParams(), 3200f), 0.05f)
+
+    @Test fun clarityCutsRumbleAndLiftsPresence() {
+        val p = DspParams(clarity = 1f)
+        assertTrue("rumble", gainDb(p, 30f) < -10f)
+        assertTrue("presence", gainDb(p, 3200f, 0.005f) > 2f)
+    }
+
+    @Test fun deEsserTamesLoudSibilanceMoreThanQuiet() {
+        val p = DspParams(clarity = 1f)
+        val quiet = gainDb(p, 7000f, 0.005f)
+        val loud = gainDb(p, 7000f, 0.3f)
+        assertTrue("quiet=$quiet loud=$loud", loud < quiet - 1f)
+    }
+
+    @Test fun outputNeverExceedsCeiling() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(voiceBoostDb = 12f, clarity = 1f, volume = 2f) }
+        val buf = FloatArray(sr * 2) { i -> 0.9f * sin(2 * PI * 2000 * (i / 2) / sr).toFloat() }
+        e.process(buf, sr, 2)
+        assertTrue(buf.all { abs(it) <= DspEngine.CEILING + 1e-4f })
+    }
+}

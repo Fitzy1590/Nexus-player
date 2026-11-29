@@ -150,7 +150,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
         while (true) {
             now = System.currentTimeMillis()
             position = c.positionMs
-            buffered = (if (c.useMpv) c.positionMs else player.bufferedPosition)
+            buffered = c.bufferedMs
             duration = c.durationMs
             c.startSprites()
             playing = c.playing
@@ -416,6 +416,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tc(pending ?: position), style = Hud.Mono.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (pending != null) Hud.Amber else Hud.TextC))
                         Text(" / ${tc(duration)}", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Muted))
+                        Text("   +${aheadLabel(buffered - (pending ?: position))} ahead", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Mint))
                         Text("   −${tc((duration - (pending ?: position)).coerceAtLeast(0))} left", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Mint))
                         Spacer(Modifier.weight(1f))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -480,7 +481,10 @@ private fun SeekBar(pos: Long, buf: Long, dur: Long, onNudge: (Int, Int) -> Unit
             color, Offset(0f, y - h / 2), Size(size.width * frac.coerceIn(0f, 1f), h), CornerRadius(h / 2),
         )
         bar(1f, Color(0x14FFFFFF))
-        bar(buf / d, Color(0x4000F2FE))
+        // Buffered-ahead: mint segment from the playhead to the buffered edge.
+        val p0 = (pos / d).coerceIn(0f, 1f)
+        val b0 = (buf / d).coerceIn(p0, 1f)
+        drawRoundRect(Hud.Mint.copy(alpha = 0.55f), Offset(size.width * p0, y - h / 2), Size(size.width * (b0 - p0), h), CornerRadius(h / 2))
         bar(pos / d, Hud.Cyan)
         drawCircle(if (focused) Hud.Cyan else Hud.TextC, radius = if (focused) 8.dp.toPx() else 6.dp.toPx(),
             center = Offset(size.width * (pos / d).coerceIn(0f, 1f), y))
@@ -519,7 +523,9 @@ private fun StatsPanel(c: PlaybackController, pos: Long, buf: Long, modifier: Mo
 private fun SoundPanel(c: PlaybackController, modifier: Modifier = Modifier) {
     val p = c.dspParams
     val locked = c.bitstream
+    var explain by remember { mutableStateOf(false) }
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { HudButton({ explain = !explain }, selected = explain, label = "? Explain settings") }
         if (locked) item { Text("Bitstream passthrough active — DSP bypassed by the audio sink.", style = Hud.Ui.copy(color = Hud.Amber)) }
         else if (c.tunneled) item { Text("Tunneled — any DSP change switches to PCM.", style = Hud.Ui.copy(color = Hud.Amber)) }
         item {
@@ -529,20 +535,30 @@ private fun SoundPanel(c: PlaybackController, modifier: Modifier = Modifier) {
                 }
             }
         }
+        item { Hint("preset", explain) }
         item {
             StepSlider("Voice Boost", p.voiceBoostDb, 0f, 12f, 0.5f, "${fmt1(p.voiceBoostDb)} dB",
                 { c.updateDsp(c.dspParams.copy(voiceBoostDb = it)) }, enabled = !locked)
         }
+        item { Hint("voice", explain) }
+        item {
+            StepSlider("Clarity", p.clarity, 0f, 1f, 0.05f, "${Math.round(p.clarity * 100)}%",
+                { c.updateDsp(c.dspParams.copy(clarity = it)) }, enabled = !locked)
+        }
+        item { Hint("clarity", explain) }
         item {
             val night = p.preset == Preset.NIGHT
             HudButton({ c.updateDsp(c.dspParams.copy(preset = if (night) Preset.FLAT else Preset.NIGHT)) },
                 selected = night, enabled = !locked, label = if (night) "Night mode (DRC) · on" else "Night mode (DRC) · off")
         }
+        item { Hint("night", explain) }
         item { EqBars(p.eqDb, active = p.preset == Preset.CUSTOM && !locked) }
+        item { Hint("eq", explain) }
         item {
             StepSlider("Volume", p.volume, 0f, 2f, 0.05f, "${Math.round(p.volume * 100)}%",
                 { c.updateDsp(c.dspParams.copy(volume = it)) }, accent = if (p.volume > 1f) Hud.Amber else Hud.Mint)
         }
+        item { Hint("volume", explain) }
         if (p.preset == Preset.CUSTOM) {
             items(5) { i ->
                 val f = DspParams.EQ_FREQS[i]
@@ -612,25 +628,31 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
     var auto by remember { mutableStateOf(prefs.autoResume) }
     var afr by remember { mutableStateOf(prefs.afr) }
     var diag by remember { mutableStateOf(DiagLog.enabled) }
+    var explain by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HudButton({ explain = !explain }, selected = explain, label = "? Explain settings")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Seek step", style = Hud.Ui, modifier = Modifier.width(112.dp))
             Prefs.SEEK_STEPS.forEach { s -> HudButton({ step = s; prefs.seekStepSec = s }, selected = step == s) { Text("${s}s") } }
         }
+        Hint("seek", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Buffer ahead", style = Hud.Ui, modifier = Modifier.width(112.dp))
             Prefs.BUFFER_MINUTES.forEach { m -> HudButton({ buf = m; prefs.bufferMin = m }, selected = buf == m) { Text("$m min") } }
         }
+        Hint("buffer", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Tunneled", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ tun = false; prefs.tunneling = false }, selected = !tun) { Text("Off") }
             HudButton({ tun = true; prefs.tunneling = true }, selected = tun) { Text("Auto · off when DSP on") }
         }
+        Hint("tunneled", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Passthrough", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ pass = true; prefs.passthroughAuto = true }, selected = pass) { Text("Auto") }
             HudButton({ pass = false; prefs.passthroughAuto = false }, selected = !pass) { Text("Off · PCM + DSP") }
         }
+        Hint("passthrough", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Resume", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ auto = true; prefs.autoResume = true }, selected = auto) { Text("Auto") }
@@ -638,6 +660,7 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
             Spacer(Modifier.width(16.dp))
             HudButton({ afr = !afr; prefs.afr = afr }, selected = afr) { Text(if (afr) "AFR on" else "AFR off") }
         }
+        Hint("resume", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Diagnostics", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ diag = !diag; DiagLog.enabled = diag; prefs.diagnostics = diag }, selected = diag) {
@@ -645,6 +668,7 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
             }
             HudButton(onExport) { Text("Export Diagnostic Package") }
         }
+        Hint("diag", explain)
         UpdateRow()
     }
 }
@@ -728,6 +752,12 @@ internal fun doubleTapZone(x: Float, width: Float): Int = when {
     x < width / 3f -> -1
     x > width * 2f / 3f -> 1
     else -> 0
+}
+
+/** Buffered-ahead as m:ss (or h:mm:ss); negative clamps to 0. */
+internal fun aheadLabel(ms: Long): String {
+    val s = ms.coerceAtLeast(0) / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
 internal fun tc(ms: Long): String {

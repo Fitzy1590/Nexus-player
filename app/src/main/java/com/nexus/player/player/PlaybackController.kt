@@ -167,6 +167,8 @@ class PlaybackController(
     private var dvP5 = false
 
     val positionMs: Long get() = mpv?.positionMs ?: player.currentPosition
+    /** Absolute end of the buffered range: Exo `bufferedPosition`, or mpv's real demuxer cache end. */
+    val bufferedMs: Long get() = mpv?.bufferedMs ?: player.bufferedPosition
     val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
     fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
     fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
@@ -293,7 +295,7 @@ class PlaybackController(
         mpv?.let { it.seekTo(t); return }
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
-        DiagLog.log("seek") { "to=$t far=$far" }
+        DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
         seekStartedAt = android.os.SystemClock.elapsedRealtime()
         player.seekTo(t)
     }
@@ -407,7 +409,7 @@ class PlaybackController(
         fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
 
         /** No DSP stage active and gain ≤100 % (player volume suffices) → safe to tunnel. */
-        fun isNeutral(p: DspParams) = p.preset == Preset.FLAT && p.voiceBoostDb == 0f && p.volume <= 1f
+        fun isNeutral(p: DspParams) = p.preset == Preset.FLAT && p.voiceBoostDb == 0f && p.clarity == 0f && p.volume <= 1f
         private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /** Display HDR types (Display.HdrCapabilities constants) → label; empty/absent = SDR only. */
