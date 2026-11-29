@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Text
+import com.nexus.player.diag.CrashLog
 import com.nexus.player.diag.DiagLog
 import com.nexus.player.intent.IntentParser
 import com.nexus.player.intent.StreamRequest
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         DiagLog.enabled = Prefs(this).diagnostics
         IntentParser.parse(intent)?.let(::play)
         setContent {
@@ -116,6 +119,15 @@ private fun Home(onOpen: () -> Unit) {
             Text("Open a stream from Stremio, Nuvio, a browser or a file manager.", style = Hud.Ui.copy(fontSize = 18.sp))
             HudButton(onOpen, Modifier.focusRequester(focus)) { Text("Open local file") }
             HudButton({ settings = !settings }, selected = settings) { Text("Settings") }
+            var crash by remember { mutableStateOf(CrashLog.read(ctx)) }
+            crash?.let { c ->
+                Text("LAST CRASH", style = Hud.Label.copy(color = Hud.Amber))
+                Text(c.lines().take(6).joinToString("\n"), style = Hud.Mono.copy(fontSize = 12.sp), maxLines = 6)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HudButton({ ctx.startActivity(Intent.createChooser(DiagLog.export(ctx, c), "Export Crash Report")) }) { Text("Export crash") }
+                    HudButton({ CrashLog.clear(ctx); crash = null }) { Text("Clear") }
+                }
+            }
             if (settings) SettingsPanel(Prefs(ctx)) {
                 ctx.startActivity(Intent.createChooser(DiagLog.export(ctx, "home screen (no active playback)"), "Export Diagnostic Package"))
             }
