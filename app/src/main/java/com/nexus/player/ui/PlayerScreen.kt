@@ -3,7 +3,9 @@ package com.nexus.player.ui
 import android.view.ViewGroup
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -146,6 +148,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
             position = c.positionMs
             buffered = (if (c.useMpv) c.positionMs else player.bufferedPosition)
             duration = c.durationMs
+            c.startSprites()
             playing = c.playing
             if (overlay && panel == Panel.NONE && now - lastInput > OVERLAY_TIMEOUT_MS && c.playing) overlay = false
             delay(250)
@@ -323,11 +326,11 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
         }
 
         if (seekHud != null && (pending != null || now - seekHudAt < HUD_TIMEOUT_MS)) {
-            // Thumbnail preview needs source trickplay; degrade to timecode.
-            Text(
-                seekHud!!, style = Hud.Mono.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.align(Alignment.Center).glass().padding(horizontal = 24.dp, vertical = 12.dp),
-            )
+            // Thumbnails exist for local files (TrickplaySprites); everything else degrades to timecode.
+            Column(Modifier.align(Alignment.Center).glass().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                c.spriteAt(pending ?: c.positionMs)?.let { Image(it.asImageBitmap(), null, Modifier.width(160.dp).height(90.dp)) }
+                Text(seekHud!!, style = Hud.Mono.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
         }
 
         c.error?.let { err ->

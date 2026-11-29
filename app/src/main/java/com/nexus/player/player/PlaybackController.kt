@@ -17,6 +17,7 @@ import androidx.media3.common.PlaybackException
 import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.MpvEngine
+import com.nexus.player.media.seek.TrickplaySprites
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
@@ -134,6 +135,19 @@ class PlaybackController(
     val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
     fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
     fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
+
+    private var sprites: TrickplaySprites? = null
+    private var spritesTried = false
+
+    /** Starts local-file thumbnail generation once the duration is known; idempotent. */
+    fun startSprites() {
+        if (spritesTried || durationMs <= 0) return
+        spritesTried = true
+        val u = android.net.Uri.parse(request.uri)
+        if (u.scheme == "file" || u.scheme == "content") sprites = TrickplaySprites(activity, u, durationMs).also { it.start() }
+    }
+
+    fun spriteAt(ms: Long): android.graphics.Bitmap? = sprites?.frameAt(ms)
 
     private fun fallBackToMpv() {
         DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
@@ -324,6 +338,7 @@ class PlaybackController(
         save()
         mpv?.release()
         mpv = null
+        sprites?.release()
         player.release()
     }
 
