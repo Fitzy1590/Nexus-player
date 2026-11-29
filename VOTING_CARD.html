@@ -1,4 +1,4 @@
-<title>Nexus libmpv Vote</title>
+<title>Nexus Next Step Vote</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -52,38 +52,43 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-o
 </style>
 <div class="wrap">
 <header>
-  <div class="eyebrow">Nexus Video Player · Phase 2 · libmpv source</div>
-  <h1>Which <em>libmpv</em> do we ship?</h1>
-  <p>Blocks the fallback engine (AV1 10-bit, VC-1, DTS-HD MA, TrueHD, Vulkan tone-mapping). Exo-only work (governor) is already done.</p>
+  <div class="eyebrow">Nexus Video Player · Phase 2 · next step</div>
+  <h1>What should we build <em>next</em>?</h1>
+  <p>Done and pushed: memory governor, libmpv fallback (wired), local-file scrub thumbnails. None of it is device-tested yet.</p>
 </header>
-<section class="cols" aria-label="Verified facts"><div class="col ok"><h3>Verified</h3><ul>
-  <li><b>dev.jdtech.mpv:libmpv:1.1.0</b> on Maven Central: pom declares <b>GPL-3.0-or-later</b>; AAR is 51.5 MB (all ABIs).</li>
-  <li>This repo is meant to be public (in-app updater reads its GitHub Releases), so publishing source is already the plan.</li></ul></div>
-<div class="col gap"><h3>Not verified</h3><ul>
-  <li><span class="tag unc">UNKNOWN</span>Whether that build enables Vulkan / gpu-next and Dolby Vision mapping.</li>
-  <li><span class="tag unc">UNCERTAIN</span>GPL consequences for the whole APK: verify with a licence source before release.</li></ul></div></section>
+<section class="cols" aria-label="Known gaps"><div class="col gap"><h3>Open gaps</h3><ul>
+  <li><b>mpv path</b>: no audio / subtitle track menus, no zoom, no &gt;100 % volume</li>
+  <li><b>Thumbnails</b>: local files only; remote streams show timecode</li>
+  <li><b>Cue-index cache</b>: not built (Exo keeps the index in RAM per session)</li>
+  <li><b>Device test</b>: fallback, governor and sprites unverified</li></ul></div></section>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: Prebuilt AAR (GPLv3+)</h2></label><span class="rec">RECOMMENDED</span></div>
-  <p>Add one Gradle dependency; use its bundled JNI wrapper; app is released under GPLv3+.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Fastest: engine work starts now, no NDK/meson build</li><li>Maintained prebuilt binaries for arm64 and armv7</li><li>Source publication already matches the public-repo plan</li></ul></div><div class="con"><h3>Cons</h3><ul><li>APK grows by tens of MB</li><li>Whole app must be GPLv3+ (no closed-source or Play-style relicensing later)</li><li>Vulkan / Dolby Vision support unknown until tested on a device</li></ul></div></div>
-  <div class="verdict">Pick if you want the fallback shipped soonest.</div>
+  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: mpv audio + subtitle track menus</h2></label><span class="rec">RECOMMENDED</span></div>
+  <p>Make the libmpv fallback usable for multi-track files by listing and selecting tracks from mpv.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Closes the biggest hole in the fallback: files that need libmpv (TrueHD, DTS-HD MA, AV1) often carry several audio and subtitle tracks</li><li>Uses mpv properties (track-list, aid, sid): low integration risk</li><li>Small, testable parsing code</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Not device-tested</li><li>Subtitle rendering depends on the build including libass [UNKNOWN]</li><li>About 80 lines of new UI and state</li></ul></div></div>
+  <div class="verdict">Pick if you want the fallback to be genuinely usable.</div>
 </div>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: Build libmpv + FFmpeg yourself (LGPL)</h2></label></div>
-  <p>Own NDK + meson build in CI with LGPL-only FFmpeg flags; app licence stays your choice.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Keeps licence flexibility</li><li>Exact feature flags (Vulkan, gpu-next) under our control</li><li>Smaller APK if trimmed to needed codecs</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Large build effort: NDK, meson, FFmpeg, libplacebo, shaderc, per-ABI</li><li>CI time and maintenance on every NDK/mpv bump</li><li>Cannot be verified in this container without a long toolchain download</li></ul></div></div>
-  <div class="verdict">Pick if licence flexibility matters more than speed.</div>
+  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: Remote trick-play (HLS I-frame / sprite VTT)</h2></label></div>
+  <p>Scrub thumbnails for streams that publish trickplay data.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Most playback is remote, so this reaches the main use case</li><li>Costs no extra bandwidth beyond small sprite images</li><li>Complements the local-file thumbnails</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Only works when the source offers trickplay; plain MKV/MP4 addon streams usually do not [PLAUSIBLE]</li><li>Needs parsing HLS playlists or VTT sprite maps</li><li>Header formats from Stremio/Nuvio still unverified</li></ul></div></div>
+  <div class="verdict">Pick if your sources are mostly HLS.</div>
 </div>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Defer libmpv, finish Exo-side items</h2></label></div>
-  <p>Skip the fallback for now: build cue-index cache, sprite trick-play and gesture HUD on Exo.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>No licence or binary risk</li><li>Improves every playback immediately</li><li>Fully testable with the existing toolchain</li></ul></div><div class="con"><h3>Cons</h3><ul><li>AV1 10-bit / VC-1 / DTS-HD MA / TrueHD stay device-dependent</li><li>Vulkan HDR tone-mapping not delivered</li><li>Dual-engine vote stays only partly fulfilled</li></ul></div></div>
-  <div class="verdict">Pick if you want zero licence exposure now.</div>
+  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Cue-index cache wrapper</h2></label></div>
+  <p>Custom data source that keeps the head and tail of progressive files in RAM across re-opens.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Saves one or two round-trips when re-opening or resuming a stream</li><li>Matches the original spec item</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Exo already holds the seek map for the session, so the gain is small [PLAUSIBLE]</li><li>Custom DataSource can break seeks, redirects or length handling</li><li>Hard to verify without a device</li></ul></div></div>
+  <div class="verdict">Pick only if re-open latency is a real complaint.</div>
+</div>
+<div class="opt">
+  <div class="head"><label><input type="radio" name="v" value="4"> <h2>4️⃣ Option D: Pause features, device-test what exists</h2></label></div>
+  <p>Install a debug build on a phone or TV and verify fallback, governor and thumbnails.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Turns unverified claims into measured results, including the "&lt;30 ms" seek target</li><li>Finds bugs before more code stacks on top</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Needs your device and logs; I cannot run it from here</li><li>No new features</li></ul></div></div>
+  <div class="verdict">Pick if you can test on hardware this week.</div>
 </div>
 </div>
 <div class="bar"><code id="msg">Reply: 1 (Option A)</code><button id="copy" type="button">Copy vote</button></div>
 <script>
-var m=document.getElementById('msg');var N={1:'Option A',2:'Option B',3:'Option C'};
+var m=document.getElementById('msg');var N={1:'Option A',2:'Option B',3:'Option C',4:'Option D'};
 document.querySelectorAll('.opt').forEach(function(o){o.addEventListener('click',function(e){var r=o.querySelector('input');if(e.target!==r){r.checked=true}m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
 document.querySelectorAll('input[name=v]').forEach(function(r){r.addEventListener('change',function(){m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
 document.getElementById('copy').addEventListener('click',function(){try{navigator.clipboard.writeText(m.textContent.split(' ')[1]).catch(function(){})}catch(e){}});
