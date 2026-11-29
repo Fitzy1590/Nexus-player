@@ -69,5 +69,5 @@
 - [x] **User vote** — Option A [x] / Option B [ ] (2026-11-29)
 - [x] Governor: `media/DemuxerMemoryGovernor` — bytes = ¼ avail RAM clamped 100–500 MB, ≤ heap/2; back-buffer 15 s; `onTrimMemory(≥RUNNING_CRITICAL)` stops fill beyond 15 s ahead and releases back-buffer (buffered forward data drains, not flushed). `assembleDebug` + unit-test compile OK; 4 new unit tests pass (run directly with JUnit; full `testDebugUnitTest`+lint blocked by Maven Central 429 on robolectric jar); device check pending.
 - [ ] Cue index / sprite trick-play — not started (Exo already keeps the index per playback; cross-session cache needs design + HLS/sprite source)
-- [ ] libmpv JNI + `DualPlaybackEngine` — blocked: needs libmpv binary choice + licence decision (SPEC §5.1)
+- [ ] libmpv JNI + `DualPlaybackEngine` — blocked on libmpv source vote (SPEC §7.5)
 - [ ] Seek-latency measurement (<30 ms target) — needs device

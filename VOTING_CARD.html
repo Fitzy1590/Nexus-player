@@ -1,4 +1,4 @@
-<title>Nexus Engine Vote</title>
+<title>Nexus libmpv Vote</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -43,61 +43,48 @@ input[type=radio]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .bar code{font:12px var(--mono);color:var(--text)}
 button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.pc>div{min-width:0}
+.pro li::before{content:"+ ";color:var(--mint);font-weight:600}
+.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
+.pro li,.con li{font:13px/1.5 var(--ui);color:var(--text)}
+.verdict{font:600 12px var(--mono);color:var(--cyan)}
 </style>
 <div class="wrap">
 <header>
-  <div class="eyebrow">Nexus Video Player · Phase 1 · 2026-11-27</div>
-  <h1>Performance engine: <em>dual-engine, governor, fast seek</em></h1>
-  <p>Audit of the repo against the request. Pick one option; the vote is recorded in SPEC.md §7.4 and FEATURE_PROGRESS.md.</p>
+  <div class="eyebrow">Nexus Video Player · Phase 2 · libmpv source</div>
+  <h1>Which <em>libmpv</em> do we ship?</h1>
+  <p>Blocks the fallback engine (AV1 10-bit, VC-1, DTS-HD MA, TrueHD, Vulkan tone-mapping). Exo-only work (governor) is already done.</p>
 </header>
-
-<section class="cols" aria-label="Audit">
-  <div class="col ok"><h3>Already built</h3><ul>
-    <li><b>Media3</b> + DefaultLoadControl: 10 min default (3/10/20/30), 30 s back, ≤768 MB</li>
-    <li><b>Seek</b>: SeekAccumulator, CLOSEST_SYNC ≥15 s, 80 ms settle</li>
-    <li><b>DSP</b>: Voice Boost 0–12 dB, 5-band EQ, DRC, 0–200 % limiter</li>
-    <li><b>AFR</b> + SurfaceView (MediaCodec→Surface, zero-copy)</li>
-    <li><b>HUD</b>: Cinema Glass, 44 dp, 0 ms snap</li>
-  </ul></div>
-  <div class="col gap"><h3>Missing</h3><ul>
-    <li><b>libmpv</b>: no NDK / JNI / cpp</li>
-    <li><b>DualPlaybackEngine</b> routing</li>
-    <li><b>Governor</b>: no getMemoryInfo, no onTrimMemory</li>
-    <li><b>Cue index</b> cache, sprite-sheet trick-play</li>
-    <li><b>Vulkan</b> HDR / Dolby Vision tone-mapping</li>
-  </ul></div>
-</section>
-
+<section class="cols" aria-label="Verified facts"><div class="col ok"><h3>Verified</h3><ul>
+  <li><b>dev.jdtech.mpv:libmpv:1.1.0</b> on Maven Central: pom declares <b>GPL-3.0-or-later</b>; AAR is 51.5 MB (all ABIs).</li>
+  <li>This repo is meant to be public (in-app updater reads its GitHub Releases), so publishing source is already the plan.</li></ul></div>
+<div class="col gap"><h3>Not verified</h3><ul>
+  <li><span class="tag unc">UNKNOWN</span>Whether that build enables Vulkan / gpu-next and Dolby Vision mapping.</li>
+  <li><span class="tag unc">UNCERTAIN</span>GPL consequences for the whole APK: verify with a licence source before release.</li></ul></div></section>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: Dual-engine suite</h2></label><span class="rec">RECOMMENDED</span></div>
-  <div class="stack">
-    <span class="chip c">ExoPlayer Media3</span><span class="chip c">libmpv Vulkan fallback</span><span class="chip m">60–120 s forward · 100–500 MB</span><span class="chip m">15 s back-buffer</span>
-    <span class="chip c">Zero-copy Surface</span><span class="chip c">AFR</span><span class="chip v">Speech DSP 1–4 kHz</span><span class="chip a">onTrimMemory → 15 s</span>
-  </div>
-  <div class="buf" aria-label="Buffer layout">
-    <div class="track"><i style="left:0;width:11%;background:var(--amber)"></i><i style="left:11%;width:3%;background:var(--cyan)"></i><i style="left:14%;width:72%;background:var(--mint)"></i></div>
-    <div class="legend"><span style="color:var(--amber)">■ 15 s back (RAM, 0 HTTP)</span><span style="color:var(--cyan)">■ playhead</span><span style="color:var(--mint)">■ 60–120 s forward (governor-sized)</span></div>
-  </div>
-  <p>Instant in-buffer seeking, stable buffering, OOM-safe under pressure.</p>
+  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: Prebuilt AAR (GPLv3+)</h2></label><span class="rec">RECOMMENDED</span></div>
+  <p>Add one Gradle dependency; use its bundled JNI wrapper; app is released under GPLv3+.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Fastest: engine work starts now, no NDK/meson build</li><li>Maintained prebuilt binaries for arm64 and armv7</li><li>Source publication already matches the public-repo plan</li></ul></div><div class="con"><h3>Cons</h3><ul><li>APK grows by tens of MB</li><li>Whole app must be GPLv3+ (no closed-source or Play-style relicensing later)</li><li>Vulkan / Dolby Vision support unknown until tested on a device</li></ul></div></div>
+  <div class="verdict">Pick if you want the fallback shipped soonest.</div>
 </div>
-
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: Standard Exo only</h2></label></div>
-  <div class="stack"><span class="chip c">ExoPlayer Media3</span><span class="chip m">Governor + 15 s back (Exo)</span><span class="chip x">libmpv</span><span class="chip x">New speech DSP</span></div>
-  <p>Smallest change; no NDK or licence work. AV1 10-bit / VC-1 / DTS-HD MA stay device-dependent.</p>
+  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: Build libmpv + FFmpeg yourself (LGPL)</h2></label></div>
+  <p>Own NDK + meson build in CI with LGPL-only FFmpeg flags; app licence stays your choice.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Keeps licence flexibility</li><li>Exact feature flags (Vulkan, gpu-next) under our control</li><li>Smaller APK if trimmed to needed codecs</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Large build effort: NDK, meson, FFmpeg, libplacebo, shaderc, per-ABI</li><li>CI time and maintenance on every NDK/mpv bump</li><li>Cannot be verified in this container without a long toolchain download</li></ul></div></div>
+  <div class="verdict">Pick if licence flexibility matters more than speed.</div>
 </div>
-
-<section aria-label="Constraints"><h3>Audit constraints</h3><ul>
-  <li><span class="tag est">ESTABLISHED</span>Request buffers (60–120 s, 100–500 MB, 15 s back) differ from shipped (10 min, ≤768 MB, 30 s). A: governor sizes bytes, time ceiling stays your setting, back = 15 s.</li>
-  <li><span class="tag est">ESTABLISHED</span>Exo has no "demuxer ring buffer"; SampleQueue/Allocator is the equivalent. mpv uses demuxer-max-bytes / demuxer-max-back-bytes.</li>
-  <li><span class="tag unc">UNCERTAIN</span>"&lt;30 ms" seek is only plausible inside the buffer; to be measured. Verify before acting.</li>
-  <li><span class="tag unc">UNCERTAIN</span>libmpv Vulkan on Android and Dolby Vision P5/P7/P8 mapping depend on build and driver.</li>
-  <li><span class="tag unc">UNCERTAIN</span>libmpv licence (LGPL vs GPL) still open (SPEC §5).</li>
-</ul></section>
+<div class="opt">
+  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Defer libmpv, finish Exo-side items</h2></label></div>
+  <p>Skip the fallback for now: build cue-index cache, sprite trick-play and gesture HUD on Exo.</p>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>No licence or binary risk</li><li>Improves every playback immediately</li><li>Fully testable with the existing toolchain</li></ul></div><div class="con"><h3>Cons</h3><ul><li>AV1 10-bit / VC-1 / DTS-HD MA / TrueHD stay device-dependent</li><li>Vulkan HDR tone-mapping not delivered</li><li>Dual-engine vote stays only partly fulfilled</li></ul></div></div>
+  <div class="verdict">Pick if you want zero licence exposure now.</div>
+</div>
 </div>
 <div class="bar"><code id="msg">Reply: 1 (Option A)</code><button id="copy" type="button">Copy vote</button></div>
 <script>
-var m=document.getElementById('msg');document.querySelectorAll('.opt').forEach(function(o){o.addEventListener('click',function(e){var r=o.querySelector('input');if(e.target!==r){r.checked=true;r.dispatchEvent(new Event('change'))}})});
-document.querySelectorAll('input[name=v]').forEach(function(r){r.addEventListener('change',function(){m.textContent='Reply: '+r.value+(r.value==='1'?' (Option A)':' (Option B)')})});
-document.getElementById('copy').addEventListener('click',function(){var t=m.textContent.replace('Reply: ','').split(' ')[0];try{navigator.clipboard.writeText(t).catch(function(){})}catch(e){}});
+var m=document.getElementById('msg');var N={1:'Option A',2:'Option B',3:'Option C'};
+document.querySelectorAll('.opt').forEach(function(o){o.addEventListener('click',function(e){var r=o.querySelector('input');if(e.target!==r){r.checked=true}m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
+document.querySelectorAll('input[name=v]').forEach(function(r){r.addEventListener('change',function(){m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
+document.getElementById('copy').addEventListener('click',function(){try{navigator.clipboard.writeText(m.textContent.split(' ')[1]).catch(function(){})}catch(e){}});
 </script>
