@@ -1,8 +1,8 @@
-# Visual Voting Card: next step (2026-11-29)
+# Visual Voting Card: next step (2026-11-29, round 2)
 
-- [x] **1️⃣ A [RECOMMENDED] mpv audio/subtitle menus** — Pros: closes the biggest fallback hole; low-risk mpv properties. Cons: untested on device; libass in build [UNKNOWN]; ~80 lines UI.
-- [ ] **2️⃣ B Remote trick-play** — Pros: reaches remote streams. Cons: only sources that publish trickplay (most addon MKV/MP4 do not [PLAUSIBLE]); playlist/VTT parsing.
-- [ ] **3️⃣ C Cue-index cache wrapper** — Pros: saves 1–2 RTTs on re-open. Cons: small gain; custom DataSource risk.
-- [ ] **4️⃣ D Pause, device-test** — Pros: measured results incl. <30 ms target. Cons: needs your device; no features.
+- [ ] **1️⃣ A [RECOMMENDED] Device-test kit** — Explains: timing logs + checklist so claims become numbers. Pros: makes <30 ms measurable; reuses redacted export. Cons: needs your device.
+- [ ] **2️⃣ B libmpv parity** — Explains: zoom, >100 % volume, saved tracks on the fallback. Pros: removes visible engine differences. Cons: more untested code.
+- [ ] **3️⃣ C Release readiness** — Explains: verify native-lib licence, LICENSE file, version bump. Pros: removes biggest non-code risk. Cons: not legal advice; no playback gain.
+- [ ] **4️⃣ D Remote trick-play** — Explains: HLS/VTT thumbnails. Pros: reaches remote streams. Cons: most addon MKV/MP4 publish none [PLAUSIBLE].
 
-Mockup: `VOTING_CARD.html`. Status: VOTED — Option A (2026-11-29).
+Mockup: `VOTING_CARD.html`. Status: AWAITING VOTE (SPEC §7.7).

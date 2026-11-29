@@ -48,42 +48,51 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-o
 .pro li::before{content:"+ ";color:var(--mint);font-weight:600}
 .con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
 .pro li,.con li{font:13px/1.5 var(--ui);color:var(--text)}
+.why{font:13px/1.55 var(--ui);color:var(--text);border-left:2px solid var(--cyan);padding-left:12px;max-width:75ch}
 .verdict{font:600 12px var(--mono);color:var(--cyan)}
 </style>
 <div class="wrap">
 <header>
-  <div class="eyebrow">Nexus Video Player · Phase 2 · next step</div>
-  <h1>What should we build <em>next</em>?</h1>
-  <p>Done and pushed: memory governor, libmpv fallback (wired), local-file scrub thumbnails. None of it is device-tested yet.</p>
+  <div class="eyebrow">Nexus Video Player · Phase 2 · after track menus</div>
+  <h1>What comes <em>next</em>?</h1>
+  <p>Built and pushed: memory governor, libmpv fallback with audio/subtitle menus, local-file scrub thumbnails. Everything passes build, unit tests and lint; nothing has run on a device.</p>
 </header>
-<section class="cols" aria-label="Known gaps"><div class="col gap"><h3>Open gaps</h3><ul>
-  <li><b>mpv path</b>: no audio / subtitle track menus, no zoom, no &gt;100 % volume</li>
-  <li><b>Thumbnails</b>: local files only; remote streams show timecode</li>
-  <li><b>Cue-index cache</b>: not built (Exo keeps the index in RAM per session)</li>
-  <li><b>Device test</b>: fallback, governor and sprites unverified</li></ul></div></section>
+<section class="cols" aria-label="Status"><div class="col ok"><h3>Done</h3><ul>
+  <li><b>Governor</b>: 100–500 MB, 15 s back-buffer, onTrimMemory</li>
+  <li><b>libmpv</b>: fallback routing, SurfaceView swap, track menus</li>
+  <li><b>Thumbnails</b>: local files</li></ul></div>
+<div class="col gap"><h3>Unverified or open</h3><ul>
+  <li><b>Claims</b>: "&lt;30 ms" seek, fallback on real files, governor under pressure</li>
+  <li><b>Licence</b>: bundled native libraries [UNCERTAIN]; no LICENSE file yet</li>
+  <li><b>mpv path</b>: no zoom, no &gt;100 % volume, tracks not saved</li>
+  <li><b>Remote thumbnails</b>, cue-index cache: not built</li></ul></div></section>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: mpv audio + subtitle track menus</h2></label><span class="rec">RECOMMENDED</span></div>
-  <p>Make the libmpv fallback usable for multi-track files by listing and selecting tracks from mpv.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Closes the biggest hole in the fallback: files that need libmpv (TrueHD, DTS-HD MA, AV1) often carry several audio and subtitle tracks</li><li>Uses mpv properties (track-list, aid, sid): low integration risk</li><li>Small, testable parsing code</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Not device-tested</li><li>Subtitle rendering depends on the build including libass [UNKNOWN]</li><li>About 80 lines of new UI and state</li></ul></div></div>
-  <div class="verdict">Pick if you want the fallback to be genuinely usable.</div>
+  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: Device-test kit</h2></label><span class="rec">RECOMMENDED</span></div>
+  <p>Add timing logs (seek latency, fallback events, governor trims) to the existing diagnostic export, plus a step-by-step test checklist you run on a phone or TV.</p>
+  <div class="why"><b>Why it matters:</b> Every performance claim in the spec is still a target. This turns them into numbers and finds bugs before more code is added on top.</div>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Makes the "&lt;30 ms" target measurable instead of assumed</li><li>Reuses the redacted diagnostic export you already have; zero overhead when logging is off</li><li>Small change, low risk to playback</li></ul></div><div class="con"><h3>Cons</h3><ul><li>I cannot run the test; it needs your device</li><li>No new viewer-facing feature</li></ul></div></div>
+  <div class="verdict">Pick if you can test on hardware soon.</div>
 </div>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: Remote trick-play (HLS I-frame / sprite VTT)</h2></label></div>
-  <p>Scrub thumbnails for streams that publish trickplay data.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Most playback is remote, so this reaches the main use case</li><li>Costs no extra bandwidth beyond small sprite images</li><li>Complements the local-file thumbnails</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Only works when the source offers trickplay; plain MKV/MP4 addon streams usually do not [PLAUSIBLE]</li><li>Needs parsing HLS playlists or VTT sprite maps</li><li>Header formats from Stremio/Nuvio still unverified</li></ul></div></div>
-  <div class="verdict">Pick if your sources are mostly HLS.</div>
+  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: libmpv parity (zoom, >100 % volume, saved tracks)</h2></label></div>
+  <p>Bring the fallback to the same feature level as Exo: pinch zoom, volume above 100 % via the mpv volume limit, and remembering chosen tracks for resume.</p>
+  <div class="why"><b>Why it matters:</b> Right now a file that falls back to libmpv loses features you have on Exo, which shows up exactly on the hard files.</div>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Removes the main reasons to notice the engine switched</li><li>Mostly small property calls on top of existing code</li></ul></div><div class="con"><h3>Cons</h3><ul><li>More unverified code on an engine not yet device-tested</li><li>Software gain above 100 % may differ from the Exo limiter [PLAUSIBLE]</li></ul></div></div>
+  <div class="verdict">Pick if fallback files are common for you.</div>
 </div>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Cue-index cache wrapper</h2></label></div>
-  <p>Custom data source that keeps the head and tail of progressive files in RAM across re-opens.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Saves one or two round-trips when re-opening or resuming a stream</li><li>Matches the original spec item</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Exo already holds the seek map for the session, so the gain is small [PLAUSIBLE]</li><li>Custom DataSource can break seeks, redirects or length handling</li><li>Hard to verify without a device</li></ul></div></div>
-  <div class="verdict">Pick only if re-open latency is a real complaint.</div>
+  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Release readiness (licence and packaging)</h2></label></div>
+  <p>Verify what licence the bundled native libraries carry, add a LICENSE file for your chosen terms, and prepare a version bump and release notes.</p>
+  <div class="why"><b>Why it matters:</b> The libmpv dependency was chosen on a GPL-or-later basis, but the 1.0.0 pom says MIT; shipping without resolving this risks a licence breach.</div>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Removes the biggest non-code risk before any public release</li><li>Mostly reading and documentation; fast</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Licence interpretation is not legal advice; you may want a second opinion</li><li>Delivers no playback improvement</li></ul></div></div>
+  <div class="verdict">Pick if a public release is near.</div>
 </div>
 <div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="4"> <h2>4️⃣ Option D: Pause features, device-test what exists</h2></label></div>
-  <p>Install a debug build on a phone or TV and verify fallback, governor and thumbnails.</p>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Turns unverified claims into measured results, including the "&lt;30 ms" seek target</li><li>Finds bugs before more code stacks on top</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Needs your device and logs; I cannot run it from here</li><li>No new features</li></ul></div></div>
-  <div class="verdict">Pick if you can test on hardware this week.</div>
+  <div class="head"><label><input type="radio" name="v" value="4"> <h2>4️⃣ Option D: Remote trick-play (HLS I-frame / sprite VTT)</h2></label></div>
+  <p>Show scrub thumbnails for streams that publish trickplay data, building on the local-file preview.</p>
+  <div class="why"><b>Why it matters:</b> Most playback is remote, but thumbnails currently appear only for local files.</div>
+  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Reaches the main use case when the source supports it</li><li>No extra bandwidth beyond small images</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Plain MKV/MP4 addon streams usually publish no trickplay [PLAUSIBLE], so it may rarely trigger</li><li>Needs playlist and VTT parsing</li></ul></div></div>
+  <div class="verdict">Pick if most of your sources are HLS.</div>
 </div>
 </div>
 <div class="bar"><code id="msg">Reply: 1 (Option A)</code><button id="copy" type="button">Copy vote</button></div>
