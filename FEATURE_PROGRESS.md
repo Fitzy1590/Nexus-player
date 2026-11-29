@@ -67,4 +67,7 @@
 - [x] Audit (SPEC §7.1–7.2); `.claude/rules/media-engine.md` added
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
 - [x] **User vote** — Option A [x] / Option B [ ] (2026-11-29)
-- [ ] Governor + onTrimMemory · [ ] cue index / sprites · [ ] libmpv JNI + DualPlaybackEngine · [ ] seek-latency measurement
+- [x] Governor: `media/DemuxerMemoryGovernor` — bytes = ¼ avail RAM clamped 100–500 MB, ≤ heap/2; back-buffer 15 s; `onTrimMemory(≥RUNNING_CRITICAL)` stops fill beyond 15 s ahead and releases back-buffer (buffered forward data drains, not flushed). `assembleDebug` + unit-test compile OK; 4 new unit tests written but NOT run (Maven Central 429 on robolectric jar); lint/tests + device check pending.
+- [ ] Cue index / sprite trick-play — not started (Exo already keeps the index per playback; cross-session cache needs design + HLS/sprite source)
+- [ ] libmpv JNI + `DualPlaybackEngine` — blocked: needs libmpv binary choice + licence decision (SPEC §5.1)
+- [ ] Seek-latency measurement (<30 ms target) — needs device

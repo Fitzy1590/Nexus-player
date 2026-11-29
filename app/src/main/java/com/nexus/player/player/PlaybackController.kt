@@ -52,7 +52,8 @@ class PlaybackController(
     val prefs = Prefs(activity)
     private val startTunneled = prefs.tunneling && isNeutral(prefs.dsp)
     private val dsp = DspEngine().apply { params = prefs.dsp; bypass = startTunneled }
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, prefs.bufferMin * 60_000, prefs.passthroughAuto, tunneled = startTunneled)
+    private val governor = PlayerFactory.loadControl(activity, prefs.bufferMin * 60_000)
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto, tunneled = startTunneled)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -279,6 +280,8 @@ class PlaybackController(
     /** Result for the launching app; call before finish(). */
     fun resultIntent(completed: Boolean): android.content.Intent =
         com.nexus.player.intent.IntentParser.resultIntent(player.currentPosition, durationMs, completed, request.uri)
+
+    fun onTrimMemory(level: Int) = governor.onTrimMemory(level)
 
     fun release() {
         autosave.cancel()
