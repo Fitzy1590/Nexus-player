@@ -59,6 +59,7 @@ object PlayerFactory {
     }
 
     fun loadControl(ctx: Context, forwardMs: Int): DemuxerMemoryGovernor {
+        DiagLog.log("governor") { "targetBytes=${cacheBytes(ctx)} fwdMs=$forwardMs backMs=$BACK_BUFFER_MS" }
         return DemuxerMemoryGovernor(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(forwardMs, forwardMs, 250, 500)

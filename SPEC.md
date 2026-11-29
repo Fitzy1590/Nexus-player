@@ -132,9 +132,9 @@ Status: **VOTED — Option A (2026-11-29).** App licence: GPLv3+.
 Status: **VOTED — Option A (2026-11-29).**
 
 ### 7.7 Next-step vote (2026-11-29)
-- [ ] **Option A [RECOMMENDED]** — Device-test kit (seek/fallback/governor logging + checklist).
+- [x] **Option A [RECOMMENDED]** — Device-test kit (seek/fallback/governor logging + checklist).
 - [ ] **Option B** — libmpv parity (zoom, >100 % volume, saved tracks).
 - [ ] **Option C** — Release readiness (native-lib licence check, LICENSE file, version bump).
 - [ ] **Option D** — Remote trick-play (HLS I-frame / sprite VTT).
 
-Status: **AWAITING VOTE.**
+Status: **VOTED — Option A (2026-11-29).**

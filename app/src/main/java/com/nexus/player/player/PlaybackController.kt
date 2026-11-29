@@ -87,8 +87,10 @@ class PlaybackController(
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) save() }
         override fun onPlaybackStateChanged(state: Int) {
             DiagLog.log("player") { "state=$state" }
+            if (state == Player.STATE_READY) logSeekLatency("ready")
             if (state == Player.STATE_ENDED) { save(completed = true); onCompleted() }
         }
+        override fun onRenderedFirstFrame() = logSeekLatency("first-frame")
         override fun onTracksChanged(tracks: Tracks) {
             this@PlaybackController.tracks = tracks
             if (!tracksRestored && !tracks.isEmpty) restoreTracks(tracks)
@@ -162,6 +164,7 @@ class PlaybackController(
     fun onMpvSurface(surface: Surface) {
         val m = mpv
         if (m != null) { m.attach(surface); return }
+        DiagLog.log("mpv") { "start cacheBytes=${PlayerFactory.cacheBytes(activity)} startMs=$mpvStartMs" }
         mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity)).also { it.start(surface, request.uri, mpvStartMs) }
         applyVolume()
         if (speed != 1f) mpv?.setSpeed(speed)
@@ -258,6 +261,7 @@ class PlaybackController(
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         DiagLog.log("seek") { "to=$t far=$far" }
+        seekStartedAt = android.os.SystemClock.elapsedRealtime()
         player.seekTo(t)
     }
 
@@ -329,6 +333,7 @@ class PlaybackController(
         appendLine("video=${player.videoFormat} decoder=$decoderName")
         appendLine("audio=${player.audioFormat} passthrough=$passthrough")
         appendLine("dsp=$dspParams speed=$speed displayHz=$displayHz bw=$bandwidthBps")
+        appendLine("engine=${if (useMpv) "mpv" else "exo"} bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
         appendLine("error=$error")
     }
 
@@ -336,7 +341,20 @@ class PlaybackController(
     fun resultIntent(completed: Boolean): android.content.Intent =
         com.nexus.player.intent.IntentParser.resultIntent(positionMs, durationMs, completed, request.uri)
 
-    fun onTrimMemory(level: Int) = governor.onTrimMemory(level)
+    fun onTrimMemory(level: Int) {
+        DiagLog.log("governor") { "trim level=$level critical=${level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL}" }
+        governor.onTrimMemory(level)
+    }
+
+    private var seekStartedAt = 0L
+
+    /** Device-test aid: ms from a seek request to the player reporting READY / the first rendered frame. */
+    private fun logSeekLatency(stage: String) {
+        val t = seekStartedAt
+        if (t == 0L) return
+        DiagLog.log("seek") { "latency stage=$stage ms=${android.os.SystemClock.elapsedRealtime() - t}" }
+        if (stage == "first-frame") seekStartedAt = 0L
+    }
 
     fun release() {
         autosave.cancel()

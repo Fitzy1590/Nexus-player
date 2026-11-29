@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
+import com.nexus.player.diag.DiagLog
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.util.concurrent.Executors
@@ -37,6 +38,7 @@ class TrickplaySprites(private val ctx: Context, private val uri: Uri, private v
 
     private fun generate() {
         val r = MediaMetadataRetriever()
+        val t0 = android.os.SystemClock.elapsedRealtime()
         try {
             r.setDataSource(ctx, uri)
             for (i in 0 until COUNT) {
@@ -49,6 +51,7 @@ class TrickplaySprites(private val ctx: Context, private val uri: Uri, private v
         } catch (_: Exception) {
             // Unreadable source: preview stays timecode-only.
         } finally {
+            DiagLog.log("sprites") { "frames=${frames.count { it != null }}/$COUNT ms=${android.os.SystemClock.elapsedRealtime() - t0}" }
             runCatching { r.release() }
         }
     }
