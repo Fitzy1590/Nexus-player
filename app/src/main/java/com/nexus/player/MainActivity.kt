@@ -88,7 +88,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        controller?.let { it.player.pause(); it.save() }
+        controller?.let { it.pause(); it.save() }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        controller?.onTrimMemory(level)
     }
 
     override fun onDestroy() {

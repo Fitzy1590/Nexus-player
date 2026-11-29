@@ -10,6 +10,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -18,13 +19,14 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.nexus.player.audio.DspEngine
 import com.nexus.player.audio.NexusAudioProcessor
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.media.DemuxerMemoryGovernor
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 @UnstableApi
 object PlayerFactory {
     /** Covers several back-steps (10–30 s) so rewinds replay from memory instead of re-downloading. */
-    const val BACK_BUFFER_MS = 30_000
+    const val BACK_BUFFER_MS = DemuxerMemoryGovernor.BACK_BUFFER_MS
     private const val MAX_TARGET_BYTES = 768L * 1024 * 1024
 
     /** Half the (large) heap: allocator byte[]s live in the Java heap, so this bounds OOM risk. */
@@ -49,15 +51,26 @@ object PlayerFactory {
             .build()
     }
 
-    /** [forwardMs] is a time ceiling; the byte cap is the real limit for high-bitrate 4K. */
-    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, forwardMs: Int, allowPassthrough: Boolean = true, tunneled: Boolean = false): ExoPlayer {
+    /** [forwardMs] is a time ceiling; the governed byte cap (100–500 MB, ≤ heap/2) is the real limit for high-bitrate 4K. */
+    fun cacheBytes(ctx: Context): Int {
         val am = ctx.getSystemService(ActivityManager::class.java)
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(forwardMs, forwardMs, 250, 500)
-            .setBackBuffer(BACK_BUFFER_MS, true)
-            .setTargetBufferBytes(targetBufferBytes(am.largeMemoryClass))
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .build()
+        val avail = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+        return DemuxerMemoryGovernor.targetBytes(avail, targetBufferBytes(am.largeMemoryClass))
+    }
+
+    fun loadControl(ctx: Context, forwardMs: Int): DemuxerMemoryGovernor {
+        DiagLog.log("governor") { "targetBytes=${cacheBytes(ctx)} fwdMs=$forwardMs backMs=$BACK_BUFFER_MS" }
+        return DemuxerMemoryGovernor(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(forwardMs, forwardMs, 250, 500)
+                .setBackBuffer(BACK_BUFFER_MS, true)
+                .setTargetBufferBytes(cacheBytes(ctx))
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build(),
+        )
+    }
+
+    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false): ExoPlayer {
 
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
         // OkHttp: pooled keep-alive connections + HTTP/2, so seek range-requests skip TCP/TLS setup.

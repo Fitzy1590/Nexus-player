@@ -22,7 +22,7 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 
 ### P1 Dual-Core HW Decode
 - Primary: Media3 ExoPlayer with `DefaultRenderersFactory` (HW MediaCodec first). Fallback to libmpv on `PlaybackException` decoder errors or known-unsupported codec (VC-1, AV1 10-bit on devices lacking HW AV1).
-- `DefaultLoadControl`: min = max = user setting 3 (default) / 10 / 20 / 30 min (continuous refill), start 0.5 s / rebuffer 1 s, back-buffer 30 s. Byte cap heap/2 ≤ 768 MB is the effective limit for 4K. (Revised 2026-11-26 per user request; was 60 s / 5 s.)
+- `DefaultLoadControl`: min = max = user setting 3 (default) / 10 / 20 / 30 min (continuous refill), start 0.5 s / rebuffer 1 s, back-buffer 15 s (2026-11-29, §7). Byte cap = min(heap/2, 100–500 MB from getMemoryInfo) is the effective limit for 4K. (Revised 2026-11-26 per user request; was 60 s / 5 s.)
 - Constraint: 60 s @ ~80 Mbps 4K ≈ 600 MB; must cap via `setTargetBufferBytes` + `setPrioritizeTimeOverSizeThresholds(false)` on low-RAM TV boxes. [PLAUSIBLE: arithmetic]
 - "Zero-buffer" is a goal, not a guarantee — network-bound. [ESTABLISHED]
 
@@ -60,7 +60,7 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 - UI tokens: Obsidian `#0B0E14`, Mint `#10B981`, Amber `#F59E0B`, Cyan `#00F2FE`; Inter (UI), JetBrains Mono (metrics); 44 dp touch, 8 dp grid.
 
 ## 5. Open Risks
-1. libmpv licensing (LGPL vs GPL build flags) — must be resolved before distribution. [UNCERTAIN]
+1. libmpv licensing — resolved 2026-11-29 by choosing GPLv3+ for the app (LICENSE added). Basis: the AAR maintainers' README (main branch) states effective binary licence GPL-3.0-or-later (mpv GPL-2.0+, FFmpeg `--enable-gpl --enable-version3`). Verified at tag v1.0.0: `buildscripts/scripts/ffmpeg.sh` configures FFmpeg with `--enable-gpl --enable-version3` [ESTABLISHED]; the "effective licence" statement is from the maintainers' README on `main` [PLAUSIBLE for 1.0.0]; not legal advice
 2. Tauri 2 + libmpv window embedding on Windows (wid embed vs render API). [UNCERTAIN]
 3. Stremio/Nuvio header extra format. [UNKNOWN]
 
@@ -90,3 +90,51 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 - Sub-decisions: [x] rename applicationId → `com.fitzy.nexusplayer` (breaks in-place update / Room data of installed builds) · [x] include Violet `#7C3AED` secondary accent (selected tracks / active presets) · [x] keep current 5/10/15/30 s seek setting.
 
 Status: **VOTED — Option A (2026-11-27).** Phase 3 build unlocked.
+
+## 7. Performance Engine Update — Dual-Engine, Memory Governor, Fast Seek (Phase 1 audit, 2026-11-27)
+
+### 7.1 Audit vs request (`app/src/main/java/com/nexus/player/`)
+- Already built: Media3 + `DefaultLoadControl` (user buffer 3/10/20/30 min, default 10; 30 s back; byte cap heap/2 ≤ 768 MB); `SeekAccumulator` + `CLOSEST_SYNC` ≥15 s, 80 ms settle; `DspEngine` (Voice Boost 0–12 dB, 5-band EQ, DRC, 0–200 % limiter, passthrough/tunneled bypass); AFR via `preferredDisplayModeId`; `PlayerView` (SurfaceView default → MediaCodec→Surface is already zero-copy); Cinema Glass HUD. [ESTABLISHED: PlayerFactory.kt, PlaybackController.kt]
+- Missing: libmpv/NDK/JNI (no `cpp/`), `DualPlaybackEngine`, `onTrimMemory`/`getMemoryInfo` use, in-RAM cue index, sprite-sheet trick-play, Vulkan tone-mapping. [ESTABLISHED: grep]
+- Request paths `src/media/…` do not exist → use `com.nexus.player.media.*`. `ui-hud.md` request = existing `tv-ui.md` (no duplicate). `audio-dsp.md` already exists (unchanged).
+
+### 7.2 Conflicts / constraints
+- Buffer: request 60–120 s fwd, 100–500 MB, 15 s back vs current user-set 10 min, ≤768 MB, 30 s back. Proposal: governor sizes bytes (100–500 MB), time ceiling stays the user setting (add 1/2 min presets), back-buffer 15 s. [PLAUSIBLE]
+- Exo has no "demuxer packet ring buffer"; its `SampleQueue`/`Allocator` is the equivalent. mpv exposes `demuxer-max-bytes`/`demuxer-max-back-bytes`. [ESTABLISHED]
+- "<30 ms" seek: network-independent only for in-buffer targets; untested. [UNCERTAIN]
+- libmpv on Android via Vulkan (`gpu-next`) and Dolby Vision P5/P7/P8 mapping: build/driver dependent. [UNCERTAIN — verify before acting]
+- libmpv licence (LGPL vs GPL) and NDK build cost: SPEC §5 risk 1 still open. [UNCERTAIN]
+- Dolby Atmos/DTS-HD passthrough already follows `audio-dsp.md`; 32-bit float = `setEnableFloatOutput` (device dependent). [PLAUSIBLE]
+
+### 7.3 Scope of build if approved
+Governor + trim hook + 15 s back-buffer; cue-index cache + sprite trick-play; `DualPlaybackEngine` + libmpv JNI (staged, behind licence gate); gesture/engine-toggle HUD additions.
+
+### 7.4 Vote
+- [x] **Option A [RECOMMENDED] — Dual-engine suite**: Exo + libmpv Vulkan fallback + memory governor (100–500 MB, 15 s back, trim hook) + fast seek/cue cache/sprites + AFR + speech DSP + Obsidian HUD.
+- [ ] **Option B** — Standard Exo only (no libmpv, no new DSP); governor + seek work limited to Exo.
+
+Status: **VOTED — Option A (2026-11-29).** Phase 2 build unlocked.
+
+### 7.5 libmpv source vote (2026-11-29)
+- Verified: `dev.jdtech.mpv:libmpv:1.1.0` pom = GPL-3.0-or-later, AAR 51.5 MB. [ESTABLISHED: Maven pom] Vulkan/gpu-next/DV in that build: [UNKNOWN]. GPL impact on the whole APK: [UNCERTAIN] — verify.
+- [x] **Option A [RECOMMENDED]** — Prebuilt AAR, app released GPLv3+.
+- [ ] **Option B** — Self-built LGPL libmpv/FFmpeg in CI.
+- [ ] **Option C** — Defer libmpv; build cue-index cache, sprites, gesture HUD on Exo.
+
+Status: **VOTED — Option A (2026-11-29).** App licence: GPLv3+.
+
+### 7.6 Next-step vote (2026-11-29)
+- [x] **Option A [RECOMMENDED]** — mpv audio/subtitle track menus.
+- [ ] **Option B** — Remote trick-play (HLS I-frame / sprite VTT).
+- [ ] **Option C** — Cue-index cache wrapper.
+- [ ] **Option D** — Pause; device-test governor, fallback, sprites.
+
+Status: **VOTED — Option A (2026-11-29).**
+
+### 7.7 Next-step vote (2026-11-29)
+- [x] **Option A [RECOMMENDED]** — Device-test kit (seek/fallback/governor logging + checklist).
+- [ ] **Option B** — libmpv parity (zoom, >100 % volume, saved tracks).
+- [ ] **Option C** — Release readiness (native-lib licence check, LICENSE file, version bump).
+- [ ] **Option D** — Remote trick-play (HLS I-frame / sprite VTT).
+
+Status: **VOTED — Option A (2026-11-29).**

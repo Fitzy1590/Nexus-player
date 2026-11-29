@@ -62,3 +62,22 @@
 - [x] Buffer ahead setting 3 / 10 / 20 / 30 min (heap/2 byte cap unchanged)
 - [x] Tunneled playback (off by default, DSP bypassed), Passthrough Auto/Off, display HDR types in Stats
 - [x] Speeds 0.05 steps 0.5–1.3×, then 0.1 to 3.0×; seek settle 80 ms; CLOSEST_SYNC ≥15 s; rebuffer resume 250 ms / 500 ms; defaults: buffer 10 min, auto-resume on
+
+## Phase 4 — Performance Engine Update (2026-11-27)
+- [x] Audit (SPEC §7.1–7.2); `.claude/rules/media-engine.md` added
+- [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
+- [x] **User vote** — Option A [x] / Option B [ ] (2026-11-29)
+- [x] Governor: `media/DemuxerMemoryGovernor` — bytes = ¼ avail RAM clamped 100–500 MB, ≤ heap/2; back-buffer 15 s; `onTrimMemory(≥RUNNING_CRITICAL)` stops fill beyond 15 s ahead and releases back-buffer (buffered forward data drains, not flushed). `assembleDebug` + unit-test compile OK; 4 new unit tests pass (run directly with JUnit; full `testDebugUnitTest`+lint blocked by Maven Central 429 on robolectric jar); device check pending.
+- [x] Sprite trick-play: `media/seek/TrickplaySprites` — 60 keyframe thumbnails (160×90, ≈3.5 MB), min-priority background thread, scrub preview above the seek chip; **local file/content sources only** (remote would open a connection per frame); remote stays timecode-only. Index math unit-tested; build+tests+lint green; not device-tested.
+- [ ] Cue-index cache — deliberately not built: Exo already keeps the MP4/MKV seek map in RAM for the playback session (backward seeks don't re-read the index) [PLAUSIBLE]; a cross-session cache means a custom DataSource/extractor wrapper for ~1–2 RTTs saved on re-open. Needs your call.
+- [ ] Remote trick-play (HLS I-frame playlist / sprite VTT) — not started
+- [x] libmpv vote: Option A (prebuilt AAR, 2026-11-29). Using `dev.jdtech.mpv:libmpv:1.0.0` (1.1.0 needs compileSdk 37; AGP 8.13.2 / compileSdk 36 stays). Its pom says MIT, 1.1.0's says GPL-3.0+; bundled natives' licence [UNCERTAIN] — verify before release; app licence decision (GPLv3+) still to be written into a LICENSE file.
+- [x] `media/FallbackPolicy` (decoder/format errors only, tested) + `media/MpvEngine` (libmpv wrapper, cache options mirror governor); full `assembleDebug testDebugUnitTest lintDebug` green via Maven-Central mirror (approved; Maven 429)
+- [x] `MpvEngine` wired: Exo decoder/format error → `PlaybackController.useMpv` → PlayerScreen swaps PlayerView for SurfaceView; play/pause/seek/position/duration/speed/volume(≤100 %) routed; DSP shown as PASSTHROUGH. Build+tests+lint green; NOT device-tested. Not covered on mpv: zoom, >100 % volume, content:// URIs [UNKNOWN]
+- [ ] Device test of fallback; Vulkan/gpu-next/DV [UNKNOWN] — currently `gpu-context=android` default
+- [ ] Seek-latency measurement (<30 ms target) — needs device
+
+- [x] Vote 7.6: Option A (2026-11-29) — mpv audio/subtitle menus: `MpvEngine.tracks()/select()` (mpv `track-list`, `aid`/`sid`), `MpvTrackPanel` (polls 1 s while open); label builder unit-tested; build+tests+lint green; not device-tested; subtitle rendering needs libass in the build [UNKNOWN]; mpv selections not persisted to Room
+- [x] Vote 7.7: Option A (2026-11-29) — device-test kit: DiagLog seek latency (`ready`/`first-frame`), governor sizing + trim, mpv start, sprite timing, engine/cache in diagnostic state; `DEVICE_TEST.md` checklist. Build+tests+lint green. [ ] User: run on device, paste export; record measured seek latency here.
+- [x] Version bumped to 0.3.0 (2026-11-29); PR opened. Release blockers: native-lib licence + LICENSE file, signing secrets, public repo (RELEASING.md).
+- [x] Licence: `LICENSE` (GPLv3 text) + README licence section; libmpv AAR effective licence GPL-3.0+ per its maintainers' README (statement read from main; GPL/version3 FFmpeg flags confirmed in the v1.0.0 build script); the pom's MIT covers only the wrapper source. [ ] Optional legal review.

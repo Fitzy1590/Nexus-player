@@ -9,7 +9,7 @@ plugins {
 
 // Single source of truth for the version. versionCode is derived (X.Y.Z → X*10000 + Y*100 + Z) so every
 // release automatically increases it; Android refuses updates whose versionCode isn't higher.
-val appVersion = "0.2.7"
+val appVersion = "0.3.0"
 val appVersionCode = appVersion.split('.').map(String::toInt).let { (x, y, z) -> x * 10_000 + y * 100 + z }
 
 // Release signing: keystore.properties (gitignored) or NEXUS_* env vars. Absent → unsigned release APK.
@@ -61,6 +61,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    implementation("dev.jdtech.mpv:libmpv:1.0.0") // SPEC §7.5 (Option A); wrapper pom says MIT, bundled natives: verify licence
 
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))
     implementation("androidx.compose.ui:ui")
