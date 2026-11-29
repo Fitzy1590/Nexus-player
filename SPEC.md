@@ -60,7 +60,7 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 - UI tokens: Obsidian `#0B0E14`, Mint `#10B981`, Amber `#F59E0B`, Cyan `#00F2FE`; Inter (UI), JetBrains Mono (metrics); 44 dp touch, 8 dp grid.
 
 ## 5. Open Risks
-1. libmpv licensing — resolved 2026-11-29 by choosing GPLv3+ for the app (LICENSE added). Basis: the AAR maintainers' README (main branch) states effective binary licence GPL-3.0-or-later (mpv GPL-2.0+, FFmpeg `--enable-gpl --enable-version3`). [PLAUSIBLE for the pinned 1.0.0: README read from `main`, not the 1.0.0 tag; not legal advice]
+1. libmpv licensing — resolved 2026-11-29 by choosing GPLv3+ for the app (LICENSE added). Basis: the AAR maintainers' README (main branch) states effective binary licence GPL-3.0-or-later (mpv GPL-2.0+, FFmpeg `--enable-gpl --enable-version3`). Verified at tag v1.0.0: `buildscripts/scripts/ffmpeg.sh` configures FFmpeg with `--enable-gpl --enable-version3` [ESTABLISHED]; the "effective licence" statement is from the maintainers' README on `main` [PLAUSIBLE for 1.0.0]; not legal advice
 2. Tauri 2 + libmpv window embedding on Windows (wid embed vs render API). [UNCERTAIN]
 3. Stremio/Nuvio header extra format. [UNKNOWN]
 
