@@ -1,6 +1,10 @@
 package com.nexus.player.ui
 
+import android.app.Application
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -11,16 +15,34 @@ import androidx.compose.ui.test.requestFocus
 import androidx.tv.material3.Text
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 /** Repro for "none of the buttons work" on a phone: touch tap on a HudButton must fire onClick. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HudTouchTest {
-    @get:Rule val rule = createComposeRule()
+    private val compose = createComposeRule()
+
+    /** ui-test-manifest is debug-only, so release unit tests register the host activity themselves, before the compose rule launches it. */
+    private val hostActivity = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val app = ApplicationProvider.getApplicationContext<Application>()
+                Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule val chain: RuleChain = RuleChain.outerRule(hostActivity).around(compose)
+    private val rule get() = compose
 
     @Test fun iconLabelButtonTapFiresOnClick() {
         var clicks = 0
