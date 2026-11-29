@@ -52,14 +52,18 @@ object PlayerFactory {
     }
 
     /** [forwardMs] is a time ceiling; the governed byte cap (100–500 MB, ≤ heap/2) is the real limit for high-bitrate 4K. */
-    fun loadControl(ctx: Context, forwardMs: Int): DemuxerMemoryGovernor {
+    fun cacheBytes(ctx: Context): Int {
         val am = ctx.getSystemService(ActivityManager::class.java)
         val avail = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+        return DemuxerMemoryGovernor.targetBytes(avail, targetBufferBytes(am.largeMemoryClass))
+    }
+
+    fun loadControl(ctx: Context, forwardMs: Int): DemuxerMemoryGovernor {
         return DemuxerMemoryGovernor(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(forwardMs, forwardMs, 250, 500)
                 .setBackBuffer(BACK_BUFFER_MS, true)
-                .setTargetBufferBytes(DemuxerMemoryGovernor.targetBytes(avail, targetBufferBytes(am.largeMemoryClass)))
+                .setTargetBufferBytes(cacheBytes(ctx))
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
         )

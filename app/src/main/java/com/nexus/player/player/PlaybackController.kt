@@ -14,6 +14,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import android.view.Surface
+import com.nexus.player.media.FallbackPolicy
+import com.nexus.player.media.MpvEngine
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
@@ -91,6 +94,7 @@ class PlaybackController(
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) { trackParams = parameters }
         override fun onPlayerError(e: PlaybackException) {
             DiagLog.log("player") { "error ${e.errorCodeName}: ${e.message} cause=${e.cause}" }
+            if (!useMpv && FallbackPolicy.shouldFallBack(e.errorCode)) { fallBackToMpv(); return }
             // Surface the HTTP status (and server body type) even when diagnostic logging is off.
             val http = generateSequence(e.cause) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
             val detail = http?.let {
@@ -121,11 +125,40 @@ class PlaybackController(
         }
     }
 
+    /** libmpv fallback: set on an Exo decoder/format error; the UI then swaps PlayerView for a SurfaceView. */
+    var useMpv by mutableStateOf(false); private set
+    private var mpv: MpvEngine? = null
+    private var mpvStartMs = 0L
+
+    val positionMs: Long get() = mpv?.positionMs ?: player.currentPosition
+    val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
+    fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
+    fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
+
+    private fun fallBackToMpv() {
+        DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
+        mpvStartMs = player.currentPosition
+        player.stop()
+        passthrough = true // Exo DSP does not apply to mpv
+        error = null
+        useMpv = true
+    }
+
+    fun onMpvSurface(surface: Surface) {
+        val m = mpv
+        if (m != null) { m.attach(surface); return }
+        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity)).also { it.start(surface, request.uri, mpvStartMs) }
+        applyVolume()
+        if (speed != 1f) mpv?.setSpeed(speed)
+    }
+
+    fun onMpvSurfaceGone() { mpv?.detach() }
+
     // Periodic progress save so a crash / force-stop / power-off loses at most 10 s.
     private val autosave = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
         while (true) {
             delay(AUTOSAVE_MS)
-            if (player.isPlaying) save()
+            if (playing) save()
         }
     }
 
@@ -189,18 +222,20 @@ class PlaybackController(
     /** DSP gain is bypassed in passthrough, so fall back to player volume (≤100 %). */
     private fun applyVolume() {
         player.volume = if (passthrough) dspParams.volume.coerceAtMost(1f) else 1f
+        mpv?.setVolume((dspParams.volume.coerceAtMost(1f) * 100).toInt())
     }
 
     val stepMs: Long get() = prefs.seekStepSec * 1000L
 
-    val durationMs: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+    val durationMs: Long get() = mpv?.durationMs?.takeIf { it > 0 } ?: player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
-    fun seekBy(direction: Int) = seekTo(player.currentPosition + stepMs * direction)
+    fun seekBy(direction: Int) = seekTo(positionMs + stepMs * direction)
 
     /** Short hops decode exactly; long jumps snap to the nearest keyframe so 4K seeks land instantly. */
     fun seekTo(targetMs: Long) {
         val max = durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val t = targetMs.coerceIn(0L, max)
+        mpv?.let { it.seekTo(t); return }
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         DiagLog.log("seek") { "to=$t far=$far" }
@@ -211,6 +246,7 @@ class PlaybackController(
         speed = s
         perItemSpeed = thisItemOnly
         player.setPlaybackSpeed(s)
+        mpv?.setSpeed(s)
         if (!thisItemOnly) prefs.globalSpeed = s
         save()
     }
@@ -240,8 +276,8 @@ class PlaybackController(
     }
 
     fun save(completed: Boolean = false) {
-        val dur = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        val pos = player.currentPosition
+        val dur = durationMs
+        val pos = positionMs
         if (pos <= 0 && !completed) return
         val state = PlaybackState(
             mediaKey = key, positionMs = if (completed) 0 else pos, durationMs = dur,
@@ -279,13 +315,15 @@ class PlaybackController(
 
     /** Result for the launching app; call before finish(). */
     fun resultIntent(completed: Boolean): android.content.Intent =
-        com.nexus.player.intent.IntentParser.resultIntent(player.currentPosition, durationMs, completed, request.uri)
+        com.nexus.player.intent.IntentParser.resultIntent(positionMs, durationMs, completed, request.uri)
 
     fun onTrimMemory(level: Int) = governor.onTrimMemory(level)
 
     fun release() {
         autosave.cancel()
         save()
+        mpv?.release()
+        mpv = null
         player.release()
     }
 

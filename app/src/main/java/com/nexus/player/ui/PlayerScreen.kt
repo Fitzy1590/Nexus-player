@@ -48,6 +48,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import androidx.compose.runtime.key
 import androidx.tv.material3.Text
 import com.nexus.player.audio.DspParams
 import com.nexus.player.audio.Preset
@@ -125,25 +129,25 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
     }
     fun showTarget(t: Long, commitAfterMs: Long?) {
         pending = t
-        val d = t - player.currentPosition
+        val d = t - c.positionMs
         seekHud = "${if (d >= 0) "+" else "−"}${kotlin.math.abs(d) / 1000}s  ▸  ${tc(t)}"
         seekHudAt = System.currentTimeMillis()
         lastInput = seekHudAt
         if (commitAfterMs != null) commitSeek(commitAfterMs) else seekJob?.cancel()
     }
     fun queueSeek(deltaMs: Long) =
-        showTarget(seeker.nudge(player.currentPosition, c.durationMs, deltaMs), SeekAccumulator.SETTLE_MS)
+        showTarget(seeker.nudge(c.positionMs, c.durationMs, deltaMs), SeekAccumulator.SETTLE_MS)
     fun scrub(t: Long, commit: Boolean) = showTarget(seeker.set(t, c.durationMs), if (commit) 0L else null)
 
     // 250 ms UI clock; also drives auto-hide.
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
-            position = player.currentPosition
-            buffered = player.bufferedPosition
-            duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-            playing = player.isPlaying
-            if (overlay && panel == Panel.NONE && now - lastInput > OVERLAY_TIMEOUT_MS && player.isPlaying) overlay = false
+            position = c.positionMs
+            buffered = (if (c.useMpv) c.positionMs else player.bufferedPosition)
+            duration = c.durationMs
+            playing = c.playing
+            if (overlay && panel == Panel.NONE && now - lastInput > OVERLAY_TIMEOUT_MS && c.playing) overlay = false
             delay(250)
         }
     }
@@ -174,9 +178,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                         queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> { showOverlay(); true }
-                    Key.MediaPlayPause, Key.Spacebar -> { if (player.isPlaying) player.pause() else player.play(); true }
-                    Key.MediaPlay -> { player.play(); true }
-                    Key.MediaPause -> { player.pause(); true }
+                    Key.MediaPlayPause, Key.Spacebar -> { if (c.playing) c.pause() else c.play(); true }
+                    Key.MediaPlay -> { c.play(); true }
+                    Key.MediaPause -> { c.pause(); true }
                     Key.MediaFastForward -> { queueSeek(c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true }
                     Key.MediaRewind -> { queueSeek(-c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true }
                     else -> false
@@ -184,9 +188,17 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
             }
             .focusable(),
     ) {
-        AndroidView(
+        key(c.useMpv) { AndroidView<View>(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                if (c.useMpv) SurfaceView(ctx).apply {
+                    isFocusable = false
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    holder.addCallback(object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(h: SurfaceHolder) = c.onMpvSurface(h.surface)
+                        override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) {}
+                        override fun surfaceDestroyed(h: SurfaceHolder) = c.onMpvSurfaceGone()
+                    })
+                } else PlayerView(ctx).apply {
                     useController = false
                     isFocusable = false
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -200,7 +212,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                 val p = m.measure(Constraints.fixed(w, h))
                 layout(cons.maxWidth, cons.maxHeight) { p.place((cons.maxWidth - w) / 2, (cons.maxHeight - h) / 2) }
             },
-        )
+        ) }
 
         // Touch layer above video, below HUD: tap toggles overlay; double-tap outer thirds seeks, centre play/pause.
         Box(
@@ -216,7 +228,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     },
                     onDoubleTap = { o ->
                         when (val zone = doubleTapZone(o.x, size.width.toFloat())) {
-                            0 -> if (player.isPlaying) player.pause() else player.play()
+                            0 -> if (c.playing) c.pause() else c.play()
                             else -> { lastEdgeZone = zone; lastEdgeTapAt = System.currentTimeMillis(); queueSeek(zone * c.stepMs) }
                         }
                     },
@@ -233,7 +245,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                 detectDragGestures(
                     onDragStart = { o ->
                         axis = 0; total = Offset.Zero; right = o.x >= size.width / 2f
-                        startPos = player.currentPosition; startVol = c.dspParams.volume
+                        startPos = c.positionMs; startVol = c.dspParams.volume
                         startBright = window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f
                     },
                     onDragEnd = ::end,
@@ -388,7 +400,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                             item { HudButton({ queueSeek(-c.stepMs) }, icon = HudIcons.Back, label = "${c.prefs.seekStepSec}s") }
                             item {
                                 HudButton(
-                                    { if (player.isPlaying) player.pause() else player.play() }, Modifier.focusRequester(playFocus),
+                                    { if (c.playing) c.pause() else c.play() }, Modifier.focusRequester(playFocus),
                                     icon = if (playing) HudIcons.Pause else HudIcons.Play,
                                 )
                             }

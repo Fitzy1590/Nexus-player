@@ -24,9 +24,17 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
             ?.let { mpv.setOptionString("http-header-fields", it.entries.joinToString(",") { e -> "${e.key}: ${e.value}" }) }
         if (startMs > 0) mpv.setOptionString("start", "${startMs / 1000.0}")
         mpv.init()
-        mpv.attachSurface(surface)
+        attach(surface)
         mpv.command(arrayOf("loadfile", uri))
     }
+
+    private var attached = false
+
+    fun attach(surface: Surface) { mpv.attachSurface(surface); attached = true }
+    fun detach() { if (attached) mpv.detachSurface(); attached = false }
+    fun setSpeed(s: Float) = mpv.setPropertyDouble("speed", s.toDouble())
+    /** 0–100 (mpv scale); >100 % software gain is not available on this engine. */
+    fun setVolume(percent: Int) = mpv.setPropertyInt("volume", percent)
 
     var paused: Boolean
         get() = mpv.getPropertyBoolean("pause") ?: false
@@ -38,7 +46,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
     fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
 
     fun release() {
-        mpv.detachSurface()
+        detach()
         mpv.destroy()
     }
 }
