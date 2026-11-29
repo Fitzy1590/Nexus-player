@@ -69,5 +69,7 @@
 - [x] **User vote** — Option A [x] / Option B [ ] (2026-11-29)
 - [x] Governor: `media/DemuxerMemoryGovernor` — bytes = ¼ avail RAM clamped 100–500 MB, ≤ heap/2; back-buffer 15 s; `onTrimMemory(≥RUNNING_CRITICAL)` stops fill beyond 15 s ahead and releases back-buffer (buffered forward data drains, not flushed). `assembleDebug` + unit-test compile OK; 4 new unit tests pass (run directly with JUnit; full `testDebugUnitTest`+lint blocked by Maven Central 429 on robolectric jar); device check pending.
 - [ ] Cue index / sprite trick-play — not started (Exo already keeps the index per playback; cross-session cache needs design + HLS/sprite source)
-- [ ] libmpv JNI + `DualPlaybackEngine` — blocked on libmpv source vote (SPEC §7.5)
+- [x] libmpv vote: Option A (prebuilt AAR, 2026-11-29). Using `dev.jdtech.mpv:libmpv:1.0.0` (1.1.0 needs compileSdk 37; AGP 8.13.2 / compileSdk 36 stays). Its pom says MIT, 1.1.0's says GPL-3.0+; bundled natives' licence [UNCERTAIN] — verify before release; app licence decision (GPLv3+) still to be written into a LICENSE file.
+- [x] `media/FallbackPolicy` (decoder/format errors only, tested) + `media/MpvEngine` (libmpv wrapper, cache options mirror governor); full `assembleDebug testDebugUnitTest lintDebug` green via Maven-Central mirror (approved; Maven 429)
+- [ ] Wire `MpvEngine` into PlaybackController/PlayerScreen (SurfaceView swap on `FallbackPolicy` hit) + device test; Vulkan/gpu-next/DV [UNKNOWN] — currently `gpu-context=android` default
 - [ ] Seek-latency measurement (<30 ms target) — needs device

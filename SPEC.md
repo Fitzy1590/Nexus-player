@@ -117,8 +117,8 @@ Status: **VOTED — Option A (2026-11-29).** Phase 2 build unlocked.
 
 ### 7.5 libmpv source vote (2026-11-29)
 - Verified: `dev.jdtech.mpv:libmpv:1.1.0` pom = GPL-3.0-or-later, AAR 51.5 MB. [ESTABLISHED: Maven pom] Vulkan/gpu-next/DV in that build: [UNKNOWN]. GPL impact on the whole APK: [UNCERTAIN] — verify.
-- [ ] **Option A [RECOMMENDED]** — Prebuilt AAR, app released GPLv3+.
+- [x] **Option A [RECOMMENDED]** — Prebuilt AAR, app released GPLv3+.
 - [ ] **Option B** — Self-built LGPL libmpv/FFmpeg in CI.
 - [ ] **Option C** — Defer libmpv; build cue-index cache, sprites, gesture HUD on Exo.
 
-Status: **AWAITING VOTE.**
+Status: **VOTED — Option A (2026-11-29).** App licence: GPLv3+.
