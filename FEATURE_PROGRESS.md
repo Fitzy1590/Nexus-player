@@ -79,3 +79,4 @@
 
 - [x] Vote 7.6: Option A (2026-11-29) — mpv audio/subtitle menus: `MpvEngine.tracks()/select()` (mpv `track-list`, `aid`/`sid`), `MpvTrackPanel` (polls 1 s while open); label builder unit-tested; build+tests+lint green; not device-tested; subtitle rendering needs libass in the build [UNKNOWN]; mpv selections not persisted to Room
 - [x] Vote 7.7: Option A (2026-11-29) — device-test kit: DiagLog seek latency (`ready`/`first-frame`), governor sizing + trim, mpv start, sprite timing, engine/cache in diagnostic state; `DEVICE_TEST.md` checklist. Build+tests+lint green. [ ] User: run on device, paste export; record measured seek latency here.
+- [x] Version bumped to 0.3.0 (2026-11-29); PR opened. Release blockers: native-lib licence + LICENSE file, signing secrets, public repo (RELEASING.md).
