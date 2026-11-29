@@ -3,12 +3,21 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, must equal appVersion (e.g. 0.3.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
+    # Manual runs only from main. The "release" environment should require your approval (Settings → Environments).
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,10 +27,14 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Tag must match appVersion
+      - name: Resolve tag and check it matches appVersion
+        env:
+          REQ_TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
         run: |
+          [[ "$REQ_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $REQ_TAG"; exit 1; }
           v=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
-          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} != appVersion v$v"; exit 1; }
+          [ "v$v" = "$REQ_TAG" ] || { echo "Tag $REQ_TAG != appVersion v$v"; exit 1; }
+          echo "TAG=$REQ_TAG" >> "$GITHUB_ENV"
 
       - name: Restore keystore
         env:
@@ -43,6 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk=$(ls app/build/outputs/apk/release/*.apk | head -n1)
-          cp "$apk" "nexus-player-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "nexus-player-${GITHUB_REF_NAME}.apk" \
-            --title "Nexus Player ${GITHUB_REF_NAME}" --generate-notes
+          cp "$apk" "nexus-player-${TAG}.apk"
+          # --target creates the tag at this commit when a manual run starts from no tag.
+          gh release create "$TAG" "nexus-player-${TAG}.apk" --target "$GITHUB_SHA" \
+            --title "Nexus Player ${TAG}" --generate-notes
