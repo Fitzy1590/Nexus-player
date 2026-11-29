@@ -335,6 +335,10 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                 modifier = Modifier.align(Alignment.CenterStart).padding(24.dp).glass().padding(16.dp))
         }
 
+        c.notice?.let {
+            Text(it, style = Hud.Ui.copy(color = Hud.Amber), modifier = Modifier.align(Alignment.TopCenter).padding(16.dp).glass().padding(16.dp))
+        }
+
         if (now - zoomHudAt < HUD_TIMEOUT_MS) {
             Text("ZOOM ${Math.round(zoom * 100)}%", style = Hud.Mono, modifier = Modifier.align(Alignment.TopCenter).padding(16.dp).glass().padding(16.dp))
         }

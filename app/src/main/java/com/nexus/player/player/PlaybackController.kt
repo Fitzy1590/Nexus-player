@@ -79,6 +79,10 @@ class PlaybackController(
     var bandwidthBps by mutableLongStateOf(0L); private set
     var displayHz by mutableFloatStateOf(0f); private set
     var error by mutableStateOf<String?>(null); private set
+    /** Non-blocking message (e.g. a short addon clip ended); the UI shows it until Back. */
+    var notice by mutableStateOf<String?>(null); private set
+    private var pendingResumeMs: Long? = null
+    private var resumeChecked = false
     /** Observable copies so the track panel recomposes when tracks or selection change. */
     var tracks by mutableStateOf(Tracks.EMPTY); private set
     var trackParams by mutableStateOf(player.trackSelectionParameters); private set
@@ -88,7 +92,27 @@ class PlaybackController(
         override fun onPlaybackStateChanged(state: Int) {
             DiagLog.log("player") { "state=$state" }
             if (state == Player.STATE_READY) logSeekLatency("ready")
-            if (state == Player.STATE_ENDED) { save(completed = true); onCompleted() }
+            if (state == Player.STATE_ENDED) {
+                // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
+                // stay on the last frame instead of bouncing straight back to the caller.
+                if (durationMs in 1 until SHORT_CLIP_MS) {
+                    notice = "Clip ended (${durationMs / 1000}s). If this is an addon message, press Back to return."
+                    DiagLog.log("player") { "short clip ended dur=$durationMs" }
+                } else { save(completed = true); onCompleted() }
+            }
+        }
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            val d = player.duration
+            if (resumeChecked || d == C.TIME_UNSET) return
+            resumeChecked = true
+            val s = saved
+            // Same key, different media (addon placeholder vs real file): a saved position would seek past the end.
+            if (s != null && s.durationMs > 0 && kotlin.math.abs(d - s.durationMs) > s.durationMs / 10) {
+                DiagLog.log("player") { "resume ignored: duration $d != saved ${s.durationMs}" }
+                pendingResumeMs = null
+                if (resumePrompt != null) { resumePrompt = null; player.play() }
+            } else pendingResumeMs?.let { player.seekTo(it) }
+            pendingResumeMs = null
         }
         override fun onRenderedFirstFrame() = logSeekLatency("first-frame")
         override fun onTracksChanged(tracks: Tracks) {
@@ -214,7 +238,7 @@ class PlaybackController(
                 player.setPlaybackSpeed(speed)
                 val resume = NexusDb.shouldResume(s)
                 if (request.startPositionMs > 0) player.seekTo(request.startPositionMs) // caller's progress wins
-                else if (resume && prefs.autoResume) player.seekTo(s!!.positionMs)
+                else if (resume && prefs.autoResume) pendingResumeMs = s!!.positionMs
                 else if (resume) resumePrompt = s
                 player.prepare()
                 player.playWhenReady = resumePrompt == null
@@ -311,6 +335,7 @@ class PlaybackController(
         val dur = durationMs
         val pos = positionMs
         if (pos <= 0 && !completed) return
+        if (dur in 1 until SHORT_CLIP_MS) return // never let a placeholder clip overwrite the real item's progress
         val state = PlaybackState(
             mediaKey = key, positionMs = if (completed) 0 else pos, durationMs = dur,
             completed = completed || (dur > 0 && pos >= dur * 0.95),
@@ -377,6 +402,7 @@ class PlaybackController(
     companion object {
         const val LONG_JUMP_MS = 15_000L
         const val AUTOSAVE_MS = 10_000L
+        const val SHORT_CLIP_MS = 60_000L
 
         fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
 
