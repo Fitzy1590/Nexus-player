@@ -1,104 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexus Next Step Vote</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: header + audit grid, two votable option cards, constraint list, copy-vote bar. Single committed dark look (project tokens). */
-:root{
-  color-scheme:dark;
-  --bg:#0B0E14; --surface:#111722; --line:rgba(255,255,255,.12); --text:#E6EDF3; --muted:#9AA7B5;
-  --cyan:#00F2FE; --violet:#7C3AED; --mint:#10B981; --amber:#F59E0B;
-  --display:'Outfit','Inter',system-ui,sans-serif; --ui:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
-}
+:root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
+--display:'Outfit','Inter',system-ui,sans-serif;--ui:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 120px}
-.wrap{max-width:1000px;margin:0 auto;display:grid;gap:32px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);padding:32px max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:24px}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0;text-wrap:balance}
-h1 em{font-style:normal;color:var(--cyan)}
-h2{font:600 18px var(--display);margin:0}
-h3{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0}h1 em{font-style:normal;color:var(--cyan)}
 p{margin:0;color:var(--muted);max-width:70ch}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.col{min-width:0;border-left:2px solid var(--line);padding-left:16px}
-.col.gap{border-color:var(--amber)} .col.ok{border-color:var(--mint)}
-ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
-li{font:12px/1.5 var(--mono);color:var(--muted)} li b{color:var(--text);font-weight:600}
-.opt{display:grid;gap:16px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
+.opt{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
 .opt:has(input:checked){border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
-.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.head label{display:flex;gap:12px;align-items:center;cursor:pointer;min-height:44px}
-input[type=radio]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
+.head label{display:flex;gap:12px;align-items:center;cursor:pointer;font:600 18px var(--display)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
-.stack{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font:600 12px var(--mono);padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
-.chip.c{color:var(--cyan)} .chip.m{color:var(--mint)} .chip.a{color:var(--amber)} .chip.v{color:#B79CFA;border-color:var(--violet)} .chip.x{color:var(--muted);text-decoration:line-through}
-.buf{display:grid;gap:6px}
-.track{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
-.track i{position:absolute;top:0;bottom:0;display:block}
-.legend{display:flex;flex-wrap:wrap;gap:16px;font:11px var(--mono);color:var(--muted)}
-.tag{font:600 10px var(--mono);padding:1px 6px;border-radius:4px;border:1px solid var(--line);margin-right:6px;white-space:nowrap}
-.est{color:var(--mint)} .unc{color:var(--amber)}
-.bar{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.bar code{font:12px var(--mono);color:var(--text)}
-button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
+.low{color:var(--mint)}.mid{color:var(--amber)}
 .pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.pc>div{min-width:0}
-.pro li::before{content:"+ ";color:var(--mint);font-weight:600}
-.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
-.pro li,.con li{font:13px/1.5 var(--ui);color:var(--text)}
-.why{font:13px/1.55 var(--ui);color:var(--text);border-left:2px solid var(--cyan);padding-left:12px;max-width:75ch}
-.verdict{font:600 12px var(--mono);color:var(--cyan)}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
+.pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.bar code{font:12px var(--mono)}
+button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header>
-  <div class="eyebrow">Nexus Video Player · Phase 2 · after track menus</div>
-  <h1>What comes <em>next</em>?</h1>
-  <p>Built and pushed: memory governor, libmpv fallback with audio/subtitle menus, local-file scrub thumbnails. Everything passes build, unit tests and lint; nothing has run on a device.</p>
-</header>
-<section class="cols" aria-label="Status"><div class="col ok"><h3>Done</h3><ul>
-  <li><b>Governor</b>: 100–500 MB, 15 s back-buffer, onTrimMemory</li>
-  <li><b>libmpv</b>: fallback routing, SurfaceView swap, track menus</li>
-  <li><b>Thumbnails</b>: local files</li></ul></div>
-<div class="col gap"><h3>Unverified or open</h3><ul>
-  <li><b>Claims</b>: "&lt;30 ms" seek, fallback on real files, governor under pressure</li>
-  <li><b>Licence</b>: bundled native libraries [UNCERTAIN]; no LICENSE file yet</li>
-  <li><b>mpv path</b>: no zoom, no &gt;100 % volume, tracks not saved</li>
-  <li><b>Remote thumbnails</b>, cue-index cache: not built</li></ul></div></section>
-<div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="1" checked> <h2>1️⃣ Option A: Device-test kit</h2></label><span class="rec">RECOMMENDED</span></div>
-  <p>Add timing logs (seek latency, fallback events, governor trims) to the existing diagnostic export, plus a step-by-step test checklist you run on a phone or TV.</p>
-  <div class="why"><b>Why it matters:</b> Every performance claim in the spec is still a target. This turns them into numbers and finds bugs before more code is added on top.</div>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Makes the "&lt;30 ms" target measurable instead of assumed</li><li>Reuses the redacted diagnostic export you already have; zero overhead when logging is off</li><li>Small change, low risk to playback</li></ul></div><div class="con"><h3>Cons</h3><ul><li>I cannot run the test; it needs your device</li><li>No new viewer-facing feature</li></ul></div></div>
-  <div class="verdict">Pick if you can test on hardware soon.</div>
+<header><div class="eyebrow">Nexus Player · v0.3.5 plays · pick any combination</div>
+<h1>What should <em>0.3.6</em> be?</h1>
+<p>0.3.5 is confirmed working. Two fixes were removed while hunting the crash and have not come back yet.</p></header>
+
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span style="font:600 18px var(--display)">A · Restore subtitles + Dolby Vision fix</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
+<div class="pc"><ul class="pro"><li>Outline subtitles, no black box</li><li>4K green/purple files go to libmpv</li></ul><ul class="con"><li>Dolby Vision path never run on a device</li><li>4K software decode may stutter</li></ul></div></label>
+
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span style="font:600 18px var(--display)">B · Subtitles only</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>Safe, visible win</li></ul><ul class="con"><li>Green/purple 4K stays unfixed</li></ul></div></label>
+
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span style="font:600 18px var(--display)">C · Housekeeping, no app change</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>CI runs unit tests before every release</li><li>Mark v0.3.0 to v0.3.4 as pre-release</li><li>Record the crash cause in FEATURE_PROGRESS.md</li></ul><ul class="con"><li>No playback gain</li><li>Touches release settings (your call)</li></ul></div></label>
+
+<label class="opt"><div class="head"><input type="checkbox" value="D"><span style="font:600 18px var(--display)">D · Hold: you test first</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Confirm OK key, remaining time, TUNNELED pill, 2/3/5/10 s seek</li><li>Check the saved volume (earlier log showed 0.0)</li></ul><ul class="con"><li>Nothing ships until you report back</li></ul></div></label>
 </div>
-<div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="2"> <h2>2️⃣ Option B: libmpv parity (zoom, >100 % volume, saved tracks)</h2></label></div>
-  <p>Bring the fallback to the same feature level as Exo: pinch zoom, volume above 100 % via the mpv volume limit, and remembering chosen tracks for resume.</p>
-  <div class="why"><b>Why it matters:</b> Right now a file that falls back to libmpv loses features you have on Exo, which shows up exactly on the hard files.</div>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Removes the main reasons to notice the engine switched</li><li>Mostly small property calls on top of existing code</li></ul></div><div class="con"><h3>Cons</h3><ul><li>More unverified code on an engine not yet device-tested</li><li>Software gain above 100 % may differ from the Exo limiter [PLAUSIBLE]</li></ul></div></div>
-  <div class="verdict">Pick if fallback files are common for you.</div>
-</div>
-<div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="3"> <h2>3️⃣ Option C: Release readiness (licence and packaging)</h2></label></div>
-  <p>Verify what licence the bundled native libraries carry, add a LICENSE file for your chosen terms, and prepare a version bump and release notes.</p>
-  <div class="why"><b>Why it matters:</b> The libmpv dependency was chosen on a GPL-or-later basis, but the 1.0.0 pom says MIT; shipping without resolving this risks a licence breach.</div>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Removes the biggest non-code risk before any public release</li><li>Mostly reading and documentation; fast</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Licence interpretation is not legal advice; you may want a second opinion</li><li>Delivers no playback improvement</li></ul></div></div>
-  <div class="verdict">Pick if a public release is near.</div>
-</div>
-<div class="opt">
-  <div class="head"><label><input type="radio" name="v" value="4"> <h2>4️⃣ Option D: Remote trick-play (HLS I-frame / sprite VTT)</h2></label></div>
-  <p>Show scrub thumbnails for streams that publish trickplay data, building on the local-file preview.</p>
-  <div class="why"><b>Why it matters:</b> Most playback is remote, but thumbnails currently appear only for local files.</div>
-  <div class="pc"><div class="pro"><h3>Pros</h3><ul><li>Reaches the main use case when the source supports it</li><li>No extra bandwidth beyond small images</li></ul></div><div class="con"><h3>Cons</h3><ul><li>Plain MKV/MP4 addon streams usually publish no trickplay [PLAUSIBLE], so it may rarely trigger</li><li>Needs playlist and VTT parsing</li></ul></div></div>
-  <div class="verdict">Pick if most of your sources are HLS.</div>
-</div>
-</div>
-<div class="bar"><code id="msg">Reply: 1 (Option A)</code><button id="copy" type="button">Copy vote</button></div>
+<div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
-var m=document.getElementById('msg');var N={1:'Option A',2:'Option B',3:'Option C',4:'Option D'};
-document.querySelectorAll('.opt').forEach(function(o){o.addEventListener('click',function(e){var r=o.querySelector('input');if(e.target!==r){r.checked=true}m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
-document.querySelectorAll('input[name=v]').forEach(function(r){r.addEventListener('change',function(){m.textContent='Reply: '+r.value+' ('+N[r.value]+')'})});
-document.getElementById('copy').addEventListener('click',function(){try{navigator.clipboard.writeText(m.textContent.split(' ')[1]).catch(function(){})}catch(e){}});
+const boxes=[...document.querySelectorAll('input')],out=document.getElementById('out');
+const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
+boxes.forEach(b=>b.addEventListener('change',()=>out.textContent=text()));
+document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>
