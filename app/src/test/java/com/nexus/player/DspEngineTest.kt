@@ -95,4 +95,10 @@ class DspEngineTest {
         e.process(buf2, 100, 2)
         assertTrue(buf2.all { it == 0f })
     }
+
+    /** Regression: >8-channel PCM (Atmos 7.1.4 = 12 ch) threw ArrayIndexOutOfBounds in the biquad state. */
+    @Test fun twelveChannelsDoNotCrash() {
+        val e = DspEngine().apply { configure(sr, 12); params = DspParams(preset = Preset.DIALOGUE, voiceBoostDb = 6f) }
+        e.process(FloatArray(1024 * 12) { 0.1f }, 1024, 12)
+    }
 }

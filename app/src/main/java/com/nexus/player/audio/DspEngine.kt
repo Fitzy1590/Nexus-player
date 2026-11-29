@@ -46,7 +46,7 @@ class DspEngine {
     private val nFilters = 7
     private val coef = Array(nFilters) { FloatArray(5) } // b0 b1 b2 a1 a2 (a0-normalised)
     private val enabled = BooleanArray(nFilters)
-    private val state = Array(nFilters) { FloatArray(MAX_CH * 4) } // x1 x2 y1 y2 per channel
+    private var state = Array(nFilters) { FloatArray(MAX_CH * 4) } // x1 x2 y1 y2 per channel; resized for >8 ch (e.g. Atmos 7.1.4)
 
     private var sideGain = 1f
     private var compThrDb = 0f
@@ -60,7 +60,8 @@ class DspEngine {
 
     fun configure(sampleRate: Int, channels: Int) {
         this.sampleRate = sampleRate
-        this.channels = channels.coerceIn(1, MAX_CH)
+        this.channels = channels.coerceAtLeast(1)
+        if (this.channels > MAX_CH) state = Array(nFilters) { FloatArray(this.channels * 4) }
         compAtk = exp(-1f / (0.010f * sampleRate))
         compRel = exp(-1f / (0.150f * sampleRate))
         limRel = exp(-1f / (0.050f * sampleRate))
@@ -76,6 +77,7 @@ class DspEngine {
 
     fun process(buf: FloatArray, frames: Int, ch: Int) {
         if (bypass) return
+        if (ch * 4 > state[0].size) state = Array(nFilters) { FloatArray(ch * 4) }
         val p = params
         if (p !== applied) rebuild(p)
         val volume = p.volume.coerceIn(0f, 2f)
