@@ -138,3 +138,22 @@ Status: **VOTED — Option A (2026-11-29).**
 - [ ] **Option D** — Remote trick-play (HLS I-frame / sprite VTT).
 
 Status: **VOTED — Option A (2026-11-29).**
+
+## 8. Seek/Buffer Visibility, Clarity Engine v2, Explainers, Polish (Phase 1 audit, 2026-11-29)
+
+### 8.1 Audit vs request
+- Buffered bar exists (`PlayerScreen.SeekBar`, `bar(buf/d, 0x4000F2FE)`) but is 25 % cyan under cyan progress → low contrast; no "ahead" readout; on libmpv `buffered = positionMs` (wrong, no cache value read). [ESTABLISHED: PlayerScreen.kt:153,483]
+- Seek: `SeekAccumulator` (80 ms settle), CLOSEST_SYNC ≥15 s, 10 min fwd buffer, 15 s back, rebuffer resume 250/500 ms, OkHttp pooled. [ESTABLISHED]
+- DSP: dialogue peak 2 kHz Q0.67 (+preset+Voice Boost ≤18 dB), low-shelf 120 Hz bass preserve, M/S side cut (stereo only), feed-forward DRC, −1 dBFS sample-peak limiter, 5-band EQ. No high-pass, no presence/sibilance control, no look-ahead, no adaptive speech detection. [ESTABLISHED: DspEngine.kt]
+- No per-setting explanations in Settings/Sound panels. [ESTABLISHED: grep]
+- "Instant" seek is network/server bound outside the buffered range; in-buffer seeks are bounded by decoder restart. Latency unmeasured. [UNCERTAIN]
+- "Best possible" voice clarity is subjective and content-dependent; needs A/B on real files. [UNCERTAIN]
+
+### 8.2 Vote (pick any combination)
+- [ ] **A [RECOMMENDED]** — Buffer-ahead bar + faster fill (mint segment, `+Ns` readout, real mpv cache, lower start/rebuffer thresholds, seek-into-buffer logged).
+- [ ] **B [RECOMMENDED]** — Clarity Engine v2 (80 Hz high-pass, 3 kHz presence, soft de-esser, speech-weighted compressor, `Clarity` 0–100 %; atomic swap, tests).
+- [ ] **C [RECOMMENDED]** — Explainers: `?` text for every Sound/Settings control.
+- [ ] **D** — App-wide audit pass (findings list first, fixes only to what you approve).
+- [ ] **E** — Hold.
+
+Status: **OPEN.**

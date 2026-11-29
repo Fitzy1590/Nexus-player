@@ -81,3 +81,7 @@
 - [x] Vote 7.7: Option A (2026-11-29) — device-test kit: DiagLog seek latency (`ready`/`first-frame`), governor sizing + trim, mpv start, sprite timing, engine/cache in diagnostic state; `DEVICE_TEST.md` checklist. Build+tests+lint green. [ ] User: run on device, paste export; record measured seek latency here.
 - [x] Version bumped to 0.3.0 (2026-11-29); PR opened. Release blockers: native-lib licence + LICENSE file, signing secrets, public repo (RELEASING.md).
 - [x] Licence: `LICENSE` (GPLv3 text) + README licence section; libmpv AAR effective licence GPL-3.0+ per its maintainers' README (statement read from main; GPL/version3 FFmpeg flags confirmed in the v1.0.0 build script); the pom's MIT covers only the wrapper source. [ ] Optional legal review.
+
+## Phase 5 — 0.4 scope (2026-11-29)
+- [x] Audit (SPEC §8.1); VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
+- [ ] **User vote** — SPEC §8.2 (no app code until marked)

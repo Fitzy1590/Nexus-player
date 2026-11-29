@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Next Step Vote</title>
+<title>Nexus 0.4 Scope Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -19,7 +19,7 @@ p{margin:0;color:var(--muted);max-width:70ch}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
 .risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
-.low{color:var(--mint)}.mid{color:var(--amber)}
+.t{font:600 18px var(--display)}.low{color:var(--mint)}.mid{color:var(--amber)}
 .pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
 .pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
@@ -29,21 +29,19 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · v0.3.5 plays · pick any combination</div>
-<h1>What should <em>0.3.6</em> be?</h1>
-<p>0.3.5 is confirmed working. Two fixes were removed while hunting the crash and have not come back yet.</p></header>
-
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span style="font:600 18px var(--display)">A · Restore subtitles + Dolby Vision fix</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
-<div class="pc"><ul class="pro"><li>Outline subtitles, no black box</li><li>4K green/purple files go to libmpv</li></ul><ul class="con"><li>Dolby Vision path never run on a device</li><li>4K software decode may stutter</li></ul></div></label>
-
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span style="font:600 18px var(--display)">B · Subtitles only</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>Safe, visible win</li></ul><ul class="con"><li>Green/purple 4K stays unfixed</li></ul></div></label>
-
-<label class="opt"><div class="head"><input type="checkbox" value="C"><span style="font:600 18px var(--display)">C · Housekeeping, no app change</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>CI runs unit tests before every release</li><li>Mark v0.3.0 to v0.3.4 as pre-release</li><li>Record the crash cause in FEATURE_PROGRESS.md</li></ul><ul class="con"><li>No playback gain</li><li>Touches release settings (your call)</li></ul></div></label>
-
-<label class="opt"><div class="head"><input type="checkbox" value="D"><span style="font:600 18px var(--display)">D · Hold: you test first</span><span class="risk low">RISK: NONE</span></div>
-<div class="pc"><ul class="pro"><li>Confirm OK key, remaining time, TUNNELED pill, 2/3/5/10 s seek</li><li>Check the saved volume (earlier log showed 0.0)</li></ul><ul class="con"><li>Nothing ships until you report back</li></ul></div></label>
+<header><div class="eyebrow">Nexus Player · SPEC §8 · pick any combination</div>
+<h1>What should <em>0.4</em> be?</h1>
+<p>Seek-bar buffer visibility, a stronger voice engine, and plain-language explainers. Latency and sound-quality gains are targets until measured on your device.</p></header>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Buffer-ahead bar + faster fill</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>Mint segment from playhead to buffered edge; readout like <b>+4:12 ahead</b></li><li>libmpv shows its real cache, not the playhead</li><li>Lower start/rebuffer thresholds; seek-into-buffer timed in the diag log</li></ul><ul class="con"><li>“Instant” only inside buffered range; outside it depends on your server</li><li>Smaller start threshold can cause more initial stutter on slow links</li><li>Seek latency numbers need your device</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Clarity Engine v2 (voice)</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
+<div class="pc"><ul class="pro"><li>80 Hz high-pass removes rumble that masks speech</li><li>3 kHz presence lift + soft de-esser: clearer, not harsher</li><li>Speech-weighted compressor lifts quiet lines without pumping</li><li>New Clarity 0–100 % slider; no sink re-init</li></ul><ul class="con"><li>Taste is subjective: needs your ears on real files</li><li>More filters = slightly more CPU on weak boxes</li><li>Does nothing in passthrough/tunneled (PCM only)</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Explainers for every setting</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>? button per control: what it does, when to use it, side effects</li><li>Shows PASSTHROUGH/TUNNELED reasons beside disabled controls</li></ul><ul class="con"><li>Adds text to a dense TV panel; needs focus-friendly layout</li><li>Wording to check on device</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="D"><span class="t">D · App-wide audit pass</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>Written findings list across player, home, update, intents</li><li>You approve each fix before it ships</li></ul><ul class="con"><li>Delays visible changes</li><li>Broad scope: next vote needed for fixes</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="E"><span class="t">E · Hold: you test 0.3.7 first</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Verify Atmos 12ch fix and short-clip handling on device</li></ul><ul class="con"><li>Nothing ships until you report back</li></ul></div></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
