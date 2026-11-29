@@ -110,7 +110,7 @@ Status: **VOTED — Option A (2026-11-27).** Phase 3 build unlocked.
 Governor + trim hook + 15 s back-buffer; cue-index cache + sprite trick-play; `DualPlaybackEngine` + libmpv JNI (staged, behind licence gate); gesture/engine-toggle HUD additions.
 
 ### 7.4 Vote
-- [ ] **Option A [RECOMMENDED] — Dual-engine suite**: Exo + libmpv Vulkan fallback + memory governor (100–500 MB, 15 s back, trim hook) + fast seek/cue cache/sprites + AFR + speech DSP + Obsidian HUD.
+- [x] **Option A [RECOMMENDED] — Dual-engine suite**: Exo + libmpv Vulkan fallback + memory governor (100–500 MB, 15 s back, trim hook) + fast seek/cue cache/sprites + AFR + speech DSP + Obsidian HUD.
 - [ ] **Option B** — Standard Exo only (no libmpv, no new DSP); governor + seek work limited to Exo.
 
 Status: **VOTED — Option A (2026-11-29).** Phase 2 build unlocked.
