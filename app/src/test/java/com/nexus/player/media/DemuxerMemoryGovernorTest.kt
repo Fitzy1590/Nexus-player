@@ -19,4 +19,13 @@ class DemuxerMemoryGovernorTest {
         val g = DemuxerMemoryGovernor(DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
         assertTrue(g.retainBackBufferFromKeyframe(PlayerId.UNSET))
     }
+
+    /** Every method DefaultLoadControl implements must be overridden here, else LoadControl's throwing defaults run. */
+    @Test fun overridesEveryDefaultLoadControlMethod() {
+        fun sig(m: java.lang.reflect.Method) = m.name + m.parameterTypes.joinToString(prefix = "(", postfix = ")") { it.name }
+        val mine = DemuxerMemoryGovernor::class.java.declaredMethods.map(::sig).toSet()
+        val missing = DefaultLoadControl::class.java.declaredMethods
+            .filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && !it.isSynthetic }.map(::sig).filter { it !in mine }
+        assertTrue("not forwarded: $missing", missing.isEmpty())
+    }
 }
