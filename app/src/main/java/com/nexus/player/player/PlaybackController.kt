@@ -118,6 +118,13 @@ class PlaybackController(
         }
         override fun onVideoDecoderInitialized(t: AnalyticsListener.EventTime, name: String, initMs: Long, durMs: Long) {
             decoderName = name
+            // Profile 5 (IPTPQc2) has no HEVC-compatible base layer: without a DV decoder it renders green/purple.
+            // Posted so the player is not stopped from inside its own callback; failures never block playback.
+            runCatching {
+                if (!useMpv && isDvProfile5(player.videoFormat?.codecs) && !name.contains("dolby", true) && !name.contains("dovi", true)) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { if (!useMpv) fallBackToMpv() }
+                }
+            }
             DiagLog.log("video") { "decoder=$name" }
         }
         override fun onVideoInputFormatChanged(t: AnalyticsListener.EventTime, f: Format, e: DecoderReuseEvaluation?) {

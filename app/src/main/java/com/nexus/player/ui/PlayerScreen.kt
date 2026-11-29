@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -210,6 +212,14 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     isFocusable = false
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     this.player = player
+                    // Transparent background + outline for legibility; embedded styles off so no cue draws a box.
+                    runCatching {
+                        subtitleView?.apply {
+                            setApplyEmbeddedStyles(false)
+                            setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), 0, 0, CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000.toInt(), null))
+                            setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f)
+                        }
+                    }
                 }
             },
             // Zoom = enlarge the video surface around the centre; the root clips the overflow.
