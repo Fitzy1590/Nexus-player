@@ -113,4 +113,4 @@ Governor + trim hook + 15 s back-buffer; cue-index cache + sprite trick-play; `D
 - [ ] **Option A [RECOMMENDED] — Dual-engine suite**: Exo + libmpv Vulkan fallback + memory governor (100–500 MB, 15 s back, trim hook) + fast seek/cue cache/sprites + AFR + speech DSP + Obsidian HUD.
 - [ ] **Option B** — Standard Exo only (no libmpv, no new DSP); governor + seek work limited to Exo.
 
-Status: **AWAITING VOTE.** No app code until one box is `[x]`.
+Status: **VOTED — Option A (2026-11-29).** Phase 2 build unlocked.

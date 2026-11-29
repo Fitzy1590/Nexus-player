@@ -66,5 +66,5 @@
 ## Phase 4 — Performance Engine Update (2026-11-27)
 - [x] Audit (SPEC §7.1–7.2); `.claude/rules/media-engine.md` added
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
-- [ ] **User vote** — Option A [ ] / Option B [ ]  ← awaiting
+- [ ] **User vote** — Option A [x] / Option B [ ] (2026-11-29)
 - [ ] Governor + onTrimMemory · [ ] cue index / sprites · [ ] libmpv JNI + DualPlaybackEngine · [ ] seek-latency measurement

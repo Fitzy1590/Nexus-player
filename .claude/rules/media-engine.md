@@ -1,4 +1,4 @@
-# Media Engine Rules (proposed in SPEC §7; binding once §7.4 vote is `[x]`)
+# Media Engine Rules (approved: SPEC §7.4 Option A, 2026-11-29)
 - Package `com.nexus.player.media` (not `src/media/`). Exo stays primary; `DualPlaybackEngine` routes to libmpv only on decoder failure or known-unsupported codec (extends `player-core.md`).
 - Memory governor: forward byte cap from `ActivityManager.getMemoryInfo()` (100–500 MB), time ceiling = user buffer setting; `onTrimMemory(RUNNING_CRITICAL)` → forward target 15 s + drop back-buffer. Exo allocator lives in the Java heap: never exceed heap/2.
 - Back-buffer 15 s via `setBackBuffer(…, retainFromKeyframe = true)`; backward seeks inside it must issue zero HTTP requests (test with the OkHttp interceptor).
