@@ -118,6 +118,8 @@ class PlaybackController(
         }
         override fun onVideoDecoderInitialized(t: AnalyticsListener.EventTime, name: String, initMs: Long, durMs: Long) {
             decoderName = name
+            // Profile 5 (IPTPQc2) has no HEVC-compatible base layer: without a DV decoder it renders green/purple.
+            if (!useMpv && isDvProfile5(player.videoFormat?.codecs) && !name.contains("dolby", true) && !name.contains("dovi", true)) fallBackToMpv()
             DiagLog.log("video") { "decoder=$name" }
         }
         override fun onVideoInputFormatChanged(t: AnalyticsListener.EventTime, f: Format, e: DecoderReuseEvaluation?) {
@@ -133,6 +135,7 @@ class PlaybackController(
     var useMpv by mutableStateOf(false); private set
     private var mpv: MpvEngine? = null
     private var mpvStartMs = 0L
+    private var dvP5 = false
 
     val positionMs: Long get() = mpv?.positionMs ?: player.currentPosition
     val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
@@ -155,6 +158,7 @@ class PlaybackController(
     private fun fallBackToMpv() {
         DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
         mpvStartMs = player.currentPosition
+        dvP5 = isDvProfile5(player.videoFormat?.codecs)
         player.stop()
         passthrough = true // Exo DSP does not apply to mpv
         error = null
@@ -165,7 +169,7 @@ class PlaybackController(
         val m = mpv
         if (m != null) { m.attach(surface); return }
         DiagLog.log("mpv") { "start cacheBytes=${PlayerFactory.cacheBytes(activity)} startMs=$mpvStartMs" }
-        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity)).also { it.start(surface, request.uri, mpvStartMs) }
+        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity), dvP5).also { it.start(surface, request.uri, mpvStartMs) }
         applyVolume()
         if (speed != 1f) mpv?.setSpeed(speed)
     }
@@ -368,6 +372,8 @@ class PlaybackController(
     companion object {
         const val LONG_JUMP_MS = 15_000L
         const val AUTOSAVE_MS = 10_000L
+
+        fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
 
         /** No DSP stage active and gain ≤100 % (player volume suffices) → safe to tunnel. */
         fun isNeutral(p: DspParams) = p.preset == Preset.FLAT && p.voiceBoostDb == 0f && p.volume <= 1f

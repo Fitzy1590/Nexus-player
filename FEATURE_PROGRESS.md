@@ -13,7 +13,7 @@
 | P1 | Dual-core Media3 + libmpv decode, 60 s / 5 s buffer | 🟡 Media3 core done (60 s fwd / 5 s back, heap-capped bytes, decoder fallback); libmpv deferred |
 | P2 | Dialogue Boost + Bass Preservation DSP | ✅ DspEngine + AudioProcessor; unit-tested |
 | P3 | EQ presets + Voice Boost slider | ✅ 5 presets, Voice Boost 0–12 dB, custom 5-band |
-| P4 | SW volume 0–200 % + D-pad HUD / seek | ✅ 0–200 % + limiter, D-pad HUD, 5/10/15/30 s seek; thumbnails → timecode fallback |
+| P4 | SW volume 0–200 % + D-pad HUD / seek | ✅ 0–200 % + limiter, D-pad HUD, 2/3/5/10 s seek; thumbnails → timecode fallback |
 | P5 | VIEW intent interceptor + header relay | 🟡 VIEW filter + `headers` String[] / Browser.EXTRA_HEADERS; Stremio/Nuvio keys unverified |
 | P6 | Room/SQLite resume + track/speed state | ✅ Room resume, track ids, global/per-item speed |
 | P7 | AFR + Compose TV HUD | ✅ AFR mode switch + Compose TV HUD (tv-material 1.0.0) |
@@ -37,7 +37,7 @@
 - [x] UI audit (SPEC §6.1–6.2)
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated for UI vote
 - [x] Governance: `.claude/rules/audio-dsp.md` added; Stop hook (SDK-guarded, pipefail) added
-- [x] **User vote** — Option A [x] / B [ ] / C [ ] · rename to com.fitzy.nexusplayer · violet accent · keep 5/10/15/30 seek (2026-11-27)
+- [x] **User vote** — Option A [x] / B [ ] / C [ ] · rename to com.fitzy.nexusplayer · violet accent · keep 2/3/5/10 seek (2026-11-27)
 - [x] applicationId → `com.fitzy.nexusplayer` (namespace/Kotlin packages stay `com.nexus.player`)
 - [x] Tokens: Cinema Glass 75 % + white hairline, violet selected state; Outfit / Inter / JetBrains Mono bundled in `res/font`
 - [x] Icon + label transport bar (`HudIcons`), larger mono timecode

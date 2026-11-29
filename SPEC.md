@@ -38,7 +38,7 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 ### P4 Software Volume + D-Pad
 - 0–200 % gain. `Player.setVolume` is 0.0–1.0 only → >100 % done in DSP gain stage with true-peak limiter. [ESTABLISHED: Media3 volume range]
 - D-Pad Up/Down ±5 % with vertical HUD bar — **only when controls overlay is hidden** (otherwise D-pad = focus navigation). [PLAUSIBLE: avoids focus conflict]
-- D-Pad Left/Right seek 5/10/15/30 s (user setting). Thumbnail preview requires source trickplay (HLS I-frame / sprite sheet); degrade to timecode-only when absent. [PLAUSIBLE]
+- D-Pad Left/Right seek 2/3/5/10 s (user setting). Thumbnail preview requires source trickplay (HLS I-frame / sprite sheet); degrade to timecode-only when absent. [PLAUSIBLE]
 
 ### P5 Intent Interceptor
 - `ACTION_VIEW` filters for `http(s)`, `content`, `file`, MIME `video/*`, `application/x-mpegURL`, `application/dash+xml`.
@@ -87,7 +87,7 @@ Status: **VOTED — Option A (2026-11-26).** Phase 2 unlocked.
 - [x] **Option A [RECOMMENDED] — Material Cinema Glass HUD**: Obsidian `#0B0E14`, translucent glass transport bar, right-side Sound drawer (Voice Boost 0–12 dB, DRC, 5-band EQ bars), vertical volume HUD, `#00F2FE` 3 dp focus, icon+label buttons, 0 ms snap.
 - [ ] **Option B — Material 3 Adaptive Media Surfaces**: M3 tonal surfaces, tonal control cards, standard bottom-sheet/drawer menus.
 - [ ] **Option C — Minimalist Monochrome HUD**: `#000000` black glass, sharp white outline controls, monospace timecode focus.
-- Sub-decisions: [x] rename applicationId → `com.fitzy.nexusplayer` (breaks in-place update / Room data of installed builds) · [x] include Violet `#7C3AED` secondary accent (selected tracks / active presets) · [x] keep current 5/10/15/30 s seek setting.
+- Sub-decisions: [x] rename applicationId → `com.fitzy.nexusplayer` (breaks in-place update / Room data of installed builds) · [x] include Violet `#7C3AED` secondary accent (selected tracks / active presets) · [x] keep current 2/3/5/10 s seek setting.
 
 Status: **VOTED — Option A (2026-11-27).** Phase 3 build unlocked.
 

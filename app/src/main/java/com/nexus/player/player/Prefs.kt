@@ -51,7 +51,7 @@ class Prefs(ctx: Context) {
         }
 
     companion object {
-        val SEEK_STEPS = listOf(5, 10, 15, 30)
+        val SEEK_STEPS = listOf(2, 3, 5, 10)
         /** 0.50×–1.30× in 0.05 steps, then 1.4×–3.0× in 0.1 steps. */
         val SPEEDS = (10..26).map { it / 20f } + (14..30).map { it / 10f }
         val BUFFER_MINUTES = listOf(3, 10, 20, 30)

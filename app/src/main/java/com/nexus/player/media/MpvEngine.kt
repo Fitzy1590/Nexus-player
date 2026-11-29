@@ -8,13 +8,14 @@ import dev.jdtech.mpv.MPVLib
  * Fallback engine over the libmpv AAR. Not yet wired into the UI (needs a SurfaceView swap in PlayerScreen);
  * untested on device. Cache options mirror [DemuxerMemoryGovernor]. Header values are never logged.
  */
-class MpvEngine(ctx: Context, private val headers: Map<String, String>, private val cacheBytes: Int) {
+class MpvEngine(ctx: Context, private val headers: Map<String, String>, private val cacheBytes: Int, private val dolbyVision: Boolean = false) {
     private val mpv: MPVLib = MPVLib.create(ctx) ?: error("libmpv native init failed")
 
     fun start(surface: Surface, uri: String, startMs: Long = 0) {
-        mpv.setOptionString("vo", "gpu")
+        // DV profile 5: MediaCodec drops the RPU, so decode in software and let gpu-next reshape (IPTPQc2 → BT.2020).
+        mpv.setOptionString("vo", if (dolbyVision) "gpu-next" else "gpu")
         mpv.setOptionString("gpu-context", "android")
-        mpv.setOptionString("hwdec", "mediacodec,mediacodec-copy")
+        mpv.setOptionString("hwdec", if (dolbyVision) "no" else "mediacodec,mediacodec-copy")
         mpv.setOptionString("demuxer-max-bytes", cacheBytes.toString())
         mpv.setOptionString("demuxer-max-back-bytes", (cacheBytes / 8).toString())
         mpv.setOptionString("demuxer-readahead-secs", "120")

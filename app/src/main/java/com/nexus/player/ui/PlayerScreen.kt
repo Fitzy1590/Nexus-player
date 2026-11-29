@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -98,6 +100,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
     var panel by remember { mutableStateOf(Panel.NONE) }
     var stats by remember { mutableStateOf(false) }
     var lastInput by remember { mutableLongStateOf(0L) }
+    // OK opens the overlay; its key-up must not click the play button that grabs focus.
+    var swallowCenterUp by remember { mutableStateOf(false) }
     var volumeHudAt by remember { mutableLongStateOf(0L) }
     var seekHud by remember { mutableStateOf<String?>(null) }
     var seekHudAt by remember { mutableLongStateOf(0L) }
@@ -169,6 +173,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
             .focusRequester(root)
             .onPreviewKeyEvent { e ->
                 lastInput = System.currentTimeMillis()
+                if (e.type == KeyEventType.KeyUp && swallowCenterUp &&
+                    (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) { swallowCenterUp = false; return@onPreviewKeyEvent true }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (c.resumePrompt != null) return@onPreviewKeyEvent false
                 if (overlay) {
@@ -180,7 +186,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                         val dir = if (e.key == Key.DirectionRight) 1 else -1
                         queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true
                     }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> { showOverlay(); true }
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> { swallowCenterUp = e.key != Key.Menu; showOverlay(); true }
                     Key.MediaPlayPause, Key.Spacebar -> { if (c.playing) c.pause() else c.play(); true }
                     Key.MediaPlay -> { c.play(); true }
                     Key.MediaPause -> { c.pause(); true }
@@ -206,6 +212,12 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     isFocusable = false
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     this.player = player
+                    // Transparent background + outline for legibility; embedded styles off so no cue draws a box.
+                    subtitleView?.apply {
+                        setApplyEmbeddedStyles(false)
+                        setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), 0, 0, CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000.toInt(), null))
+                        setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f)
+                    }
                 }
             },
             // Zoom = enlarge the video surface around the centre; the root clips the overflow.
@@ -297,7 +309,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
         }
 
         if (!(overlay && panel == Panel.SOUND)) Row(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.passthrough) Pill(if (c.tunneled) "TUNNELED" else "PASSTHROUGH", Hud.Amber)
+            if (c.passthrough && overlay) Pill(if (c.tunneled) "TUNNELED" else "PASSTHROUGH", Hud.Amber)
             else if (overlay && (c.dspParams.preset != Preset.FLAT || c.dspParams.voiceBoostDb > 0f)) {
                 Pill("${c.dspParams.preset.label()} +${fmt1(c.dspParams.voiceBoostDb)} dB", Hud.Mint)
             }
@@ -398,6 +410,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tc(pending ?: position), style = Hud.Mono.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (pending != null) Hud.Amber else Hud.TextC))
                         Text(" / ${tc(duration)}", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Muted))
+                        Text("   −${tc((duration - (pending ?: position)).coerceAtLeast(0))} left", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Mint))
                         Spacer(Modifier.weight(1f))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item { HudButton({ queueSeek(-c.stepMs) }, icon = HudIcons.Back, label = "${c.prefs.seekStepSec}s") }
