@@ -381,8 +381,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     Box(Modifier.fillMaxWidth().glass().padding(16.dp)) {
                         when (panel) {
                             Panel.SOUND -> Unit
-                            Panel.AUDIO -> TrackPanel(c, C.TRACK_TYPE_AUDIO)
-                            Panel.SUBS -> TrackPanel(c, C.TRACK_TYPE_TEXT)
+                            Panel.AUDIO -> if (c.useMpv) MpvTrackPanel(c, "audio") else TrackPanel(c, C.TRACK_TYPE_AUDIO)
+                            Panel.SUBS -> if (c.useMpv) MpvTrackPanel(c, "sub") else TrackPanel(c, C.TRACK_TYPE_TEXT)
                             Panel.SPEED -> SpeedPanel(c)
                             Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics)
                             Panel.NONE -> Unit
@@ -554,6 +554,18 @@ private fun TrackPanel(c: PlaybackController, type: Int) {
             HudButton({ c.selectTrack(type, g) }, selected = g.isSelected) { Text(label) }
         }
         if (groups.isEmpty()) item { Text("No tracks", style = Hud.Ui.copy(color = Hud.Muted)) }
+    }
+}
+
+@UnstableApi
+@Composable
+private fun MpvTrackPanel(c: PlaybackController, type: String) {
+    LaunchedEffect(Unit) { while (true) { c.refreshMpvTracks(); delay(1000) } }
+    val list = c.mpvTracks.filter { it.type == type }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (type == "sub") item { HudButton({ c.selectMpvTrack(type, null) }, selected = list.none { it.selected }) { Text("Off") } }
+        items(list) { t -> HudButton({ c.selectMpvTrack(type, t.id) }, selected = t.selected) { Text(t.label) } }
+        if (list.isEmpty()) item { Text("No tracks", style = Hud.Ui.copy(color = Hud.Muted)) }
     }
 }
 

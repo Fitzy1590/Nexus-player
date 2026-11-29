@@ -45,6 +45,28 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
 
     fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
 
+    fun tracks(): List<MpvTrack> {
+        val n = mpv.getPropertyInt("track-list/count") ?: return emptyList()
+        return (0 until n).mapNotNull { i ->
+            val type = mpv.getPropertyString("track-list/$i/type") ?: return@mapNotNull null
+            val id = mpv.getPropertyInt("track-list/$i/id") ?: return@mapNotNull null
+            MpvTrack(
+                id, type,
+                MpvTrack.label(
+                    mpv.getPropertyString("track-list/$i/title"), mpv.getPropertyString("track-list/$i/lang"),
+                    mpv.getPropertyString("track-list/$i/codec"), mpv.getPropertyInt("track-list/$i/demux-channel-count"),
+                ),
+                mpv.getPropertyBoolean("track-list/$i/selected") ?: false,
+            )
+        }
+    }
+
+    /** [id] null turns subtitles off; audio always needs an id. */
+    fun select(type: String, id: Int?) {
+        val prop = if (type == "audio") "aid" else "sid"
+        if (id == null) mpv.setPropertyString(prop, "no") else mpv.setPropertyInt(prop, id)
+    }
+
     fun release() {
         detach()
         mpv.destroy()

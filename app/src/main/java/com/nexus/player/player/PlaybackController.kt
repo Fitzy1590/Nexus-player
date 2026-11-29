@@ -17,6 +17,7 @@ import androidx.media3.common.PlaybackException
 import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.MpvEngine
+import com.nexus.player.media.MpvTrack
 import com.nexus.player.media.seek.TrickplaySprites
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -165,6 +166,10 @@ class PlaybackController(
         applyVolume()
         if (speed != 1f) mpv?.setSpeed(speed)
     }
+
+    var mpvTracks by mutableStateOf<List<MpvTrack>>(emptyList()); private set
+    fun refreshMpvTracks() { mpvTracks = mpv?.tracks().orEmpty() }
+    fun selectMpvTrack(type: String, id: Int?) { mpv?.select(type, id); refreshMpvTracks() }
 
     fun onMpvSurfaceGone() { mpv?.detach() }
 

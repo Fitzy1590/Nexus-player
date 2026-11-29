@@ -124,9 +124,9 @@ Status: **VOTED — Option A (2026-11-29).** Phase 2 build unlocked.
 Status: **VOTED — Option A (2026-11-29).** App licence: GPLv3+.
 
 ### 7.6 Next-step vote (2026-11-29)
-- [ ] **Option A [RECOMMENDED]** — mpv audio/subtitle track menus.
+- [x] **Option A [RECOMMENDED]** — mpv audio/subtitle track menus.
 - [ ] **Option B** — Remote trick-play (HLS I-frame / sprite VTT).
 - [ ] **Option C** — Cue-index cache wrapper.
 - [ ] **Option D** — Pause; device-test governor, fallback, sprites.
 
-Status: **AWAITING VOTE.**
+Status: **VOTED — Option A (2026-11-29).**

@@ -73,6 +73,8 @@
 - [ ] Remote trick-play (HLS I-frame playlist / sprite VTT) — not started
 - [x] libmpv vote: Option A (prebuilt AAR, 2026-11-29). Using `dev.jdtech.mpv:libmpv:1.0.0` (1.1.0 needs compileSdk 37; AGP 8.13.2 / compileSdk 36 stays). Its pom says MIT, 1.1.0's says GPL-3.0+; bundled natives' licence [UNCERTAIN] — verify before release; app licence decision (GPLv3+) still to be written into a LICENSE file.
 - [x] `media/FallbackPolicy` (decoder/format errors only, tested) + `media/MpvEngine` (libmpv wrapper, cache options mirror governor); full `assembleDebug testDebugUnitTest lintDebug` green via Maven-Central mirror (approved; Maven 429)
-- [x] `MpvEngine` wired: Exo decoder/format error → `PlaybackController.useMpv` → PlayerScreen swaps PlayerView for SurfaceView; play/pause/seek/position/duration/speed/volume(≤100 %) routed; DSP shown as PASSTHROUGH. Build+tests+lint green; NOT device-tested. Not covered on mpv: audio/subtitle track menus, zoom, >100 % volume, content:// URIs [UNKNOWN]
+- [x] `MpvEngine` wired: Exo decoder/format error → `PlaybackController.useMpv` → PlayerScreen swaps PlayerView for SurfaceView; play/pause/seek/position/duration/speed/volume(≤100 %) routed; DSP shown as PASSTHROUGH. Build+tests+lint green; NOT device-tested. Not covered on mpv: zoom, >100 % volume, content:// URIs [UNKNOWN]
 - [ ] Device test of fallback; Vulkan/gpu-next/DV [UNKNOWN] — currently `gpu-context=android` default
 - [ ] Seek-latency measurement (<30 ms target) — needs device
+
+- [x] Vote 7.6: Option A (2026-11-29) — mpv audio/subtitle menus: `MpvEngine.tracks()/select()` (mpv `track-list`, `aid`/`sid`), `MpvTrackPanel` (polls 1 s while open); label builder unit-tested; build+tests+lint green; not device-tested; subtitle rendering needs libass in the build [UNKNOWN]; mpv selections not persisted to Room
