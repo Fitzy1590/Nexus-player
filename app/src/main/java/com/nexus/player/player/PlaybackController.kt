@@ -200,7 +200,7 @@ class PlaybackController(
         val m = mpv
         if (m != null) { m.attach(surface); return }
         DiagLog.log("mpv") { "start cacheBytes=${PlayerFactory.cacheBytes(activity)} startMs=$mpvStartMs" }
-        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity), dvP5).also { it.start(surface, request.uri, mpvStartMs) }
+        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity), dvP5).also { it.start(surface, request.uri, mpvStartMs); it.applySubtitle(subtitleStyle) }
         applyVolume()
         if (speed != 1f) mpv?.setSpeed(speed)
     }
@@ -258,6 +258,11 @@ class PlaybackController(
         resumePrompt?.let { if (resume) player.seekTo(it.positionMs) }
         resumePrompt = null
         player.play()
+    }
+
+    var subtitleStyle by mutableStateOf(prefs.subtitle); private set
+    fun updateSubtitle(s: SubtitleStyle) {
+        subtitleStyle = s.clamped(); prefs.subtitle = subtitleStyle; mpv?.applySubtitle(subtitleStyle)
     }
 
     fun updateDsp(p: DspParams) {

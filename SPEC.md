@@ -168,7 +168,7 @@ Status: **VOTED — A+B+C (2026-11-29).**
 - mpv subtitle rendering in the prebuilt AAR needs libass. [UNKNOWN]
 
 ### 9.2 Vote
-- [ ] **Option A [RECOMMENDED] — Subtitle offset + persisted style**: 0–250 px slider (Exo bottom-padding fraction, mpv `sub-margin-y`), font size, outline, shadow, background opacity; persisted, live apply, unit-tested px↔fraction math. Everything else requested is already shipped.
+- [x] **Option A [RECOMMENDED] — Subtitle offset + persisted style**: 0–250 px slider (Exo bottom-padding fraction, mpv `sub-margin-y`), font size, outline, shadow, background opacity; persisted, live apply, unit-tested px↔fraction math. Everything else requested is already shipped.
 - [ ] **Option B** — Hold; device-test 0.4.0 first.
 
-Status: **OPEN — awaiting your vote.**
+Status: **VOTED — Option A (2026-11-30).**

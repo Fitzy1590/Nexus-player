@@ -36,6 +36,15 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("diag", false)
         set(v) = sp.edit().putBoolean("diag", v).apply()
 
+    var subtitle: SubtitleStyle
+        get() = SubtitleStyle(
+            offsetPx = sp.getInt("sub_offset", 48), sizePct = sp.getInt("sub_size", 100),
+            outline = sp.getBoolean("sub_outline", true), shadow = sp.getBoolean("sub_shadow", false),
+            bgOpacityPct = sp.getInt("sub_bg", 0),
+        ).clamped()
+        set(s) = sp.edit().putInt("sub_offset", s.offsetPx).putInt("sub_size", s.sizePct)
+            .putBoolean("sub_outline", s.outline).putBoolean("sub_shadow", s.shadow).putInt("sub_bg", s.bgOpacityPct).apply()
+
     var dsp: DspParams
         get() = DspParams(
             preset = runCatching { Preset.valueOf(sp.getString("preset", null)!!) }.getOrDefault(Preset.FLAT),
