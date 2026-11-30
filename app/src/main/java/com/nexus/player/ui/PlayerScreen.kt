@@ -341,7 +341,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
 
         if (now - brightnessHudAt < HUD_TIMEOUT_MS) {
             Text("BRIGHTNESS ${Math.round(brightness * 100)}%", style = Hud.Mono.copy(color = Hud.Amber),
-                modifier = Modifier.align(Alignment.CenterStart).padding(24.dp).glass().padding(16.dp))
+                modifier = Modifier.align(Alignment.TopStart).padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y).glass().padding(16.dp))
         }
 
         c.notice?.let {
@@ -354,7 +354,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
 
         if (seekHud != null && (pending != null || now - seekHudAt < HUD_TIMEOUT_MS)) {
             // Thumbnails exist for local files (TrickplaySprites); everything else degrades to timecode.
-            Column(Modifier.align(if (seekFwd) Alignment.CenterEnd else Alignment.CenterStart).padding(24.dp).glass().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(if (seekFwd) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = TV_SAFE_X).glass().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 c.spriteAt(pending ?: c.positionMs)?.let { Image(it.asImageBitmap(), null, Modifier.width(160.dp).height(90.dp)) }
                 Text(seekHud!!, style = Hud.Mono.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
@@ -386,7 +386,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
         if (overlay && panel == Panel.SOUND) {
             // Right-edge Sound drawer; bottom padding clears the transport bar.
             Column(
-                Modifier.align(Alignment.TopEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 176.dp)
+                Modifier.align(Alignment.TopEnd).padding(start = 16.dp, top = TV_SAFE_Y, end = TV_SAFE_X, bottom = 176.dp + TV_SAFE_Y)
                     .widthIn(max = 400.dp).fillMaxHeight().glass().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -401,7 +401,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
 
         if (overlay) {
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (panel != Panel.NONE && panel != Panel.SOUND) {
@@ -767,6 +767,10 @@ private fun Preset.label() = when (this) {
 }
 
 private const val EDGE_CHAIN_MS = 1_000L
+
+/** Overscan-safe margins (~5 % of 1080p; 8 dp grid) so the transport bar and HUDs stay on-screen on TVs. */
+private val TV_SAFE_X = 48.dp
+private val TV_SAFE_Y = 32.dp
 
 internal fun nextZoom(current: Float, factor: Float): Float = (current * factor).coerceIn(1f, 3f)
 
