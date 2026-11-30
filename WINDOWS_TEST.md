@@ -12,7 +12,8 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] Settings → **Playlist** → add a local file path → play. Video visible?
 - [ ] Controls (bottom bar, drawers) draw **over** the video, video not hidden behind the WebView2 layer, transparent areas show video.
 - [ ] Resize and maximise: video follows the window; no flicker/black bars from stale size.
-- [ ] If video is hidden or the controls are opaque: note which, then stop. Fallback plan = libmpv render API or a separate top-level video window.
+- [ ] If video is hidden or the controls are opaque: note which. Then try the fallback: Settings -> **Separate video window** (or start with `--separate-video`): video plays in mpv's own window with mpv's keys; does it work? Export diagnostics either way.
+- [ ] If libmpv is missing/fails to load, a "Startup problem" toast shows within ~2 s.
 
 ## 2. Playback + hotkeys
 - [ ] Space/seek keys do nothing until bound: confirm default **mpv** preset binds only `,` `.` `S` `Backspace`.

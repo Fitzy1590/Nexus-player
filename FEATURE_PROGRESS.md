@@ -156,3 +156,8 @@
 - [x] `cargo test` 28/28, Windows-target release build OK, UI checked in headless Chromium (mock backend)
 - [x] Test package `nexus-player-windows-0.1.0-test1.zip` (exe, libmpv-2.dll 20261108 build, WebView2Loader.dll 1.0.4370.26, licences, checklist). NOT a GitHub Release: no valid GitHub token/release tool in this session.
 - [ ] Unverified: all repair paths on real failures, mpv event-struct layouts (`mpv_event`, log message, end-file) against the bundled DLL, option names in the bundled libmpv, `loadfile … start=` syntax, exe never run on Windows.
+
+## Phase 14 — test2 package (2026-11-30)
+- [x] Fallback video mode: Settings → "Separate video window" (or `--separate-video`, persisted in `separate_video` in the app config dir) rebuilds libmpv without `wid` and with mpv's own window/OSC/keys; startup problems (e.g. libmpv missing) now show as a toast; exported diagnostics list the video mode; version 0.1.1
+- [x] `cargo test` 28/28, Windows-target release build OK; package `nexus-player-windows-0.1.1-test2.zip`
+- [ ] Unverified: separate-window mode and everything in Phase 13 on real Windows

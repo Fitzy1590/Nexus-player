@@ -20,15 +20,18 @@ mod shell {
     struct App {
         afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
         keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
-        diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
+        separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
     }
 
-    fn extras() -> [(&'static str, String); 5] {
-        [("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", "no".into()), ("input-default-bindings", "no".into()), ("input-vo-keyboard", "no".into())]
+    /// Embedded: our WebView UI handles input. Separate window (fallback if embedding fails): mpv's own window and keys.
+    fn extras(separate: bool) -> Vec<(&'static str, String)> {
+        let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
+        vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate)), ("input-default-bindings", on(separate)),
+             ("input-vo-keyboard", on(separate)), ("force-window", on(separate))]
     }
-    fn mpv_pairs(tuned: &auto_tuner::MpvOptions, step: usize) -> Option<Vec<(&'static str, String)>> {
+    fn mpv_pairs(tuned: &auto_tuner::MpvOptions, step: usize, separate: bool) -> Option<Vec<(&'static str, String)>> {
         let mut o = tuned.pairs_at(step)?;
-        o.extend(extras());
+        o.extend(extras(separate));
         Some(o)
     }
 
@@ -45,7 +48,8 @@ mod shell {
         })
     }
 
-    fn make_mpv(video: isize, pairs: &[(&str, String)]) -> Result<(Mpv, String), String> {
+    fn make_mpv(video: isize, separate: bool, pairs: &[(&str, String)]) -> Result<(Mpv, String), String> {
+        let video = if separate { 0 } else { video };
         let exe_dir: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).into_iter().collect();
         let libs = mpv_engine::find_library(&exe_dir);
         if libs.is_empty() { return Err(format!("libmpv-2.dll not found (looked beside the exe, current dir, Program Files\\mpv, scoop, PATH)")); }
@@ -63,11 +67,11 @@ mod shell {
     /// Recreate libmpv at ladder `step`, restoring file, position, subtitle offset and speech filter.
     async fn rebuild(h: &tauri::AppHandle, step: usize) -> Result<(), String> {
         let app = h.state::<App>();
-        let pairs = mpv_pairs(&app.tuned, step).ok_or("no further fallback")?;
+        let pairs = mpv_pairs(&app.tuned, step, app.separate.load(Ordering::Relaxed)).ok_or("no further fallback")?;
         let (path, pos) = { let g = app.mpv.lock().unwrap(); g.as_ref().map(|m| (m.get("path"), m.get("time-pos"))).unwrap_or((None, None)) };
         let old = app.mpv.lock().unwrap().take();
         tauri::async_runtime::spawn_blocking(move || drop(old)).await.map_err(|e| e.to_string())?;
-        let (m, lib) = make_mpv(app.video, &pairs)?;
+        let (m, lib) = make_mpv(app.video, app.separate.load(Ordering::Relaxed), &pairs)?;
         let (sub, speech) = { let k = app.keys.lock().unwrap(); (k.1.sub_margin_px, k.1.speech_on) };
         let _ = m.set("sub-margin-y", &sub.to_string());
         if speech { let _ = m.set("af", &nexus_core::media::speech_dsp::af_chain(8.0, 120.0)); }
@@ -301,11 +305,11 @@ mod shell {
     }
 
     #[derive(serde::Serialize)]
-    struct DiagState { enabled: bool, errors: Vec<String>, fixes: Vec<String>, crashes: Vec<String> }
+    struct DiagState { separate: bool, enabled: bool, errors: Vec<String>, fixes: Vec<String>, crashes: Vec<String> }
     #[tauri::command]
     async fn diag_get(app: tauri::State<'_, App>) -> Result<DiagState, String> {
         let crashes = std::fs::read_dir(&app.diag_dir).map(|d| d.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("crash-")).collect()).unwrap_or_default();
-        Ok(DiagState { enabled: diag::enabled(), errors: diag::errors(), fixes: diag::fixes(), crashes })
+        Ok(DiagState { separate: app.separate.load(Ordering::Relaxed), enabled: diag::enabled(), errors: diag::errors(), fixes: diag::fixes(), crashes })
     }
     /// Toggle verbose logging (persisted). Off = no logging cost; errors are still kept for diagnosis.
     #[tauri::command]
@@ -316,6 +320,16 @@ mod shell {
         diag::set_enabled(on);
         if let Some(m) = app.mpv.lock().unwrap().as_ref() { m.log_level(if on { "v" } else { "warn" }); }
         Ok(())
+    }
+    /// Switch between embedded video and mpv's own window (fallback if the embedded video is hidden). Persisted; rebuilds libmpv.
+    #[tauri::command]
+    async fn set_video_mode(h: tauri::AppHandle, app: tauri::State<'_, App>, separate: bool) -> Result<(), String> {
+        let flag = app.cfg.with_file_name("separate_video");
+        if separate { if let Some(d) = flag.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(&flag, b"1"); } else { let _ = std::fs::remove_file(&flag); }
+        app.separate.store(separate, Ordering::Relaxed);
+        diag::log("video", || format!("separate window = {separate}"));
+        let step = *app.step.lock().unwrap();
+        rebuild(&h, step).await
     }
     /// Frontend errors/rejections go through the same diagnosis pipeline.
     #[tauri::command]
@@ -328,16 +342,16 @@ mod shell {
         let kinds = { let pl = app.pl.lock().unwrap(); format!("items={} current={:?} local={} magnet={} stream={}", pl.items.len(), pl.cur,
             pl.items.iter().filter(|i| i.source == Source::Local).count(), pl.items.iter().filter(|i| i.source == Source::Magnet).count(), pl.items.iter().filter(|i| i.source == Source::Stream).count()) };
         let meta = format!(
-            "webview2: {}\nlibmpv: {}\nmpv-version: {}\nffmpeg-version: {}\ncurrent-vo: {}\nhwdec-current: {}\nvideo-codec: {}\ncontainer-fps: {}\ntime-pos: {}\npath: {}\nfallback step: {step}\ntuned options: {:?}\ncores: {} (efficiency {:?}) ram avail/total MB: {}/{} refresh Hz: {:?} vram MB: {:?} vulkan loader: {:?}\ntimer granted (100ns): {}\nafr: {} hotkey profile: {}\nengine started: {}\nplaylist: {kinds}",
+            "webview2: {}\nlibmpv: {}\nmpv-version: {}\nffmpeg-version: {}\ncurrent-vo: {}\nhwdec-current: {}\nvideo-codec: {}\ncontainer-fps: {}\ntime-pos: {}\npath: {}\nfallback step: {step}\ntuned options: {:?}\ncores: {} (efficiency {:?}) ram avail/total MB: {}/{} refresh Hz: {:?} vram MB: {:?} vulkan loader: {:?}\ntimer granted (100ns): {}\nafr: {} hotkey profile: {}\nengine started: {}\nseparate video window: {}\nplaylist: {kinds}",
             tauri::webview_version().unwrap_or_else(|_| "?".into()), app.lib.lock().unwrap(), q("mpv-version"), q("ffmpeg-version"), q("current-vo"), q("hwdec-current"), q("video-codec"), q("container-fps"), q("time-pos"), q("path"),
             app.tuned.pairs(), p.logical_cores, p.efficiency_cores, p.ram_avail_mb, p.ram_total_mb, p.refresh_hz, p.vram_mb, p.vulkan,
-            app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some());
+            app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some(), app.separate.load(Ordering::Relaxed));
         Ok(diag::export(&meta))
     }
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -363,7 +377,8 @@ mod shell {
                 diag::log("startup", || format!("tuned {:?}", tuned.pairs()));
                 let timer = TimerLock::acquire();
                 diag::log("startup", || format!("timer granted {} x100ns", timer.granted_100ns));
-                let (mpv, lib) = match make_mpv(video, &mpv_pairs(&tuned, 0).unwrap_or_default()) { Ok((m, l)) => (Some(m), l), Err(e) => { diag::error("startup", &e); (None, String::new()) } };
+                let separate = std::env::args().any(|a| a == "--separate-video") || app.path().app_config_dir()?.join("separate_video").exists();
+                let (mpv, lib) = match make_mpv(video, separate, &mpv_pairs(&tuned, 0, separate).unwrap_or_default()) { Ok((m, l)) => (Some(m), l), Err(e) => { diag::error("startup", &e); (None, String::new()) } };
                 let cfg = app.path().app_config_dir()?.join("hotkeys.json");
                 let keys = match std::fs::read_to_string(&cfg) {
                     Ok(t) => Profile::from_json(&t).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
@@ -372,7 +387,7 @@ mod shell {
                 app.manage(App {
                     afr: AtomicBool::new(true), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
                     pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))),
-                    keys: Mutex::new((keys, State::default())), video, timer, diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                    keys: Mutex::new((keys, State::default())), video, timer, separate: AtomicBool::new(separate), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
                 });
                 Ok(())
             })

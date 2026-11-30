@@ -36,16 +36,18 @@ export function initSettings({ inv }) {
   }, say) });
   async function loadDiag() {
     try {
-      const d = await inv('diag_get'); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
+      const d = await inv('diag_get'); sep = d.separate; sepBtn.setAttribute('aria-pressed', String(sep)); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
       const last = (a, n) => a.slice(-n).join('\n') || '(none)';
       diagInfo.textContent = 'errors (last 5)\n' + last(d.errors, 5) + '\n\nauto-fixes (last 5)\n' + last(d.fixes, 5) + (d.crashes.length ? '\n\ncrash reports: ' + d.crashes.join(', ') : '');
     } catch (e) { diagInfo.textContent = String(e); }
   }
+  let sep = false;
+  const sepBtn = el('button', { className: 't', textContent: 'Separate video window', onclick: () => { sep = !sep; sepBtn.setAttribute('aria-pressed', String(sep)); call('set_video_mode', { separate: sep }); } });
   const preset = el('select', { ariaLabel: 'Hotkey preset' }, ...['mpv', 'PotPlayer', 'VLC', 'Custom'].map((n) => el('option', { value: n, textContent: n })));
   const keys = el('div');
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
-    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn,
+    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, sepBtn,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
     el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, expNote, diagInfo);

@@ -19,6 +19,8 @@ const st = initSettings({ inv });
 const toast = $('toast');
 const show = (m) => { toast.textContent = m; toast.hidden = false; clearTimeout(show.t); show.t = setTimeout(() => { toast.hidden = true; }, 8000); st.reload(); };
 T.event?.listen('nexus:fix', (e) => show(e.payload));
+// Startup problems (e.g. libmpv missing) happen before the UI listens: surface the latest.
+setTimeout(() => inv('diag_get').then((d) => { if (d.errors.length) show('Startup problem: ' + d.errors[d.errors.length - 1].slice(0, 220)); }).catch(() => {}), 1500);
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
 $('list').onclick = () => pl.toggle();
