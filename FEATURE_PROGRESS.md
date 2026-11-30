@@ -113,4 +113,7 @@
 ## Phase 9 — Playlist & magnet proxy vote (2026-11-30)
 - [x] Audit (SPEC §11.1–11.2); `.claude/rules/torrent-stream.md` added; `ARCHITECTURE.md` not created
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
-- [ ] **User vote** — A [ ] / B [ ] / C [ ] (SPEC §11.3)
+- [x] **User vote** — A [x] / B [ ] / C [ ] (2026-11-30)
+- [x] Stage 1 logic: `src-tauri/src/playlist.rs` — scheme allowlist (http/https/file/magnet/local path), magnet btih validation, badges, search filter, loop off/one/all, shuffle, next, `.m3u8` import/export. 3 new tests; `cargo test` 14/14, Windows-target check OK.
+- [ ] Stage 1 UI (drawer, drag-drop, `src/components/playlist/`) — not started: no frontend/Tauri shell; `Stremio` badge needs addon format [UNKNOWN]
+- [ ] Stage 2 torrent engine + loopback proxy — blocked on engine/licence check (SPEC §11.2)

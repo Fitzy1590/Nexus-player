@@ -217,8 +217,8 @@ Status: **VOTED — Option A (2026-11-30).** Phase 2 build unlocked.
 - No indexers or content sources are bundled; content legality is the user's responsibility.
 
 ### 11.3 Vote
-- [ ] **Option A [RECOMMENDED] — Playlist + magnet proxy, staged**: stage 1 drawer (drag-drop local/URL/magnet/Stremio/IPTV, badges `[Local]` `[Magnet]` `[Stream]` `[Stremio]`, search filter, loop/shuffle, auto-next, `.m3u8` export); stage 2 torrent engine + loopback Range proxy.
+- [x] **Option A [RECOMMENDED] — Playlist + magnet proxy, staged**: stage 1 drawer (drag-drop local/URL/magnet/Stremio/IPTV, badges `[Local]` `[Magnet]` `[Stream]` `[Stremio]`, search filter, loop/shuffle, auto-next, `.m3u8` export); stage 2 torrent engine + loopback Range proxy.
 - [ ] **Option B** — Playlist only (no torrent engine; magnet links rejected).
 - [ ] **Option C** — Hold; finish Tauri shell + libmpv spike first.
 
-Status: **AWAITING VOTE.** No playlist/torrent code until `[x]`.
+Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 2 (torrent engine) needs the engine/licence check first.
