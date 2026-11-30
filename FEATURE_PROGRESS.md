@@ -161,3 +161,7 @@
 - [x] Fallback video mode: Settings → "Separate video window" (or `--separate-video`, persisted in `separate_video` in the app config dir) rebuilds libmpv without `wid` and with mpv's own window/OSC/keys; startup problems (e.g. libmpv missing) now show as a toast; exported diagnostics list the video mode; version 0.1.1
 - [x] `cargo test` 28/28, Windows-target release build OK; package `nexus-player-windows-0.1.1-test2.zip`
 - [ ] Unverified: separate-window mode and everything in Phase 13 on real Windows
+
+## Phase 15 — test3 package (2026-11-30)
+- [x] Repair-loop hardening: GPU-backend fixes now trigger only from mpv `error`/`fatal` lines (only hwdec failures escalate from warnings) to avoid false fallbacks; ladder steps that change no option are skipped; no libmpv rebuild when hardware decoding is already off; version 0.1.2
+- [x] `cargo test` 28/28, Windows-target release build OK; package `nexus-player-windows-0.1.2-test3.zip`. Still never run on Windows.
