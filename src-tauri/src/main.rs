@@ -40,7 +40,7 @@ mod shell {
         Arc::new(|e| match e {
             Event::Log { level, prefix, text } => match level.as_str() {
                 "fatal" | "error" => diag::error("mpv", &format!("[{prefix}] {text}")),
-                "warn" if diag::diagnose(&text).is_some() => diag::error("mpv-warn", &format!("[{prefix}] {text}")),
+                "warn" if diag::diagnose(&text).map_or(false, |d| d.fix == Fix::HwdecOff) => diag::error("mpv-warn", &format!("[{prefix}] {text}")),
                 _ => diag::log("mpv", || format!("{level} [{prefix}] {text}")),
             },
             Event::EndFile { error: Some(e) } => diag::error("mpv-end-file", &e),
@@ -88,7 +88,18 @@ mod shell {
         let app = h.state::<App>();
         match d.fix {
             Fix::NextGpuStep | Fix::HwdecOff => {
-                let step = { let mut s = app.step.lock().unwrap(); *s = if d.fix == Fix::HwdecOff { (*s).max(2) } else { *s + 1 }; *s };
+                let step = {
+                    let mut s = app.step.lock().unwrap();
+                    if d.fix == Fix::HwdecOff {
+                        if *s >= 2 { return Err("hardware decoding is already off".into()); }
+                        *s = 2;
+                    } else {
+                        let cur = app.tuned.pairs_at(*s);
+                        *s += 1;
+                        while app.tuned.pairs_at(*s).is_some() && app.tuned.pairs_at(*s) == cur { *s += 1; } // skip steps that change nothing
+                    }
+                    *s
+                };
                 if let Err(e) = rebuild(h, step).await { return Err(format!("rebuild at step {step} failed: {e}")); }
             }
             Fix::DisableSpeech => { app.keys.lock().unwrap().1.speech_on = false; if let Some(m) = app.mpv.lock().unwrap().as_ref() { let _ = m.command(&["af", "clr", ""]); } }
