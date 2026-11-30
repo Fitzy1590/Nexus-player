@@ -147,3 +147,12 @@
 - [x] `WINDOWS_TEST.md` checklist (embedding → hotkeys → subtitles → DSP → timer → AFR → tuner → seek → playlist → magnet → HDR/DV → stability) with a results table
 - [x] Debug builds keep a console (`windows_subsystem` only in release) so mpv option/filter errors are visible
 - [ ] **User: run on Windows, paste results.** Item 1 (video embedding under WebView2) is critical; everything else depends on it.
+
+## Phase 13 — Diagnostics + self-repair + test package (2026-11-30)
+- [x] `diag.rs`: logging toggle (default OFF; message closures not evaluated when off), ring buffer 5000 lines + optional 5 MB rotating file (`diagnostics/nexus.log`), errors (100) and auto-fix history always kept, redaction (Authorization/cookies/api keys/tokens/proxy token/magnets/usernames/URL credentials), `export()` package, crash report on panic
+- [x] libmpv event thread (`mpv_wait_event`): log messages + end-file errors feed diagnostics; `find_library` searches exe dir, cwd, Program Files, scoop, PATH
+- [x] Rule-based diagnosis (E001–E070) + self-repair loop (≤4 fixes/min): GPU/hwdec fallback ladder (vulkan → d3d11 → software → `vo=gpu`) by rebuilding libmpv and resuming file/position, speech filter off, AFR off, hotkeys reset (backup kept), network retry ×2; unfixable errors show advice
+- [x] Settings → Diagnostics (Logging toggle, Export diagnostic package, error/fix history); JS errors reported; "Auto-fixed" toast
+- [x] `cargo test` 28/28, Windows-target release build OK, UI checked in headless Chromium (mock backend)
+- [x] Test package `nexus-player-windows-0.1.0-test1.zip` (exe, libmpv-2.dll 20261108 build, WebView2Loader.dll 1.0.4370.26, licences, checklist). NOT a GitHub Release: no valid GitHub token/release tool in this session.
+- [ ] Unverified: all repair paths on real failures, mpv event-struct layouts (`mpv_event`, log message, end-file) against the bundled DLL, option names in the bundled libmpv, `loadfile … start=` syntax, exe never run on Windows.

@@ -21,4 +21,6 @@ src-tauri/src/
 Flow: UI → `invoke` → async Tauri command → `nexus_core` → libmpv (never on the WebView thread).
 Magnet: `pl_play` → `Engine::add_magnet` → `http://127.0.0.1:<port>/<token>/<id>/<file>/<name>` → `loadfile`.
 
+Diagnostics: `diag.rs` (toggle, redaction, export, diagnosis rules) + `main.rs` recovery loop (ladder rebuild of libmpv).
+
 Untested on Windows: video embedding under WebView2, timer lock, AFR switch, probes, real swarm streaming (see FEATURE_PROGRESS Phases 8–10).
