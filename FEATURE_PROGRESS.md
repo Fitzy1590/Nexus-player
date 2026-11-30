@@ -96,3 +96,9 @@
 - [ ] Fill-speed thresholds unchanged (already 250/500 ms start/rebuffer; lowering risks stutter) — measure `seek` log `inBuffer`/`aheadMs` on device first. Seek latency and clarity quality need your device/ears.
 - [x] Vote 9.2 A built: `player/SubtitleStyle` (offset 0–250 px, size 50–200 %, outline, shadow, box 0–100 %), persisted in `Prefs`; live on Exo (`SubtitleView` style/size/`setBottomPaddingFraction` via `AndroidView.update`) and mpv (`sub-margin-y`, `sub-scale`, `sub-border-size`, `sub-shadow-offset`, `sub-back-color`); controls under Subs panel. 3 unit tests pass (run directly with JUnit).
 - [ ] `assembleDebug`/`lintDebug` NOT run: this container cannot reach Maven/Google plugin repos (Gradle offline cache empty), so PlayerScreen/MpvEngine/PlaybackController edits are uncompiled. Not device-tested. Exo draws outline OR shadow (outline wins); mpv sub-margin-y ignores ASS-styled subs; libass in AAR [UNKNOWN]; no explainer text added for the new controls.
+
+## Phase 7 — Windows Ultra Performance Suite (2026-11-30)
+- [x] Audit (SPEC §10.1–10.2); no Rust/Tauri code exists
+- [x] `.claude/rules/{windows-player,hotkey-engine,auto-tuner}.md`; CLAUDE.md pointers; settings.json deny + guarded cargo Stop hook
+- [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated (browser launch impossible: Linux container)
+- [ ] **User vote** — A [ ] / B [ ] (SPEC §10.3)

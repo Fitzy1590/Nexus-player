@@ -172,3 +172,30 @@ Status: **VOTED — A+B+C (2026-11-29).**
 - [ ] **Option B** — Hold; device-test 0.4.0 first.
 
 Status: **VOTED — Option A (2026-11-30).**
+
+## 10. Windows Ultra Performance Suite — Hotkeys, Profiler/Auto-Tuner, Fast Seek, Speech DSP (Phase 1 audit, 2026-11-30)
+
+### 10.1 Audit vs request
+- No `src-tauri/`, `Cargo.toml` or Rust code exists; Windows shell (FEATURE_PROGRESS X2) not started. Every item below is net-new on Windows. [ESTABLISHED: repo listing]
+- Android already ships: governor (100–500 MB, 15 s back, trim hook), `SeekAccumulator`, 0 ms snap HUD, AFR, DSP (Voice Boost, Clarity, EQ, DRC, 0–200 %), zoom. [ESTABLISHED: SPEC §6–9]
+- Android has no key remapping (hard-coded `onPreviewKeyEvent` in `PlayerScreen.kt`), no aspect cycle, frame step, screenshot, or hardware profiler (only `getMemoryInfo`). [ESTABLISHED: grep]
+- Request paths/rules mapped: `src-tauri/src/{input,system,media}/`; new rules `windows-player.md`, `hotkey-engine.md`, `auto-tuner.md`. `.claude/settings.json`: added `Read(src-tauri/target/**)` deny and a guarded `cargo check` Stop hook (no-op until `src-tauri/Cargo.toml` exists).
+
+### 10.2 Corrections / risks in the request
+- "VRAM ring-buffer 100–500 MB": mpv's demuxer cache lives in system RAM, not VRAM; sized from available RAM. [ESTABLISHED: mpv `demuxer-max-bytes`]
+- "`gpu-api=vulkan` or `d3d11va`": `gpu-api` takes `vulkan`/`d3d11`/`opengl`; `d3d11va` is a `hwdec` value. [ESTABLISHED]
+- 15 s back-buffer: mpv exposes bytes (`demuxer-max-back-bytes`), not seconds; seconds need a bitrate-based sizing. [ESTABLISHED]
+- 60–120 s forward cache (`demuxer-readahead-secs`) is a Windows setting; Android keeps the 10/20/30 min user setting (`media-engine.md`). [ESTABLISHED]
+- `NtSetTimerResolution(5000, TRUE, …)` = 0.5 ms in 100 ns units; undocumented API; granted value is hardware-limited; Windows 10 2004+/11 changed timer-resolution to per-process and may ignore it for occluded windows. [PLAUSIBLE — verify before acting]
+- "<30 ms" backward seek: only plausible inside the cache; still bounded by keyframe/decoder restart. [UNCERTAIN]
+- X3D CCD detection has no direct API; infer from L3 size per cache group. P/E cores via `EfficiencyClass`. [PLAUSIBLE]
+- PotPlayer/VLC default key tables: [UNKNOWN] — must be sourced from each app's documentation before presets ship.
+- 32-bit float: mpv filters run float internally; WASAPI shared mode converts to the mixer format. [PLAUSIBLE]
+- Tauri 2 + libmpv embedding (wid vs render API) and WebView2 transparency over video: SPEC §5.2 still open. [UNCERTAIN]
+- Browser launch: build container is Linux, `cmd.exe` unavailable; open `VOTING_CARD.html` manually.
+
+### 10.3 Vote
+- [ ] **Option A [RECOMMENDED] — Full Ultra Suite**: Rebindable Keyboard Shortcuts (PotPlayer/MPV/VLC Presets) + Device Hardware Profiler & Auto-Tuner + Zero-Animation 0 ms Snap UI + Dual-Stage Instant Seeking (15 s Back-Buffer / 120 s Forward Buffer) + Speech Isolation DSP + 0.5 ms Kernel Timer Lock.
+- [ ] **Option B** — Basic Hotkeys Only (No Auto-Tuner or Instant Back-Buffer).
+
+Status: **AWAITING VOTE.** No app code until `[x]`.

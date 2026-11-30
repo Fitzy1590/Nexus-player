@@ -8,6 +8,7 @@
     "deny": [
       "Read(node_modules/**)",
       "Read(dist/**)",
+      "Read(src-tauri/target/**)",
       "Read(build/**)",
       "Read(**/build/intermediates/**)",
       "Read(**/build/tmp/**)",
@@ -27,6 +28,10 @@
           {
             "type": "command",
             "command": "bash -c 'grep -Eq \"\\\"stop_hook_active\\\" *: *true\" && exit 0; [ -n \"$ANDROID_HOME$ANDROID_SDK_ROOT\" ] || [ -f local.properties ] || exit 0; set -o pipefail; I=; [ -f \"$HOME/.gradle/mirror.init.gradle\" ] && I=\"-I $HOME/.gradle/mirror.init.gradle\"; ./gradlew $I assembleDebug testDebugUnitTest lintDebug --offline 2>&1 | tail -50 >&2' || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "bash -c '[ -f src-tauri/Cargo.toml ] && (cd src-tauri && cargo check --offline 2>&1 | head -50 >&2); exit 0'"
           }
         ]
       }
