@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nexus Player</title>
+<style>
+:root{color-scheme:dark;--bg:#0B0E14;--cyan:#00F2FE}
+*{box-sizing:border-box;transition:none!important;animation:none!important}
+html,body{margin:0;height:100%;background:transparent;color:#E6EDF3;font:14px Inter,system-ui,sans-serif}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px;background:rgba(11,14,20,.75);border-top:1px solid rgba(255,255,255,.12)}
+input{flex:1;min-height:44px;padding:0 12px;background:#111722;color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:8px}
+button{min-height:44px;padding:0 16px;font:600 13px Inter,system-ui,sans-serif;color:var(--bg);background:var(--cyan);border:0;border-radius:8px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+</style>
+<div id="bar"><input id="src" placeholder="Path or URL" aria-label="Path or URL"><button id="open">Open</button><span id="msg"></span></div>
+<script src="app.js"></script>

@@ -117,3 +117,10 @@
 - [x] Stage 1 logic: `src-tauri/src/playlist.rs` — scheme allowlist (http/https/file/magnet/local path), magnet btih validation, badges, search filter, loop off/one/all, shuffle, next, `.m3u8` import/export. 3 new tests; `cargo test` 14/14, Windows-target check OK.
 - [ ] Stage 1 UI (drawer, drag-drop, `src/components/playlist/`) — not started: no frontend/Tauri shell; `Stremio` badge needs addon format [UNKNOWN]
 - [ ] Stage 2 torrent engine + loopback proxy — blocked on engine/licence check (SPEC §11.2)
+
+## Phase 10 — Tauri shell + libmpv spike (2026-11-30)
+- [x] `src-tauri/`: Tauri 2 shell (`main.rs`, `tauri.conf.json`, capabilities, placeholder icon, 0 ms transparent frontend in `src/`); `tauri` is a Windows-only dep so Linux `cargo test` stays light
+- [x] `media/mpv_engine.rs`: libmpv via `libloading` (`libmpv-2.dll`, runtime load, `wid` + options before init, `command`/`set`); `win32/video_window.rs`: child HWND for `wid` at bottom z-order; commands `mpv_load` (scheme allowlist, magnets rejected) and `hotkey` (profile → mpv commands); startup: tuner options + timer lock; async commands keep mpv off the WebView thread
+- [x] `cargo test` 16/16 (Linux); `cargo check --target x86_64-pc-windows-gnu` OK (mingw installed in this container)
+- [ ] **Spike NOT proven**: never run on Windows. Open: does a `wid` child render under/over the transparent WebView2 overlay (SPEC §5.2); fallback = render API (OpenGL/D3D11 callback) or separate top-level video window. Needs a Windows run with `libmpv-2.dll` beside the exe.
+- [ ] Bundling/release build (`cargo tauri build`, WebView2, DLL packaging, libmpv GPL licence file) not done

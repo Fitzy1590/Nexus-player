@@ -30,16 +30,17 @@ pub fn tune(p: &Profile, bitrate_mbps: Option<u64>) -> MpvOptions {
 }
 
 impl MpvOptions {
-    pub fn args(&self) -> Vec<String> {
+    pub fn pairs(&self) -> Vec<(&'static str, String)> {
         vec![
-            format!("--vo={}", self.vo),
-            format!("--gpu-api={}", self.gpu_api),
-            format!("--hwdec={}", self.hwdec),
-            format!("--demuxer-max-bytes={}", self.demuxer_max_bytes),
-            format!("--demuxer-max-back-bytes={}", self.demuxer_max_back_bytes),
-            format!("--demuxer-readahead-secs={}", self.demuxer_readahead_secs),
+            ("vo", self.vo.into()),
+            ("gpu-api", self.gpu_api.into()),
+            ("hwdec", self.hwdec.into()),
+            ("demuxer-max-bytes", self.demuxer_max_bytes.to_string()),
+            ("demuxer-max-back-bytes", self.demuxer_max_back_bytes.to_string()),
+            ("demuxer-readahead-secs", self.demuxer_readahead_secs.to_string()),
         ]
     }
+    pub fn args(&self) -> Vec<String> { self.pairs().into_iter().map(|(k, v)| format!("--{k}={v}")).collect() }
 }
 
 #[cfg(test)]
