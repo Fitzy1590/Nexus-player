@@ -231,3 +231,20 @@ Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 
 - **libtorrent-rasterbar** (C++): BSD-3-Clause licence file confirmed; would need C++ FFI/build and Boost dependency. [ESTABLISHED: LICENSE header; Boost/build cost PLAUSIBLE]
 - Risks for any engine: default features may open LAN/UPnP/DHT listeners and an HTTP API; we embed it as a library, bind our own proxy to 127.0.0.1 only (`torrent-stream.md`) and disable LAN advertisement. Real streaming latency and seek behaviour: [UNKNOWN] until run on Windows.
 - Recommendation: **librqbit** as library (permissive, Rust, streaming built in). Awaiting your confirmation before adding the dependency; first add must record the exact version and `Cargo.lock`.
+
+## 12. Backend Hardening Audit (Phase 1, 2026-11-30)
+
+### 12.1 Findings (static read; not compiled or device-tested)
+1. No auto-retry on transient network IO errors (`PlaybackController.onPlayerError`). [ESTABLISHED]
+2. Caller `position` read with `getIntExtra`; a Long extra yields 0 (`StreamRequest.startPosition`). [PLAUSIBLE]
+3. libmpv fallback drops selected audio/subtitle tracks. [PLAUSIBLE]
+4. Windows mpv handle is shared via `Mutex`, contrary to `windows-player.md` (single owner thread + channel). Latency impact unmeasured. [ESTABLISHED / PLAUSIBLE]
+5. `DspEngine` filter/limiter state is not reset when leaving bypass. [PLAUSIBLE]
+
+### 12.2 Vote
+- [ ] **Option A [RECOMMENDED]** — Playback reliability (1 + 2).
+- [ ] **Option B** — A + 3 + 5.
+- [ ] **Option C** — B + 4.
+- [ ] **Option D** — Hold.
+
+Status: **AWAITING VOTE.** No code until one option is `[x]`.

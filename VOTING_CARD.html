@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Playlist Vote</title>
+<title>Nexus Backend Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -30,23 +30,28 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · SPEC §11 · pick one</div>
-<h1>Playlist drawer &amp; <em>magnet</em> proxy</h1>
-<p>Audit: no playlist, torrent code, frontend (<code>package.json</code>, <code>src/</code>) or Tauri shell exists; <code>ARCHITECTURE.md</code> is absent. All net-new, Windows only.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Preview · playlist drawer (right side, 0 ms snap)</div>
-<table><tr><th>Badge</th><th>Item</th><th>State</th></tr>
-<tr><td><span class="k">Local</span></td><td>Movie.2160p.mkv</td><td>playing</td></tr>
-<tr><td><span class="k">Magnet</span></td><td>magnet:?xt=urn:btih:…</td><td>buffering 42 %</td></tr>
-<tr><td><span class="k">Stream</span></td><td>https://…/index.m3u8</td><td>queued</td></tr>
-<tr><td><span class="k">Stremio</span></td><td>addon stream (format unverified)</td><td>queued</td></tr></table>
-<div class="eyebrow">Search filter · loop · shuffle · auto-next · export .m3u8</div></div>
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Playlist + magnet proxy (staged)</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: HIGH</span></div>
-<p>Stage 1 playlist (drag-drop, badges, filter, loop/shuffle/auto-next, m3u8 import/export). Stage 2 torrent engine behind loopback HTTP proxy with Range support and piece prioritisation at the read offset.</p>
-<div class="pc"><ul class="pro"><li>Full requested feature set</li><li>Stage 1 ships and is usable alone</li><li>Proxy bound to 127.0.0.1, random port, per-session token</li></ul><ul class="con"><li>Needs a torrent engine (Rust crate or libtorrent FFI): new dependency, licence check</li><li>Strictly sequential download breaks tail seeks (MKV cues, MP4 moov): needs seek-aware priority</li><li>No bundled indexers or sources; legality of content is the user's responsibility</li><li>Stremio/Nuvio stream format unverified (SPEC §5.3)</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Playlist only (no torrent)</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>Local, URL, IPTV m3u8, Stremio HTTP streams</li><li>No torrent dependency or network listener</li></ul><ul class="con"><li>Magnet links rejected with a clear message</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Hold</span><span class="risk low">RISK: NONE</span></div>
-<div class="pc"><ul class="pro"><li>Finish Tauri shell + libmpv spike first</li></ul><ul class="con"><li>No playlist yet</li></ul></div></label>
+<header><div class="eyebrow">Nexus Player · SPEC §12 · pick one</div>
+<h1>Backend <em>hardening</em> audit</h1>
+<p>Static read of <code>PlaybackController</code>, <code>StreamRequest</code>, <code>DspEngine</code>, <code>PlayerFactory</code> and the Windows mpv shell. Nothing here is compiled or device-tested. Each fix starts with a failing test (CLAUDE.md).</p></header>
+<div class="opt" style="cursor:default"><div class="eyebrow">Findings</div>
+<table><tr><th>#</th><th>Finding</th><th>Confidence</th></tr>
+<tr><td><span class="k">1</span></td><td>No auto-retry on transient network errors; error screen shows at once</td><td class="low">ESTABLISHED</td></tr>
+<tr><td><span class="k">2</span></td><td>Caller <code>position</code> extra lost if sent as Long</td><td class="mid">PLAUSIBLE</td></tr>
+<tr><td><span class="k">3</span></td><td>Audio/subtitle choice lost on libmpv fallback</td><td class="mid">PLAUSIBLE</td></tr>
+<tr><td><span class="k">4</span></td><td>Windows mpv handle shared via Mutex, not single-thread channel</td><td class="low">ESTABLISHED</td></tr>
+<tr><td><span class="k">5</span></td><td>DSP filter/limiter state stale after leaving bypass (possible click)</td><td class="mid">PLAUSIBLE</td></tr>
+</table></div>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Playback reliability (1 + 2)</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<p>Auto-retry 2&ndash;3 times with backoff on network IO errors, keeping position. Read caller position as any numeric type.</p>
+<div class="pc"><ul class="pro"><li>Fixes the most likely real-world failures (addon/debrid streams)</li><li>Small, unit-testable diffs</li></ul><ul class="con"><li>Retry policy values (count, delay) are a judgement call</li><li>Item 2 matters only if a caller sends a Long</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Reliability + parity (1 &ndash; 3 + 5)</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>A, plus restore audio/subtitle tracks after the libmpv fallback and reset DSP state when bypass ends.</p>
+<div class="pc"><ul class="pro"><li>Fallback keeps the user's track choices</li><li>Removes a possible click</li></ul><ul class="con"><li>mpv track API path is device-only to verify</li><li>More surface to test without an emulator</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Everything incl. Windows mpv thread (1 &ndash; 5)</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>B, plus move the Windows mpv handle to a single owner thread with a command channel (per <code>windows-player.md</code>).</p>
+<div class="pc"><ul class="pro"><li>Matches the written architecture rule</li></ul><ul class="con"><li>Benefit unmeasured; no Windows build available here</li><li>Larger refactor of <code>main.rs</code></li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="D"><span class="t">D · Hold</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Device-test the seek HUD changes first</li></ul><ul class="con"><li>Findings stay open</li></ul></div></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
