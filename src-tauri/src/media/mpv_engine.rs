@@ -51,7 +51,8 @@ impl Mpv {
             };
             if m.ctx.is_null() { return Err("mpv_create failed".into()); }
             if wid != 0 { m.opt("wid", &wid.to_string())?; }
-            for (k, v) in options { m.opt(k, v)?; }
+            // Unknown/rejected options (older libmpv builds) must not stop playback.
+            for (k, v) in options { if let Err(e) = m.opt(k, v) { eprintln!("mpv option {k}={v}: {e}"); } }
             let rc = init(m.ctx);
             if rc < 0 { return Err(m.msg(rc)); }
             Ok(m)

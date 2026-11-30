@@ -1,4 +1,5 @@
 import { initPlaylist } from './components/playlist/playlist.js';
+import { capturing, chordOf, initSettings } from './components/settings/settings.js';
 
 const T = window.__TAURI__, inv = T.core.invoke, $ = (id) => document.getElementById(id);
 const say = (e) => { $('msg').textContent = e ? String(e) : ''; };
@@ -12,11 +13,12 @@ const onDrop = (h) => T.webview?.getCurrentWebview().onDragDropEvent((e) => {
 });
 
 const pl = initPlaylist({ inv, onDrop });
+const st = initSettings({ inv });
 $('list').onclick = () => pl.toggle();
+$('settings').onclick = () => st.toggle();
 
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (capturing.on || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'p' || e.key === 'P') { pl.toggle(); e.preventDefault(); return; }
-  const m = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '');
-  inv('hotkey', { chord: m + e.key }).then((hit) => { if (hit) e.preventDefault(); }, say);
+  inv('hotkey', { chord: chordOf(e) }).then((hit) => { if (hit) e.preventDefault(); }, say);
 });

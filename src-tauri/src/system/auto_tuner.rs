@@ -38,6 +38,9 @@ impl MpvOptions {
             ("demuxer-max-bytes", self.demuxer_max_bytes.to_string()),
             ("demuxer-max-back-bytes", self.demuxer_max_back_bytes.to_string()),
             ("demuxer-readahead-secs", self.demuxer_readahead_secs.to_string()),
+            // HDR/DV: pass display metadata and let libplacebo tone-map (gpu-next). Real DV P5/P7/P8 support is build-dependent.
+            ("target-colorspace-hint", "yes".into()),
+            ("hdr-compute-peak", "auto".into()),
         ]
     }
     pub fn args(&self) -> Vec<String> { self.pairs().into_iter().map(|(k, v)| format!("--{k}={v}")).collect() }

@@ -22,6 +22,25 @@ pub enum Action {
     SpeechToggle,
 }
 
+impl Action {
+    /// (label, action) for every rebindable action, in UI order.
+    pub fn catalog() -> Vec<(&'static str, Action)> {
+        use Action::*;
+        vec![
+            ("Seek +30 s", Seek(30)), ("Seek -30 s", Seek(-30)), ("Seek +10 s", Seek(10)), ("Seek -10 s", Seek(-10)),
+            ("Seek +2 s", Seek(2)), ("Seek -2 s", Seek(-2)), ("Frame step", FrameStep), ("Frame back", FrameBackStep),
+            ("Speed +0.1", SpeedDelta(0.1)), ("Speed -0.1", SpeedDelta(-0.1)), ("Speed 1.0x", SpeedSet(1.0)),
+            ("Speed 1.5x toggle", SpeedToggle(1.5)), ("Speed 2.0x toggle", SpeedToggle(2.0)),
+            ("Subtitles up", SubMargin(10)), ("Subtitles down", SubMargin(-10)),
+            ("Sub delay +50 ms", SubDelayMs(50)), ("Sub delay -50 ms", SubDelayMs(-50)),
+            ("Volume +5", Volume(5)), ("Volume -5", Volume(-5)),
+            ("Aspect cycle", AspectCycle), ("Zoom in", Zoom(0.1)), ("Zoom out", Zoom(-0.1)),
+            ("Screenshot", Screenshot), ("Speech boost", SpeechToggle),
+        ]
+    }
+    pub fn label(&self) -> Option<&'static str> { Self::catalog().into_iter().find(|(_, a)| a == self).map(|(l, _)| l) }
+}
+
 /// Mutable player state the actions depend on.
 #[derive(Debug, Default)]
 pub struct State { pub sub_margin_px: u16, pub speech_on: bool, pub aspect: usize }
@@ -112,6 +131,18 @@ impl Profile {
         Ok(())
     }
 
+    pub fn by_name(n: &str) -> Option<Self> {
+        match n { "mpv" => Some(Self::mpv()), "PotPlayer" => Some(Self::potplayer()), "VLC" => Some(Self::vlc()), "Custom" => Some(Self::custom()), _ => None }
+    }
+    /// Give `a` exactly one chord (`""` = unbind). Rejects a chord owned by another action; forks presets to Custom.
+    pub fn rebind(&mut self, key: &str, a: Action) -> Result<(), Conflict> {
+        let k = chord(key);
+        if !k.is_empty() { if let Some((_, cur)) = self.bindings.iter().find(|(x, _)| *x == k) { if *cur != a { return Err(Conflict(*cur)); } } }
+        if self.is_preset() { self.name = "Custom".into(); }
+        self.bindings.retain(|(_, x)| *x != a);
+        if !k.is_empty() { self.bindings.push((k, a)); }
+        Ok(())
+    }
     pub fn map(&self) -> HashMap<String, Action> { self.bindings.iter().cloned().collect() }
     pub fn to_json(&self) -> String { serde_json::to_string_pretty(self).unwrap() }
     pub fn from_json(s: &str) -> Result<Self, serde_json::Error> { serde_json::from_str(s) }
@@ -129,6 +160,16 @@ mod tests {
         p.bind("Ctrl+Right", Action::Seek(30)).unwrap();
         assert_eq!(p.name, "Custom");
         assert_eq!(p.map()["Ctrl+Right"], Action::Seek(30));
+    }
+    #[test]
+    fn rebind_moves_chord_and_unbinds() {
+        let mut p = Profile::mpv();
+        p.rebind("F12", Action::Screenshot).unwrap();
+        assert!(p.map().get("S").is_none() && p.map()["F12"] == Action::Screenshot && p.name == "Custom");
+        assert_eq!(p.rebind("F12", Action::FrameStep), Err(Conflict(Action::Screenshot)));
+        p.rebind("", Action::Screenshot).unwrap();
+        assert!(!p.map().values().any(|a| *a == Action::Screenshot));
+        assert_eq!(Action::Seek(30).label(), Some("Seek +30 s"));
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
