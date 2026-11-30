@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -240,7 +241,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
 
         // Touch layer above video, below HUD: tap toggles overlay; double-tap outer thirds seeks, centre play/pause.
         Box(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize().pointerInput(panel) {
+                if (panel != Panel.NONE) { detectTapGestures { panel = Panel.NONE }; return@pointerInput }
                 detectTapGestures(
                     onTap = { o ->
                         // After an edge double-tap, further single taps on the same edge keep stepping.
@@ -257,7 +259,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                         }
                     },
                 )
-            }.pointerInput(Unit) {
+            }.pointerInput(panel) {
+                if (panel != Panel.NONE) return@pointerInput
                 // One-finger drag (MX-style): vertical right half = volume, vertical left half = brightness, horizontal = seek.
                 var axis = 0 // 0 undecided, 1 vertical, 2 horizontal
                 var right = true
@@ -292,7 +295,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                         }
                     }
                 }
-            }.pointerInput(Unit) {
+            }.pointerInput(panel) {
+                if (panel != Panel.NONE) return@pointerInput
                 // Two-finger pinch: spread to zoom in (100–300 %), pinch to zoom out; snaps to 100 % near fit.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -618,7 +622,7 @@ private fun MpvTrackPanel(c: PlaybackController, type: String) {
 @Composable
 private fun SpeedPanel(c: PlaybackController) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(state = rememberLazyListState(maxOf(0, Prefs.SPEEDS.indexOf(c.speed) - 2)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(Prefs.SPEEDS) { s -> HudButton({ c.setSpeed(s, c.perItemSpeed) }, selected = c.speed == s) { Text("${fmt2(s)}×") } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
