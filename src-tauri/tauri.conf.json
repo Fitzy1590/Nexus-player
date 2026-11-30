@@ -1,6 +1,6 @@
 {
   "productName": "Nexus Player",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.fitzy.nexusplayer",
   "build": { "frontendDist": "../src" },
   "app": {
