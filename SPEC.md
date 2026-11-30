@@ -222,3 +222,12 @@ Status: **VOTED — Option A (2026-11-30).** Phase 2 build unlocked.
 - [ ] **Option C** — Hold; finish Tauri shell + libmpv spike first.
 
 Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 2 (torrent engine) needs the engine/licence check first.
+
+### 11.4 Torrent engine licence check (2026-11-30)
+- App licence is GPLv3+ (SPEC §5.1). Apache-2.0, MIT, BSD, ISC, Zlib and Unicode-3.0 code can be combined into a GPLv3 work; Apache-2.0 is not GPLv2-only compatible, irrelevant here. MPL-2.0 is file-level copyleft with a GPL secondary-licence clause. Not legal advice. [PLAUSIBLE]
+- **librqbit 9.1.0** (Rust, embeddable): crates.io licence `Apache-2.0`; repo LICENSE header is Apache 2.0 (© 2021 Igor Katson). [ESTABLISHED: `cargo info`, raw LICENSE]
+- Its README states streaming with seeking (`GET /torrents/{id}/stream/{file_idx}`, Range header) with stream pieces prioritised; also lists sequential download as "the default and only option". [ESTABLISHED: README text; behaviour untested]
+- Dependency licences, Windows target, 296 packages (via `cargo metadata`): all MIT / Apache-2.0 / BSD / ISC / Zlib / Unicode-3.0 / Unlicense-or-MIT, plus one `MPL-2.0` crate (`option-ext`, via `directories`) and `aws-lc-sys` (bundled C library, ISC/OpenSSL-style mix; needs a C toolchain at build time). No GPL-incompatible or GPL-only entry found. [ESTABLISHED: crate metadata; transitive text not read]
+- **libtorrent-rasterbar** (C++): BSD-3-Clause licence file confirmed; would need C++ FFI/build and Boost dependency. [ESTABLISHED: LICENSE header; Boost/build cost PLAUSIBLE]
+- Risks for any engine: default features may open LAN/UPnP/DHT listeners and an HTTP API; we embed it as a library, bind our own proxy to 127.0.0.1 only (`torrent-stream.md`) and disable LAN advertisement. Real streaming latency and seek behaviour: [UNKNOWN] until run on Windows.
+- Recommendation: **librqbit** as library (permissive, Rust, streaming built in). Awaiting your confirmation before adding the dependency; first add must record the exact version and `Cargo.lock`.
