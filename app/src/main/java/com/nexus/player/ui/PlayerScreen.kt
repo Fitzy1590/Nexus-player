@@ -105,6 +105,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
     var volumeHudAt by remember { mutableLongStateOf(0L) }
     var seekHud by remember { mutableStateOf<String?>(null) }
     var seekHudAt by remember { mutableLongStateOf(0L) }
+    var seekFwd by remember { mutableStateOf(true) }
     var now by remember { mutableLongStateOf(0L) }
     var position by remember { mutableLongStateOf(0L) }
     var buffered by remember { mutableLongStateOf(0L) }
@@ -136,6 +137,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
     fun showTarget(t: Long, commitAfterMs: Long?) {
         pending = t
         val d = t - c.positionMs
+        seekFwd = d >= 0
         seekHud = "${if (d >= 0) "+" else "−"}${kotlin.math.abs(d) / 1000}s  ▸  ${tc(t)}"
         seekHudAt = System.currentTimeMillis()
         lastInput = seekHudAt
@@ -352,7 +354,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
 
         if (seekHud != null && (pending != null || now - seekHudAt < HUD_TIMEOUT_MS)) {
             // Thumbnails exist for local files (TrickplaySprites); everything else degrades to timecode.
-            Column(Modifier.align(Alignment.Center).glass().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(if (seekFwd) Alignment.CenterEnd else Alignment.CenterStart).padding(24.dp).glass().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 c.spriteAt(pending ?: c.positionMs)?.let { Image(it.asImageBitmap(), null, Modifier.width(160.dp).height(90.dp)) }
                 Text(seekHud!!, style = Hud.Mono.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
