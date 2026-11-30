@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus 0.4 Scope Vote</title>
+<title>Nexus Subtitle Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -29,24 +29,22 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · SPEC §8 · pick any combination</div>
-<h1>What should <em>0.4</em> be?</h1>
-<p>Seek-bar buffer visibility, a stronger voice engine, and plain-language explainers. Latency and sound-quality gains are targets until measured on your device.</p></header>
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Buffer-ahead bar + faster fill</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>Mint segment from playhead to buffered edge; readout like <b>+4:12 ahead</b></li><li>libmpv shows its real cache, not the playhead</li><li>Lower start/rebuffer thresholds; seek-into-buffer timed in the diag log</li></ul><ul class="con"><li>“Instant” only inside buffered range; outside it depends on your server</li><li>Smaller start threshold can cause more initial stutter on slow links</li><li>Seek latency numbers need your device</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Clarity Engine v2 (voice)</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
-<div class="pc"><ul class="pro"><li>80 Hz high-pass removes rumble that masks speech</li><li>3 kHz presence lift + soft de-esser: clearer, not harsher</li><li>Speech-weighted compressor lifts quiet lines without pumping</li><li>New Clarity 0–100 % slider; no sink re-init</li></ul><ul class="con"><li>Taste is subjective: needs your ears on real files</li><li>More filters = slightly more CPU on weak boxes</li><li>Does nothing in passthrough/tunneled (PCM only)</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Explainers for every setting</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>? button per control: what it does, when to use it, side effects</li><li>Shows PASSTHROUGH/TUNNELED reasons beside disabled controls</li></ul><ul class="con"><li>Adds text to a dense TV panel; needs focus-friendly layout</li><li>Wording to check on device</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="D"><span class="t">D · App-wide audit pass</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>Written findings list across player, home, update, intents</li><li>You approve each fix before it ships</li></ul><ul class="con"><li>Delays visible changes</li><li>Broad scope: next vote needed for fixes</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="E"><span class="t">E · Hold: you test 0.3.7 first</span><span class="risk low">RISK: NONE</span></div>
-<div class="pc"><ul class="pro"><li>Verify Atmos 12ch fix and short-clip handling on device</li></ul><ul class="con"><li>Nothing ships until you report back</li></ul></div></label>
+<header><div class="eyebrow">Nexus Player · SPEC §9 · pick one</div>
+<h1>Subtitle <em>position</em> &amp; style</h1>
+<p>Audit: dual-engine, memory governor, AFR, DSP, D-pad volume and Obsidian HUD already ship (SPEC §7–8). Only subtitle offset and persisted style are new.</p></header>
+<div class="opt" style="cursor:default"><div class="eyebrow">Preview · bottom margin 0–250 px</div>
+<div style="position:relative;height:180px;border:1px solid var(--line);border-radius:8px;background:#0B0E14"><div id="sub" style="position:absolute;left:0;right:0;text-align:center;font:500 18px var(--ui);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">Subtitle line preview</div></div>
+<label style="display:flex;gap:12px;align-items:center;min-height:44px">Offset <input id="off" type="range" min="0" max="250" value="48" style="flex:1;accent-color:var(--cyan)"><code id="px">48 px</code></label></div>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Subtitle offset + persisted style</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>0–250 px slider applied live on Exo and libmpv</li><li>Size, outline, shadow, background opacity saved across sessions</li><li>Playback engines untouched</li></ul><ul class="con"><li>Exo uses height fractions, so px is approximate per screen</li><li>mpv subtitles need libass in the AAR: unverified</li><li>Not device-tested until you run it</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Hold: device-test 0.4.0 first</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Verify fallback, governor and seek latency on device</li></ul><ul class="con"><li>No subtitle controls ship</li></ul></div></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
-const boxes=[...document.querySelectorAll('input')],out=document.getElementById('out');
+const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out');
 const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
 boxes.forEach(b=>b.addEventListener('change',()=>out.textContent=text()));
+const o=document.getElementById('off'),s=document.getElementById('sub'),x=document.getElementById('px');o.oninput=()=>{s.style.bottom=o.value*0.4+'px';x.textContent=o.value+' px'};o.oninput();
 document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>

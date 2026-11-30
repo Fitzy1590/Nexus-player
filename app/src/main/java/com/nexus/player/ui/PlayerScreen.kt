@@ -216,10 +216,17 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                     runCatching {
                         subtitleView?.apply {
                             setApplyEmbeddedStyles(false)
-                            setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), 0, 0, CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000.toInt(), null))
-                            setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f)
                         }
                     }
+                }
+            },
+            update = { v ->
+                val s = c.subtitleStyle
+                (v as? PlayerView)?.subtitleView?.apply {
+                    val edge = if (s.outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else if (s.shadow) CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW else CaptionStyleCompat.EDGE_TYPE_NONE
+                    setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), s.bgArgb, 0, edge, 0xFF000000.toInt(), null))
+                    setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f * s.sizeScale)
+                    setBottomPaddingFraction(s.bottomFraction)
                 }
             },
             // Zoom = enlarge the video surface around the centre; the root clips the overflow.
@@ -400,7 +407,10 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                         when (panel) {
                             Panel.SOUND -> Unit
                             Panel.AUDIO -> if (c.useMpv) MpvTrackPanel(c, "audio") else TrackPanel(c, C.TRACK_TYPE_AUDIO)
-                            Panel.SUBS -> if (c.useMpv) MpvTrackPanel(c, "sub") else TrackPanel(c, C.TRACK_TYPE_TEXT)
+                            Panel.SUBS -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (c.useMpv) MpvTrackPanel(c, "sub") else TrackPanel(c, C.TRACK_TYPE_TEXT)
+                                SubtitleStylePanel(c)
+                            }
                             Panel.SPEED -> SpeedPanel(c)
                             Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics)
                             Panel.NONE -> Unit
@@ -615,6 +625,19 @@ private fun SpeedPanel(c: PlaybackController) {
             HudButton({ c.setSpeed(c.speed, false) }, selected = !c.perItemSpeed) { Text("Global") }
             HudButton({ c.setSpeed(c.speed, true) }, selected = c.perItemSpeed) { Text("This video only") }
         }
+    }
+}
+
+@Composable
+internal fun SubtitleStylePanel(c: PlaybackController) {
+    val s = c.subtitleStyle
+    StepSlider("Sub height", s.offsetPx.toFloat(), 0f, 250f, 10f, "${s.offsetPx} px", { c.updateSubtitle(s.copy(offsetPx = it.toInt())) })
+    StepSlider("Sub size", s.sizePct.toFloat(), 50f, 200f, 10f, "${s.sizePct}%", { c.updateSubtitle(s.copy(sizePct = it.toInt())) })
+    StepSlider("Sub box", s.bgOpacityPct.toFloat(), 0f, 100f, 10f, "${s.bgOpacityPct}%", { c.updateSubtitle(s.copy(bgOpacityPct = it.toInt())) })
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Sub edge", style = Hud.Ui, modifier = Modifier.width(112.dp))
+        HudButton({ c.updateSubtitle(s.copy(outline = !s.outline)) }, selected = s.outline) { Text("Outline") }
+        HudButton({ c.updateSubtitle(s.copy(shadow = !s.shadow)) }, selected = s.shadow) { Text("Shadow") }
     }
 }
 

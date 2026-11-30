@@ -157,3 +157,18 @@ Status: **VOTED — Option A (2026-11-29).**
 - [ ] **E** — Hold.
 
 Status: **VOTED — A+B+C (2026-11-29).**
+
+## 9. Subtitle Position & Style Controls (Phase 1 audit, 2026-11-30)
+
+### 9.1 Audit vs request
+- Already built and voted (§1, §7.4, §7.5, §8.2): Exo→libmpv fallback (`FallbackPolicy` + `MpvEngine`, no class named `DualPlaybackEngine`), `DemuxerMemoryGovernor` (100–500 MB, 15 s back, trim hook), AFR, `DspEngine` (Voice Boost/EQ/DRC/Clarity, 0–200 %), D-pad volume HUD, Cinema Glass HUD. [ESTABLISHED: SPEC §7–8, FEATURE_PROGRESS]
+- Net-new: subtitle vertical offset + persisted subtitle style. `SubtitleView` style is hard-coded (white, outline, 1.15× size) and nothing is persisted; no `sub-margin-y`/`sub-pos` use on mpv. [ESTABLISHED: PlayerScreen.kt:217-220, grep]
+- Conflicts resolved to existing rules: paths `src/…` → `com.nexus.player.*`; 60–120 s forward cache → user setting 10/20/30 min stays (`media-engine.md`); Space Grotesk → bundled Outfit/Inter (`tv-ui.md`); `ui-hud.md` = existing `tv-ui.md`; 32-bit float = `setEnableFloatOutput`, device-dependent. [ESTABLISHED]
+- Exo has no px margin, only `setBottomPaddingFraction` (fraction of view height), so 0–250 px is converted per view height; mpv `sub-margin-y` is in OSD pixels. [PLAUSIBLE]
+- mpv subtitle rendering in the prebuilt AAR needs libass. [UNKNOWN]
+
+### 9.2 Vote
+- [x] **Option A [RECOMMENDED] — Subtitle offset + persisted style**: 0–250 px slider (Exo bottom-padding fraction, mpv `sub-margin-y`), font size, outline, shadow, background opacity; persisted, live apply, unit-tested px↔fraction math. Everything else requested is already shipped.
+- [ ] **Option B** — Hold; device-test 0.4.0 first.
+
+Status: **VOTED — Option A (2026-11-30).**

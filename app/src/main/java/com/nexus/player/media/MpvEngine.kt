@@ -31,6 +31,15 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
 
     private var attached = false
 
+    /** Live subtitle look; properties are valid after [start] has called `init`. */
+    fun applySubtitle(s: com.nexus.player.player.SubtitleStyle) {
+        mpv.setPropertyInt("sub-margin-y", s.offsetPx)
+        mpv.setPropertyDouble("sub-scale", s.sizeScale.toDouble())
+        mpv.setPropertyDouble("sub-border-size", if (s.outline) 3.0 else 0.0)
+        mpv.setPropertyDouble("sub-shadow-offset", if (s.shadow) 2.0 else 0.0)
+        mpv.setPropertyString("sub-back-color", s.mpvBackColor)
+    }
+
     fun attach(surface: Surface) { mpv.attachSurface(surface); attached = true }
     fun detach() { if (attached) mpv.detachSurface(); attached = false }
     fun setSpeed(s: Float) = mpv.setPropertyDouble("speed", s.toDouble())
