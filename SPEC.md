@@ -242,9 +242,9 @@ Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 
 5. `DspEngine` filter/limiter state is not reset when leaving bypass. [PLAUSIBLE]
 
 ### 12.2 Vote
-- [ ] **Option A [RECOMMENDED]** — Playback reliability (1 + 2).
+- [x] **Option A [RECOMMENDED]** — Playback reliability (1 + 2).
 - [ ] **Option B** — A + 3 + 5.
 - [ ] **Option C** — B + 4.
 - [ ] **Option D** — Hold.
 
-Status: **AWAITING VOTE.** No code until one option is `[x]`.
+Status: **VOTED — Option A (2026-11-30).** Items 1 + 2 unlocked.

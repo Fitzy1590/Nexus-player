@@ -54,11 +54,11 @@ object IntentParser {
         )
     }
 
-    /** MX Player sends `position` as Int ms; VLC uses `extra_position` (Long ms). */
+    /** MX Player sends `position` as Int ms; VLC uses `extra_position` (Long ms). Either key may arrive as Int or Long. */
     private fun startPosition(i: Intent): Long {
-        val mx = i.getIntExtra("position", 0).toLong()
-        val vlc = i.getLongExtra("extra_position", 0L)
-        return maxOf(mx, vlc).coerceAtLeast(0)
+        @Suppress("DEPRECATION")
+        fun ms(key: String): Long = (i.extras?.get(key) as? Number)?.toLong() ?: 0L
+        return maxOf(ms("position"), ms("extra_position")).coerceAtLeast(0)
     }
 
     /**

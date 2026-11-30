@@ -20,6 +20,11 @@ class CallerHandoffTest {
         assertTrue(r.external)
     }
 
+    @Test fun callerPositionSentAsLongIsNotLost() {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://h/ep1.mkv")).putExtra("position", 125_000L)
+        assertEquals(125_000L, IntentParser.parse(i)!!.startPositionMs)
+    }
+
     @Test fun completionResultCarriesBothConventions() {
         val r = IntentParser.resultIntent(2_590_000, 2_600_000, completed = true, uri = "https://h/ep1.mkv")
         assertEquals("playback_completion", r.getStringExtra("end_by"))

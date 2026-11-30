@@ -18,6 +18,7 @@ import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.MpvEngine
 import com.nexus.player.media.MpvTrack
+import com.nexus.player.media.RetryPolicy
 import com.nexus.player.media.seek.TrickplaySprites
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -63,6 +64,8 @@ class PlaybackController(
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
     private var tracksRestored = false
+    private var retryAttempt = 0
+    private var retryJob: kotlinx.coroutines.Job? = null
 
     var dspParams by mutableStateOf(dsp.params); private set
     /** True when the sink skips DSP: bitstream passthrough or tunneled playback. */
@@ -91,6 +94,7 @@ class PlaybackController(
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) save() }
         override fun onPlaybackStateChanged(state: Int) {
             DiagLog.log("player") { "state=$state" }
+            if (state == Player.STATE_READY && retryAttempt > 0) { retryAttempt = 0; notice = null }
             if (state == Player.STATE_READY) logSeekLatency("ready")
             if (state == Player.STATE_ENDED) {
                 // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
@@ -123,6 +127,13 @@ class PlaybackController(
         override fun onPlayerError(e: PlaybackException) {
             DiagLog.log("player") { "error ${e.errorCodeName}: ${e.message} cause=${e.cause}" }
             if (!useMpv && FallbackPolicy.shouldFallBack(e.errorCode)) { fallBackToMpv(); return }
+            if (!useMpv && RetryPolicy.shouldRetry(e.errorCode, retryAttempt)) {
+                val delayMs = RetryPolicy.delayMs(retryAttempt++)
+                DiagLog.log("player") { "network retry $retryAttempt/${RetryPolicy.MAX_ATTEMPTS} in ${delayMs}ms" }
+                notice = "Connection lost. Retrying ($retryAttempt/${RetryPolicy.MAX_ATTEMPTS})…"
+                retryJob = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch { delay(delayMs); player.prepare(); player.play() }
+                return
+            }
             // Surface the HTTP status (and server body type) even when diagnostic logging is off.
             val http = generateSequence(e.cause) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
             val detail = http?.let {
@@ -249,6 +260,7 @@ class PlaybackController(
     }
 
     fun retry() {
+        retryAttempt = 0
         error = null
         player.prepare()
         player.play()
@@ -399,6 +411,7 @@ class PlaybackController(
 
     fun release() {
         autosave.cancel()
+        retryJob?.cancel()
         save()
         mpv?.release()
         mpv = null
