@@ -5,33 +5,147 @@ fn main() { eprintln!("Nexus Player shell is Windows-only; run the tests with `c
 
 #[cfg(windows)]
 mod shell {
+    use nexus_core::diag::{self, Fix};
     use nexus_core::input::hotkeys::{self, Action, Profile, State};
-    use nexus_core::media::mpv_engine::Mpv;
+    use nexus_core::media::mpv_engine::{self, Event, Mpv, OnEvent};
     use nexus_core::playlist::{is_list_path, Playlist, Snapshot, Source};
     use nexus_core::system::{auto_tuner, profiler};
     use nexus_core::torrent::engine::Engine;
     use nexus_core::win32::{display, timer::TimerLock, video_window};
-    use std::sync::atomic::Ordering;
-    use std::sync::Mutex;
-    use tauri::{Manager, WindowEvent};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex, OnceLock};
+    use tauri::{Emitter, Manager, WindowEvent};
 
-    struct App { afr: std::sync::atomic::AtomicBool, cfg: std::path::PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: std::path::PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>, keys: Mutex<(Profile, State)>, video: isize, _timer: TimerLock }
+    struct App {
+        afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
+        keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
+        diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
+    }
+
+    fn extras() -> [(&'static str, String); 5] {
+        [("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", "no".into()), ("input-default-bindings", "no".into()), ("input-vo-keyboard", "no".into())]
+    }
+    fn mpv_pairs(tuned: &auto_tuner::MpvOptions, step: usize) -> Option<Vec<(&'static str, String)>> {
+        let mut o = tuned.pairs_at(step)?;
+        o.extend(extras());
+        Some(o)
+    }
+
+    /// mpv events → diagnostics. Errors and diagnosable warnings are always recorded (they feed auto-repair).
+    fn on_event() -> OnEvent {
+        Arc::new(|e| match e {
+            Event::Log { level, prefix, text } => match level.as_str() {
+                "fatal" | "error" => diag::error("mpv", &format!("[{prefix}] {text}")),
+                "warn" if diag::diagnose(&text).is_some() => diag::error("mpv-warn", &format!("[{prefix}] {text}")),
+                _ => diag::log("mpv", || format!("{level} [{prefix}] {text}")),
+            },
+            Event::EndFile { error: Some(e) } => diag::error("mpv-end-file", &e),
+            Event::EndFile { error: None } => diag::log("mpv", || "end-file".into()),
+        })
+    }
+
+    fn make_mpv(video: isize, pairs: &[(&str, String)]) -> Result<(Mpv, String), String> {
+        let exe_dir: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).into_iter().collect();
+        let libs = mpv_engine::find_library(&exe_dir);
+        if libs.is_empty() { return Err(format!("libmpv-2.dll not found (looked beside the exe, current dir, Program Files\\mpv, scoop, PATH)")); }
+        let mut last = String::new();
+        for l in libs {
+            let p = l.to_string_lossy().to_string();
+            match Mpv::new(&p, video as i64, pairs, on_event()) { Ok(m) => return Ok((m, p)), Err(e) => { diag::error("mpv-load", &e); last = e; } }
+        }
+        Err(last)
+    }
+
+    static HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+    fn notify(msg: &str) { if let Some(h) = HANDLE.get() { let _ = h.emit("nexus:fix", diag::redact(msg)); } }
+
+    /// Recreate libmpv at ladder `step`, restoring file, position, subtitle offset and speech filter.
+    async fn rebuild(h: &tauri::AppHandle, step: usize) -> Result<(), String> {
+        let app = h.state::<App>();
+        let pairs = mpv_pairs(&app.tuned, step).ok_or("no further fallback")?;
+        let (path, pos) = { let g = app.mpv.lock().unwrap(); g.as_ref().map(|m| (m.get("path"), m.get("time-pos"))).unwrap_or((None, None)) };
+        let old = app.mpv.lock().unwrap().take();
+        tauri::async_runtime::spawn_blocking(move || drop(old)).await.map_err(|e| e.to_string())?;
+        let (m, lib) = make_mpv(app.video, &pairs)?;
+        let (sub, speech) = { let k = app.keys.lock().unwrap(); (k.1.sub_margin_px, k.1.speech_on) };
+        let _ = m.set("sub-margin-y", &sub.to_string());
+        if speech { let _ = m.set("af", &nexus_core::media::speech_dsp::af_chain(8.0, 120.0)); }
+        if let Some(p) = path {
+            let r = match pos { Some(t) => m.command(&["loadfile", &p, "replace", "-1", &format!("start={t}")]), None => Err(String::new()) };
+            if r.is_err() { let _ = m.command(&["loadfile", &p]); }
+        }
+        *app.lib.lock().unwrap() = lib;
+        *app.mpv.lock().unwrap() = Some(m);
+        Ok(())
+    }
+
+    async fn apply(h: &tauri::AppHandle, d: diag::Diagnosis) -> Result<(), String> {
+        let app = h.state::<App>();
+        match d.fix {
+            Fix::NextGpuStep | Fix::HwdecOff => {
+                let step = { let mut s = app.step.lock().unwrap(); *s = if d.fix == Fix::HwdecOff { (*s).max(2) } else { *s + 1 }; *s };
+                if let Err(e) = rebuild(h, step).await { return Err(format!("rebuild at step {step} failed: {e}")); }
+            }
+            Fix::DisableSpeech => { app.keys.lock().unwrap().1.speech_on = false; if let Some(m) = app.mpv.lock().unwrap().as_ref() { let _ = m.command(&["af", "clr", ""]); } }
+            Fix::DisableAfr => { app.afr.store(false, Ordering::Relaxed); display::restore(); }
+            Fix::ResetHotkeys => {
+                let _ = std::fs::rename(&app.cfg, app.cfg.with_extension("json.bak"));
+                app.keys.lock().unwrap().0 = Profile::mpv();
+            }
+            Fix::RetryLoad => {
+                if app.retries.fetch_add(1, Ordering::Relaxed) >= 2 { return Err("retry limit reached".into()); }
+                tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                let p = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("path"));
+                if let (Some(p), Some(m)) = (p, app.mpv.lock().unwrap().as_ref()) { m.command(&["loadfile", &p])?; }
+            }
+            Fix::None => {}
+        }
+        Ok(())
+    }
+
+    /// Diagnose every recorded error; apply safe, reversible repairs (max 4 per minute); report the rest.
+    async fn recover_loop(h: tauri::AppHandle, mut rx: tokio::sync::mpsc::UnboundedReceiver<(String, String)>) {
+        let (mut recent, mut told): (Vec<std::time::Instant>, std::collections::HashMap<&'static str, std::time::Instant>) = Default::default();
+        while let Some((tag, msg)) = rx.recv().await {
+            let Some(d) = diag::diagnose(&msg) else { continue };
+            let now = std::time::Instant::now();
+            if d.fix == Fix::None {
+                if told.get(d.code).map_or(true, |t| now.duration_since(*t).as_secs() > 30) { told.insert(d.code, now); notify(&format!("{} {}. {}", d.code, d.cause, d.advice)); }
+                continue;
+            }
+            recent.retain(|t| now.duration_since(*t).as_secs() < 60);
+            if recent.len() >= 4 { diag::log("repair", || format!("rate limit: skipped {} ({tag})", d.code)); continue; }
+            recent.push(now);
+            match apply(&h, d).await {
+                Ok(()) => { let m = format!("{} {} — {}", d.code, d.cause, d.advice); diag::fixed(&m); notify(&format!("Auto-fixed: {m}")); }
+                Err(e) => { diag::log("repair", || format!("{} failed: {e}", d.code)); notify(&format!("{} {} — automatic fix failed: {e}", d.code, d.cause)); }
+            }
+        }
+    }
 
     const MAX_LIST_BYTES: u64 = 5 << 20;
 
     /// Magnets start the torrent engine lazily (no network until the first magnet) and play via the loopback proxy.
     async fn play(app: &App, i: usize) -> Result<(), String> {
+        app.retries.store(0, Ordering::Relaxed);
+        let r = play_inner(app, i).await;
+        if let Err(e) = &r { diag::error("play", e); }
+        r
+    }
+    async fn play_inner(app: &App, i: usize) -> Result<(), String> {
         let it = {
             let mut pl = app.pl.lock().unwrap();
             let it = pl.items.get(i).ok_or("no such item")?.clone();
             pl.cur = Some(i);
             it
         };
+        diag::log("play", || format!("item {i} {} {}", it.source.badge(), it.uri));
         let uri = if it.source == Source::Magnet {
             let e = app.engine.get_or_try_init(|| Engine::start(app.cache.clone())).await.map_err(|e| e.to_string())?;
             e.add_magnet(&it.uri).await.map_err(|e| e.to_string())?
         } else { it.uri };
-        app.mpv.lock().unwrap().as_ref().ok_or("libmpv-2.dll not loaded")?.command(&["loadfile", &uri])
+        app.mpv.lock().unwrap().as_ref().ok_or("libmpv not loaded")?.command(&["loadfile", &uri])
     }
     fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
 
@@ -79,7 +193,10 @@ mod shell {
                 if !app.afr.load(Ordering::Relaxed) { return; }
                 let fps = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("container-fps")).and_then(|v| v.parse::<f32>().ok());
                 if let Some(f) = fps.filter(|f| *f > 0.0) {
-                    match display::pick_refresh(f, &display::modes()) { Some(hz) => { display::apply(hz); } None => display::restore() }
+                    let modes = display::modes();
+                    let pick = display::pick_refresh(f, &modes);
+                    diag::log("afr", || format!("fps={f} modes={modes:?} pick={pick:?}"));
+                    match pick { Some(hz) => { if !display::apply(hz) { diag::error("display", "ChangeDisplaySettingsExW failed (display mode change)"); } } None => display::restore() }
                     return;
                 }
             }
@@ -119,7 +236,7 @@ mod shell {
         let cmds = a.commands(&mut k.1);
         drop(k);
         let g = app.mpv.lock().unwrap();
-        let m = g.as_ref().ok_or("libmpv-2.dll not loaded")?;
+        let m = g.as_ref().ok_or("libmpv not loaded")?;
         for c in cmds { m.command(&c)?; }
         Ok(true)
     }
@@ -135,7 +252,7 @@ mod shell {
     fn save_keys(app: &App, p: &Profile) { if let Some(d) = app.cfg.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(&app.cfg, p.to_json()); }
     fn run_mpv(app: &App, cmds: Vec<Vec<String>>) -> Result<(), String> {
         let g = app.mpv.lock().unwrap();
-        let m = g.as_ref().ok_or("libmpv-2.dll not loaded")?;
+        let m = g.as_ref().ok_or("libmpv not loaded")?;
         for c in cmds { m.command(&c)?; }
         Ok(())
     }
@@ -183,20 +300,80 @@ mod shell {
             options: o.pairs().into_iter().map(|(k, v)| (k.to_string(), v)).collect() })
     }
 
+    #[derive(serde::Serialize)]
+    struct DiagState { enabled: bool, errors: Vec<String>, fixes: Vec<String>, crashes: Vec<String> }
+    #[tauri::command]
+    async fn diag_get(app: tauri::State<'_, App>) -> Result<DiagState, String> {
+        let crashes = std::fs::read_dir(&app.diag_dir).map(|d| d.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("crash-")).collect()).unwrap_or_default();
+        Ok(DiagState { enabled: diag::enabled(), errors: diag::errors(), fixes: diag::fixes(), crashes })
+    }
+    /// Toggle verbose logging (persisted). Off = no logging cost; errors are still kept for diagnosis.
+    #[tauri::command]
+    async fn diag_set(app: tauri::State<'_, App>, on: bool) -> Result<(), String> {
+        let flag = app.diag_dir.join("diag_on");
+        if on { let _ = std::fs::create_dir_all(&app.diag_dir); let _ = std::fs::write(&flag, b"1"); diag::set_file(Some(app.diag_dir.join("nexus.log"))); }
+        else { let _ = std::fs::remove_file(&flag); diag::set_file(None); }
+        diag::set_enabled(on);
+        if let Some(m) = app.mpv.lock().unwrap().as_ref() { m.log_level(if on { "v" } else { "warn" }); }
+        Ok(())
+    }
+    /// Frontend errors/rejections go through the same diagnosis pipeline.
+    #[tauri::command]
+    async fn diag_report(tag: String, msg: String) -> Result<(), String> { diag::error(&format!("ui-{tag}"), &msg.chars().take(2000).collect::<String>()); Ok(()) }
+    #[tauri::command]
+    async fn diag_export(app: tauri::State<'_, App>) -> Result<String, String> {
+        let p = profiler::probe();
+        let (step, g) = (*app.step.lock().unwrap(), app.mpv.lock().unwrap());
+        let q = |k: &str| g.as_ref().and_then(|m| m.get(k)).unwrap_or_else(|| "?".into());
+        let kinds = { let pl = app.pl.lock().unwrap(); format!("items={} current={:?} local={} magnet={} stream={}", pl.items.len(), pl.cur,
+            pl.items.iter().filter(|i| i.source == Source::Local).count(), pl.items.iter().filter(|i| i.source == Source::Magnet).count(), pl.items.iter().filter(|i| i.source == Source::Stream).count()) };
+        let meta = format!(
+            "webview2: {}\nlibmpv: {}\nmpv-version: {}\nffmpeg-version: {}\ncurrent-vo: {}\nhwdec-current: {}\nvideo-codec: {}\ncontainer-fps: {}\ntime-pos: {}\npath: {}\nfallback step: {step}\ntuned options: {:?}\ncores: {} (efficiency {:?}) ram avail/total MB: {}/{} refresh Hz: {:?} vram MB: {:?} vulkan loader: {:?}\ntimer granted (100ns): {}\nafr: {} hotkey profile: {}\nengine started: {}\nplaylist: {kinds}",
+            tauri::webview_version().unwrap_or_else(|_| "?".into()), app.lib.lock().unwrap(), q("mpv-version"), q("ffmpeg-version"), q("current-vo"), q("hwdec-current"), q("video-codec"), q("container-fps"), q("time-pos"), q("path"),
+            app.tuned.pairs(), p.logical_cores, p.efficiency_cores, p.ram_avail_mb, p.ram_total_mb, p.refresh_hz, p.vram_mb, p.vulkan,
+            app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some());
+        Ok(diag::export(&meta))
+    }
+
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
+                let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
+                if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
+                let crash_dir = diag_dir.clone();
+                std::panic::set_hook(Box::new(move |info| {
+                    let m = format!("PANIC: {info}");
+                    diag::error("panic", &m);
+                    let _ = std::fs::create_dir_all(&crash_dir);
+                    let _ = std::fs::write(crash_dir.join(format!("crash-{}.txt", diag::ts().replace(':', "-"))), diag::export(&m));
+                }));
+                let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<(String, String)>();
+                diag::set_sink(Box::new(move |t, m| { let _ = tx.send((t.to_string(), m.to_string())); }));
+                let _ = HANDLE.set(app.handle().clone());
+                tauri::async_runtime::spawn(recover_loop(app.handle().clone(), rx));
+
                 let w = app.get_webview_window("main").ok_or("no main window")?;
                 let parent = w.hwnd()?.0 as isize;
                 let size = w.inner_size()?;
                 let video = video_window::create(parent, size.width as i32, size.height as i32)?;
-                let opts = auto_tuner::tune(&profiler::probe(), None);
-                let mut o = opts.pairs();
-                o.extend([("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", "no".into()),
-                          ("input-default-bindings", "no".into()), ("input-vo-keyboard", "no".into())]);
-                let mpv = Mpv::new("libmpv-2.dll", video as i64, &o).map_err(|e| eprintln!("mpv: {e}")).ok();
-                app.manage(App { afr: true.into(), cfg: app.path().app_config_dir()?.join("hotkeys.json"), engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv), pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))), keys: Mutex::new((std::fs::read_to_string(app.path().app_config_dir()?.join("hotkeys.json")).ok().and_then(|t| Profile::from_json(&t).ok()).unwrap_or_else(Profile::mpv), State::default())), video, _timer: TimerLock::acquire() });
+                let prof = profiler::probe();
+                let tuned = auto_tuner::tune(&prof, None);
+                diag::log("startup", || format!("profile {prof:?}"));
+                diag::log("startup", || format!("tuned {:?}", tuned.pairs()));
+                let timer = TimerLock::acquire();
+                diag::log("startup", || format!("timer granted {} x100ns", timer.granted_100ns));
+                let (mpv, lib) = match make_mpv(video, &mpv_pairs(&tuned, 0).unwrap_or_default()) { Ok((m, l)) => (Some(m), l), Err(e) => { diag::error("startup", &e); (None, String::new()) } };
+                let cfg = app.path().app_config_dir()?.join("hotkeys.json");
+                let keys = match std::fs::read_to_string(&cfg) {
+                    Ok(t) => Profile::from_json(&t).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
+                    Err(_) => Profile::mpv(),
+                };
+                app.manage(App {
+                    afr: AtomicBool::new(true), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
+                    pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))),
+                    keys: Mutex::new((keys, State::default())), video, timer, diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                });
                 Ok(())
             })
             .on_window_event(|win, e| {

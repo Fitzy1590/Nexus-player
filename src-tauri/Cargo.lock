@@ -2893,6 +2893,7 @@ dependencies = [
  "getrandom 0.3.4",
  "libloading 0.8.9",
  "librqbit",
+ "regex",
  "serde",
  "serde_json",
  "tauri",

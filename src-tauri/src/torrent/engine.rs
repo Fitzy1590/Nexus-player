@@ -1,5 +1,6 @@
 //! librqbit session embedded as a library; media is only reachable through the loopback proxy.
 use super::stream_proxy::{self, Opened, Opener};
+use crate::diag;
 use librqbit::{api::TorrentIdOrHash, AddTorrent, AddTorrentOptions, AddTorrentResponse, Session, SessionOptions};
 use std::{collections::{HashMap, HashSet}, path::PathBuf, sync::{Arc, Mutex}};
 
@@ -29,6 +30,7 @@ impl Engine {
             ..Default::default()
         }).await?;
         let (listener, port) = stream_proxy::bind().await?;
+        diag::log("torrent", || format!("engine started, proxy on 127.0.0.1:{port}"));
         let token = stream_proxy::token();
         let s = session.clone();
         let open: Opener = Arc::new(move |path: String| {
@@ -53,12 +55,14 @@ impl Engine {
             AddTorrentResponse::Added(id, h) | AddTorrentResponse::AlreadyManaged(id, h) => (id, h),
             AddTorrentResponse::ListOnly(_) => anyhow::bail!("list-only response"),
         };
+        diag::log("torrent", || format!("added id={id} {magnet}"));
         h.wait_until_initialized().await?;
         let files: Vec<(String, u64)> = h.with_metadata(|m| m.file_infos.iter().map(|f| (f.relative_filename.to_string_lossy().into_owned(), f.len)).collect())?;
         let idx = pick_file(&files).ok_or_else(|| anyhow::anyhow!("torrent has no files"))?;
         self.session.update_only_files(&h, &HashSet::from([idx])).await?; // don't compete with other files
         let name = files[idx].0.rsplit(['/', '\\']).next().unwrap_or("video").replace(|c: char| !c.is_ascii_alphanumeric() && c != '.', "_");
         let url = format!("http://127.0.0.1:{}/{}/{id}/{idx}/{name}", self.port, self.token);
+        diag::log("torrent", || format!("file {idx} {} ({} bytes) of {} files", files[idx].0, files[idx].1, files.len()));
         self.urls.lock().unwrap().insert(magnet.to_string(), (id, url.clone()));
         Ok(url)
     }
