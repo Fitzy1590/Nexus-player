@@ -131,3 +131,13 @@
 - [x] Stage 2 (SPEC §11, librqbit 9.1.0 confirmed 2026-11-30): `src-tauri/src/torrent/stream_proxy.rs` — loopback-only HTTP/1.1 proxy (127.0.0.1, random port, 128-bit session token, Host check, GET/HEAD, single-range 206/416, 6 h cap, 8 KB head cap); `torrent/engine.rs` — librqbit `Session` (LSD off, no inbound listener/UPnP, no persistence), picks the largest video file, `only_files` = that file, streams via `FileStream`; magnets start the engine lazily in `pl_play`; `forget` deletes data on remove/clear. `cargo test` 21/21 (proxy tested over real loopback TCP: 206 range, 416, bad token/host 403, 404, file picker); Windows-target check OK.
 - [ ] Stage 2 NOT proven against a real swarm (no network peers/torrent in this container): metadata fetch time, start latency, seek behaviour, resume-on-restart, deleting data while streaming; librqbit's own head/tail piece priority is from its source, untested here. No listener means no inbound peers/seeding (fewer peers) — deliberate.
 - [ ] Not done: download-folder setting UI, torrent progress/buffering readout in the drawer, `Cargo.lock`/NOTICE licence file for bundled deps, legal review.
+
+## Phase 11 — Autonomous pass (2026-11-30)
+- [x] Settings drawer (`src/components/settings/`): volume 0–200 %, subtitle offset 0–250 px, speech isolator +6.5–12 dB, Auto frame rate toggle, hotkey preset + rebind/clear (conflict message, persisted `hotkeys.json`), auto-tuner readout; bundled Inter/Outfit/JetBrains Mono (`src/fonts`)
+- [x] Rust commands: `keys_get/keys_preset/keys_bind`, `set_sub_margin`, `set_volume`, `set_speech`, `set_afr`, `tuner_info`; `Action::catalog`, `Profile::rebind/by_name`
+- [x] AFR wired: after load, polls mpv `container-fps` (≤5 s) → `pick_refresh` → `ChangeDisplaySettingsExW` (temporary); restored on window destroy
+- [x] Profiler probes (Windows, compile-checked only): efficiency-class cores, DXGI dedicated VRAM, Vulkan loader presence. Decoder probes not done. X3D CCD detection not done.
+- [x] HDR/DV: tuner adds `target-colorspace-hint=yes`, `hdr-compute-peak=auto`; libmpv option failures are now logged, not fatal. DV P5/P7/P8, HDR10+, HLG behaviour is build-dependent [UNKNOWN] — not verified.
+- [x] `ARCHITECTURE.md`, `WINDOWS.md`, `THIRD_PARTY_LICENSES.md` (404 crates, SPDX only)
+- [x] UI verified in headless Chromium with mocked `invoke`; `cargo test` 22/22; Windows-target `cargo check` OK
+- [ ] Still not verified on Windows: embedding/z-order, timer lock, AFR switching, probes, drag-drop, real magnets, HDR; PotPlayer/VLC default key tables [UNKNOWN]
