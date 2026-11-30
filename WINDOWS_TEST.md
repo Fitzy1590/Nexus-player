@@ -1,0 +1,95 @@
+# Windows test checklist
+
+Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results into the table at the end (or into `FEATURE_PROGRESS.md`). Stop at the first **CRITICAL** failure and report it: later items depend on it.
+
+## 0. Setup
+- [ ] Install Rust (MSVC), WebView2 runtime; put 64-bit `libmpv-2.dll` beside the exe (see `WINDOWS.md`). Record the libmpv build/version: `____`
+- [ ] Use a **debug** build (`cd src-tauri && cargo run`): it keeps a console, so `mpv option …` / `mpv: …` errors on stderr are visible (release builds have no console).
+- [ ] Test files: a 1080p H.264 MKV, a 4K HEVC HDR10 file, a 23.976 fps file, a 25 fps file, a file with soft subtitles, an HLS `.m3u8` URL.
+
+## 1. Video embedding — CRITICAL (SPEC §5.2)
+- [ ] App starts, window opens, no panic. `mpv:` error on stderr? `____`
+- [ ] Settings → **Playlist** → add a local file path → play. Video visible?
+- [ ] Controls (bottom bar, drawers) draw **over** the video, video not hidden behind the WebView2 layer, transparent areas show video.
+- [ ] Resize and maximise: video follows the window; no flicker/black bars from stale size.
+- [ ] If video is hidden or the controls are opaque: note which, then stop. Fallback plan = libmpv render API or a separate top-level video window.
+
+## 2. Playback + hotkeys
+- [ ] Space/seek keys do nothing until bound: confirm default **mpv** preset binds only `,` `.` `S` `Backspace`.
+- [ ] Settings → Hotkeys → rebind "Seek +10 s" to `Ctrl+ArrowRight`; press it: video jumps 10 s.
+- [ ] Rebind to a key already used: message names the owner; nothing changes.
+- [ ] Frame step `.` / back `,`; screenshot `S` (where does the file go? `____`).
+- [ ] Restart app: custom bindings persisted (`hotkeys.json` in app config dir).
+- [ ] Volume slider to 200 %: audible gain, no crash. Speed toggles.
+
+## 3. Subtitles
+- [ ] Subtitle offset slider 0 → 250 px moves subtitles up live; value at which they leave the frame: `____`
+- [ ] Hotkey subtitles up/down clamps at 0 and 250.
+- [ ] Note: `sub-margin-y` may not move ASS-styled subtitles; record which files.
+
+## 4. Speech isolator
+- [ ] Toggle on at +6.5 dB, then +12 dB: dialogue clearer? clipping/pumping? (subjective: `____`)
+- [ ] Toggle off restores the original sound. No glitch/pop on toggle.
+- [ ] stderr shows no `lavfi` filter error (a bad filter string fails silently otherwise).
+
+## 5. Timer lock (0.5 ms)
+- [ ] With Sysinternals `clockres.exe` (or `NtQueryTimerResolution`) while the app runs: current timer interval `____ ms` (expect ≈0.5 ms; hardware may grant more).
+- [ ] After closing the app the interval returns to the system default.
+- [ ] Windows 11: minimise the window for 1 min, check again (SPEC §10.2 says per-process behaviour may change).
+
+## 6. Auto frame rate
+- [ ] Play the 23.976 fps file with "Auto frame rate" on: panel refresh switches to a multiple (Settings → Display shows `____ Hz`).
+- [ ] Play the 25 fps file on a panel with no 25/50 Hz mode: refresh restored to default (not stuck).
+- [ ] Toggle AFR off: refresh restored. Close the app: refresh restored. Screen goes black/flashes? `____`
+
+## 7. Hardware profiler / tuner
+- [ ] Settings → Auto-tuner readout: cores, RAM, refresh, **VRAM**, **Vulkan** values plausible vs Task Manager / dxdiag.
+- [ ] Hybrid CPU: efficiency-core count correct (if shown); otherwise `0`.
+- [ ] Options shown: `vo=gpu-next`, `gpu-api` (vulkan if loader present else d3d11), `hwdec=auto-copy`, cache bytes within 100–500 MB. Check mpv actually decodes with hardware (`hwdec-current` or GPU decode % in Task Manager).
+
+## 8. Seek + buffering (record numbers; SPEC §7.2 targets are unmeasured)
+- [ ] Local file: backward seek 5 s inside the played range — time to first frame `____ ms` (target <30 ms is a goal, not a claim).
+- [ ] HTTP stream: backward seek within 15 s — zero new HTTP requests? (check server log or Wireshark) `____`
+- [ ] Forward cache fills to ≈60–120 s on a fast link `____ s`; RAM use at steady state `____ MB`.
+
+## 9. Playlist
+- [ ] Drag-and-drop a `.mkv`/`.mp4`/`.ts` onto the window: item added with `[Local]`. (Tauri file-drop shape is unverified.)
+- [ ] Drag a URL or magnet text from a browser: works? `____` (expected unreliable; paste is the fallback)
+- [ ] Paste URL → `[Stream]`; paste `ftp://…` → rejected with message.
+- [ ] Filter, loop off/one/all, shuffle, remove, clear.
+- [ ] Import an `.m3u8` (drop the file); export produces a valid file (re-import it).
+- [ ] Auto-next: end of file plays the next item within ~1 s.
+
+## 10. Magnet streaming (stage 2)
+- [ ] Use a legally redistributable torrent (e.g. an open Blender movie from its official site). Paste its magnet → `[Magnet]` → play.
+- [ ] Time to metadata `____ s`, time to first frame `____ s`.
+- [ ] Seek forward/backward and to near the end (MKV cues / MP4 moov): works? stalls? `____`
+- [ ] Windows firewall prompt appears? (should not: no inbound listener) `____`
+- [ ] Netstat: only `127.0.0.1:<port>` listens for the proxy; opening `http://127.0.0.1:<port>/x/0/0/a.mkv` without the token → 403.
+- [ ] Remove the item: downloaded data deleted from the app cache `torrents` folder.
+
+## 11. HDR / Dolby Vision
+- [ ] HDR10 file on an HDR display with Windows HDR on: colours/brightness correct (no washed-out image)? `____`
+- [ ] HDR file on an SDR display: tone-mapped, not clipped.
+- [ ] Dolby Vision P5 / P8 / P7 samples: correct colours (P5 wrong = purple/green)? `____` (build dependent, SPEC §7.2)
+- [ ] HLG file.
+
+## 12. Stability
+- [ ] 1 h playback: no memory growth beyond the cache cap; no stutter at 144 Hz+ (note panel `____ Hz`).
+- [ ] Closing the app leaves no orphan processes; no crash on exit.
+
+## Results
+| Section | Result | Notes / measurements |
+|---|---|---|
+| 1 Embedding | | |
+| 2 Hotkeys | | |
+| 3 Subtitles | | |
+| 4 Speech DSP | | |
+| 5 Timer | | |
+| 6 AFR | | |
+| 7 Tuner | | |
+| 8 Seek/buffer | | |
+| 9 Playlist | | |
+| 10 Magnet | | |
+| 11 HDR/DV | | |
+| 12 Stability | | |

@@ -142,3 +142,8 @@
 - [x] UI verified in headless Chromium with mocked `invoke`; `cargo test` 22/22; Windows-target `cargo check` OK
 - [ ] Still not verified on Windows: embedding/z-order, timer lock, AFR switching, probes, drag-drop, real magnets, HDR; PotPlayer/VLC default key tables [UNKNOWN]
 - [x] Release build: `cargo build --release --target x86_64-pc-windows-gnu` → Finished in 3m 00s, 0 warnings (mingw cross-compile on Linux, 2026-11-30). Binary not inspected (`src-tauri/target/**` is read-denied by `.claude/settings.json`) and never run; not an MSVC build, not a `cargo tauri build` installer; WebView2 + `libmpv-2.dll` must be supplied on the target.
+
+## Phase 12 — Windows test kit (2026-11-30)
+- [x] `WINDOWS_TEST.md` checklist (embedding → hotkeys → subtitles → DSP → timer → AFR → tuner → seek → playlist → magnet → HDR/DV → stability) with a results table
+- [x] Debug builds keep a console (`windows_subsystem` only in release) so mpv option/filter errors are visible
+- [ ] **User: run on Windows, paste results.** Item 1 (video embedding under WebView2) is critical; everything else depends on it.
