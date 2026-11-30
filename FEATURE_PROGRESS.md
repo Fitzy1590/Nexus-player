@@ -102,3 +102,10 @@
 - [x] `.claude/rules/{windows-player,hotkey-engine,auto-tuner}.md`; CLAUDE.md pointers; settings.json deny + guarded cargo Stop hook
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated (browser launch impossible: Linux container)
 - [x] **User vote** — A [x] / B [ ] (2026-11-30)
+
+## Phase 8 — Windows build, slice 1 (2026-11-30, SPEC §10 Option A)
+- [x] `src-tauri/` lib crate `nexus_core` (no Tauri/mpv yet): `input/hotkeys` (chords, mpv/PotPlayer/VLC/Custom profiles, conflict + fork-to-Custom, JSON, action→mpv commands), `system/{profiler,auto_tuner}` (pure tuner: cache 100–500 MB from RAM, back-buffer ≈15 s bounded, readahead 60–120 s), `media/speech_dsp` (+6.5–12 dB 1–4 kHz, low-shelf 20–250 Hz, float `aformat`, limiter), `media/subtitle` (0–250 px → `sub-margin-y`), `win32/timer` (`NtSetTimerResolution(5000)` + `timeBeginPeriod(1)`), `win32/display` (AFR refresh picker + `ChangeDisplaySettingsExW`).
+- [x] `cargo test` 11/11 pass (Linux); `cargo check --target x86_64-pc-windows-gnu` OK. No Windows run: timer, display switch, profiler untested on hardware.
+- [ ] Not built: Tauri shell, libmpv FFI/embedding (SPEC §5.2 spike), HDR/DV tone-mapping, zero-copy/DWM bypass, profiler probes (DXGI VRAM, Vulkan, P/E cores, decoders), PotPlayer/VLC default tables [UNKNOWN], 0 ms UI.
+- [ ] Held, needs your vote: playlist drawer + magnet/torrent proxy — not in the SPEC §10 vote; `ARCHITECTURE.md` and `.claude/rules/torrent-stream.md` do not exist.
+- [ ] Release build not run (no MSVC/WebView2 here; Tauri shell absent).

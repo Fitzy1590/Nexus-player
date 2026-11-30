@@ -12,3 +12,4 @@ temp/
 .env*
 apk/
 keystore.properties
+target/
