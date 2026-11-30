@@ -38,6 +38,13 @@ pub fn classify(input: &str) -> Result<Item, String> {
     Err("unsupported scheme".into())
 }
 
+#[derive(Serialize)]
+pub struct ItemView { pub badge: &'static str, pub title: String, pub uri: String }
+#[derive(Serialize)]
+pub struct Snapshot { pub items: Vec<ItemView>, pub visible: Vec<usize>, pub cur: Option<usize>, pub looping: &'static str, pub shuffle: bool }
+
+pub fn is_list_path(p: &str) -> bool { let l = p.to_ascii_lowercase(); l.ends_with(".m3u") || l.ends_with(".m3u8") }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Loop { #[default] Off, One, All }
 
@@ -66,6 +73,19 @@ impl Playlist {
             _ => None,
         };
         self.cur = nx; nx
+    }
+    pub fn remove(&mut self, i: usize) {
+        if i >= self.items.len() { return }
+        self.items.remove(i);
+        self.cur = match self.cur { Some(c) if c == i => None, Some(c) if c > i => Some(c - 1), c => c };
+    }
+    pub fn set_loop(&mut self, s: &str) { self.looping = match s { "one" => Loop::One, "all" => Loop::All, _ => Loop::Off } }
+    pub fn snapshot(&self, query: &str) -> Snapshot {
+        Snapshot {
+            items: self.items.iter().map(|i| ItemView { badge: i.source.badge(), title: i.title.clone(), uri: i.uri.clone() }).collect(),
+            visible: self.filter(query), cur: self.cur, shuffle: self.shuffle,
+            looping: match self.looping { Loop::Off => "off", Loop::One => "one", Loop::All => "all" },
+        }
     }
     pub fn export_m3u(&self) -> String {
         let mut o = String::from("#EXTM3U\n");
@@ -109,6 +129,16 @@ mod tests {
         p.looping = Loop::One; assert_eq!(p.next(), Some(0));
         p.looping = Loop::Off; p.shuffle = true;
         for _ in 0..20 { let c = p.cur.unwrap(); assert_ne!(p.next(), Some(c)); }
+    }
+    #[test]
+    fn remove_adjusts_current_and_snapshot() {
+        let mut p = Playlist::new(1);
+        for u in ["/a.mkv", "/b.mp4", "/c.ts"] { p.add(u).unwrap(); }
+        p.cur = Some(2); p.remove(0); assert_eq!(p.cur, Some(1));
+        p.remove(1); assert_eq!(p.cur, None);
+        p.set_loop("all");
+        let s = p.snapshot("b"); assert_eq!((s.looping, s.visible, s.items[0].badge), ("all", vec![0], "[Local]"));
+        assert!(is_list_path("X.M3U8") && !is_list_path("a.mkv"));
     }
     #[test]
     fn m3u_round_trip_and_filter() {

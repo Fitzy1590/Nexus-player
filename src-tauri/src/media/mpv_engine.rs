@@ -7,6 +7,8 @@ type Init = unsafe extern "C" fn(*mut c_void) -> c_int;
 type SetStr = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int;
 type Command = unsafe extern "C" fn(*mut c_void, *mut *const c_char) -> c_int;
 type Destroy = unsafe extern "C" fn(*mut c_void);
+type GetStr = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_char;
+type Free = unsafe extern "C" fn(*mut c_void);
 type ErrStr = unsafe extern "C" fn(c_int) -> *const c_char;
 
 pub struct Mpv {
@@ -17,6 +19,8 @@ pub struct Mpv {
     command: Command,
     destroy: Destroy,
     err: ErrStr,
+    get_prop: GetStr,
+    free: Free,
 }
 
 // SAFETY: the mpv client API is documented as thread-safe; the handle is only used behind `&self`.
@@ -40,6 +44,8 @@ impl Mpv {
                 command: sym!("mpv_command", Command),
                 destroy: sym!("mpv_terminate_destroy", Destroy),
                 err: sym!("mpv_error_string", ErrStr),
+                get_prop: sym!("mpv_get_property_string", GetStr),
+                free: sym!("mpv_free", Free),
                 ctx: create(),
                 _lib: lib,
             };
@@ -67,6 +73,17 @@ impl Mpv {
         // SAFETY: as above.
         let rc = unsafe { (self.set_prop)(self.ctx, k.as_ptr(), v.as_ptr()) };
         if rc < 0 { Err(self.msg(rc)) } else { Ok(()) }
+    }
+    pub fn get(&self, k: &str) -> Option<String> {
+        let k = cs(k).ok()?;
+        // SAFETY: returned string is NUL-terminated, owned by mpv until mpv_free.
+        unsafe {
+            let p = (self.get_prop)(self.ctx, k.as_ptr());
+            if p.is_null() { return None; }
+            let v = CStr::from_ptr(p).to_string_lossy().into_owned();
+            (self.free)(p as *mut c_void);
+            Some(v)
+        }
     }
     pub fn command<S: AsRef<str>>(&self, args: &[S]) -> Result<(), String> {
         let owned = args.iter().map(|a| cs(a.as_ref())).collect::<Result<Vec<_>, _>>()?;

@@ -7,20 +7,73 @@ fn main() { eprintln!("Nexus Player shell is Windows-only; run the tests with `c
 mod shell {
     use nexus_core::input::hotkeys::{self, Profile, State};
     use nexus_core::media::mpv_engine::Mpv;
-    use nexus_core::playlist::{classify, Source};
+    use nexus_core::playlist::{is_list_path, Playlist, Snapshot, Source};
     use nexus_core::system::{auto_tuner, profiler};
     use nexus_core::win32::{timer::TimerLock, video_window};
     use std::sync::Mutex;
     use tauri::{Manager, WindowEvent};
 
-    struct App { mpv: Mutex<Option<Mpv>>, keys: Mutex<(Profile, State)>, video: isize, _timer: TimerLock }
+    struct App { mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>, keys: Mutex<(Profile, State)>, video: isize, _timer: TimerLock }
+
+    const MAX_LIST_BYTES: u64 = 5 << 20;
+
+    fn play(app: &App, i: usize) -> Result<(), String> {
+        let uri = {
+            let mut pl = app.pl.lock().unwrap();
+            let it = pl.items.get(i).ok_or("no such item")?.clone();
+            if it.source == Source::Magnet { return Err("magnet needs the torrent proxy (SPEC §11 stage 2)".into()); }
+            pl.cur = Some(i);
+            it.uri
+        };
+        app.mpv.lock().unwrap().as_ref().ok_or("libmpv-2.dll not loaded")?.command(&["loadfile", &uri])
+    }
+    fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
 
     // async: sync commands run on the main (WebView) thread; mpv calls must not.
     #[tauri::command]
-    async fn mpv_load(app: tauri::State<'_, App>, path: String) -> Result<(), String> {
-        let item = classify(&path)?;
-        if item.source == Source::Magnet { return Err("magnet needs the torrent proxy (SPEC §11 stage 2)".into()); }
-        app.mpv.lock().unwrap().as_ref().ok_or("libmpv-2.dll not loaded")?.command(&["loadfile", &item.uri])
+    async fn pl_state(app: tauri::State<'_, App>, query: String) -> Result<Snapshot, String> { Ok(snap(&app, &query)) }
+
+    /// Add URLs/magnets/paths; `.m3u`/`.m3u8` paths are imported. Rejected entries are reported, valid ones kept.
+    #[tauri::command]
+    async fn pl_add(app: tauri::State<'_, App>, inputs: Vec<String>) -> Result<Vec<String>, String> {
+        let mut errs = vec![];
+        for s in inputs {
+            let r = if is_list_path(&s) {
+                match std::fs::metadata(&s) {
+                    Ok(m) if m.len() <= MAX_LIST_BYTES => std::fs::read_to_string(&s).map(|t| {
+                        let skipped = app.pl.lock().unwrap().import_m3u(&t);
+                        if skipped > 0 { errs.push(format!("{skipped} entries skipped in {s}")); }
+                    }).map_err(|e| e.to_string()),
+                    Ok(_) => Err("playlist file too large".into()),
+                    Err(e) => Err(e.to_string()),
+                }
+            } else { app.pl.lock().unwrap().add(&s) };
+            if let Err(e) = r { errs.push(format!("{e}: {s}")); }
+        }
+        Ok(errs)
+    }
+    #[tauri::command]
+    async fn pl_remove(app: tauri::State<'_, App>, index: usize) -> Result<(), String> { app.pl.lock().unwrap().remove(index); Ok(()) }
+    #[tauri::command]
+    async fn pl_clear(app: tauri::State<'_, App>) -> Result<(), String> { let mut p = app.pl.lock().unwrap(); p.items.clear(); p.cur = None; Ok(()) }
+    #[tauri::command]
+    async fn pl_play(app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index) }
+    /// Auto-advance; returns false when the list ended.
+    #[tauri::command]
+    async fn pl_next(app: tauri::State<'_, App>) -> Result<bool, String> {
+        let n = app.pl.lock().unwrap().next();
+        match n { Some(i) => play(&app, i).map(|_| true), None => Ok(false) }
+    }
+    #[tauri::command]
+    async fn pl_opts(app: tauri::State<'_, App>, looping: String, shuffle: bool) -> Result<(), String> {
+        let mut p = app.pl.lock().unwrap(); p.set_loop(&looping); p.shuffle = shuffle; Ok(())
+    }
+    #[tauri::command]
+    async fn pl_export(app: tauri::State<'_, App>) -> Result<String, String> { Ok(app.pl.lock().unwrap().export_m3u()) }
+    /// True once the current file reached its end (`keep-open=yes` holds the last frame).
+    #[tauri::command]
+    async fn mpv_eof(app: tauri::State<'_, App>) -> Result<bool, String> {
+        Ok(app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("eof-reached")).as_deref() == Some("yes"))
     }
 
     /// Returns true when the chord is bound (JS then calls preventDefault).
@@ -38,7 +91,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![mpv_load, hotkey])
+            .invoke_handler(tauri::generate_handler![pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let w = app.get_webview_window("main").ok_or("no main window")?;
                 let parent = w.hwnd()?.0 as isize;
@@ -49,7 +102,7 @@ mod shell {
                 o.extend([("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", "no".into()),
                           ("input-default-bindings", "no".into()), ("input-vo-keyboard", "no".into())]);
                 let mpv = Mpv::new("libmpv-2.dll", video as i64, &o).map_err(|e| eprintln!("mpv: {e}")).ok();
-                app.manage(App { mpv: Mutex::new(mpv), keys: Mutex::new((Profile::mpv(), State::default())), video, _timer: TimerLock::acquire() });
+                app.manage(App { mpv: Mutex::new(mpv), pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))), keys: Mutex::new((Profile::mpv(), State::default())), video, _timer: TimerLock::acquire() });
                 Ok(())
             })
             .on_window_event(|win, e| {
