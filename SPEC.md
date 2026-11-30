@@ -199,3 +199,26 @@ Status: **VOTED — Option A (2026-11-30).**
 - [ ] **Option B** — Basic Hotkeys Only (No Auto-Tuner or Instant Back-Buffer).
 
 Status: **VOTED — Option A (2026-11-30).** Phase 2 build unlocked.
+
+## 11. Playlist Drawer & Magnet Stream Proxy (Phase 1 audit, 2026-11-30)
+
+### 11.1 Audit vs request
+- Net-new: no playlist, torrent, `src/` frontend, `package.json` or Tauri shell exists (only `src-tauri/` logic crate, FEATURE_PROGRESS Phase 8). [ESTABLISHED: repo listing]
+- `ARCHITECTURE.md` and `.claude/rules/torrent-stream.md` were referenced but missing; the rules file is now written (pending this vote), `ARCHITECTURE.md` is not created. [ESTABLISHED]
+- Android has no playlist either; scope is Windows only. [ESTABLISHED: grep]
+
+### 11.2 Corrections / risks
+- `SEEK_SEQUENTIAL` is not a known API flag; sequential download plus read-offset piece priority is the mechanism. Pure sequential order stalls seeks to file tail. [PLAUSIBLE]
+- Torrent engine choice (pure-Rust crate such as `librqbit` vs libtorrent-rasterbar FFI): suitability, streaming support and licence unverified. [UNKNOWN — verify before acting]
+- Loopback proxy: `127.0.0.1` only, Host check, token (see `torrent-stream.md`). The request's address text was garbled; loopback is assumed. [PLAUSIBLE]
+- Stremio/Nuvio "streams" are treated as HTTP URLs plus headers; addon protocol and header keys are unverified (SPEC §5.3). [UNKNOWN]
+- Drag-drop: Tauri 2 delivers dropped file paths; dropped URL/magnet text arrives via the WebView. M3U/M3U8 import-export (`#EXTM3U`/`#EXTINF`) is plain text. [PLAUSIBLE]
+- Frontend stack is unspecified; default plain TypeScript + Vite, no framework, `snap` 0 ms UI, tokens from `tv-ui.md`. [PLAUSIBLE]
+- No indexers or content sources are bundled; content legality is the user's responsibility.
+
+### 11.3 Vote
+- [ ] **Option A [RECOMMENDED] — Playlist + magnet proxy, staged**: stage 1 drawer (drag-drop local/URL/magnet/Stremio/IPTV, badges `[Local]` `[Magnet]` `[Stream]` `[Stremio]`, search filter, loop/shuffle, auto-next, `.m3u8` export); stage 2 torrent engine + loopback Range proxy.
+- [ ] **Option B** — Playlist only (no torrent engine; magnet links rejected).
+- [ ] **Option C** — Hold; finish Tauri shell + libmpv spike first.
+
+Status: **AWAITING VOTE.** No playlist/torrent code until `[x]`.

@@ -109,3 +109,8 @@
 - [ ] Not built: Tauri shell, libmpv FFI/embedding (SPEC §5.2 spike), HDR/DV tone-mapping, zero-copy/DWM bypass, profiler probes (DXGI VRAM, Vulkan, P/E cores, decoders), PotPlayer/VLC default tables [UNKNOWN], 0 ms UI.
 - [ ] Held, needs your vote: playlist drawer + magnet/torrent proxy — not in the SPEC §10 vote; `ARCHITECTURE.md` and `.claude/rules/torrent-stream.md` do not exist.
 - [ ] Release build not run (no MSVC/WebView2 here; Tauri shell absent).
+
+## Phase 9 — Playlist & magnet proxy vote (2026-11-30)
+- [x] Audit (SPEC §11.1–11.2); `.claude/rules/torrent-stream.md` added; `ARCHITECTURE.md` not created
+- [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
+- [ ] **User vote** — A [ ] / B [ ] / C [ ] (SPEC §11.3)

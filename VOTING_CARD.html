@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Ultra Suite Vote</title>
+<title>Nexus Playlist Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -30,20 +30,23 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · SPEC §10 · pick one</div>
-<h1>Ultra Performance <em>Suite</em> (Windows)</h1>
-<p>Audit: no Windows shell exists (no <code>src-tauri/</code>); Android already ships governor, 15 s back-buffer, DSP, 0 ms HUD, AFR. All items below are net-new Windows work.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Preview · hotkey map (mpv preset, defaults unverified)</div>
-<table><tr><th>Action</th><th>Key</th><th>mpv command</th></tr>
-<tr><td>Seek ±10 s</td><td><span class="k">←</span> <span class="k">→</span></td><td>seek ±10</td></tr>
-<tr><td>Frame step</td><td><span class="k">,</span> <span class="k">.</span></td><td>frame-back-step / frame-step</td></tr>
-<tr><td>Speech boost</td><td><span class="k">V</span></td><td>af toggle lavfi</td></tr>
-<tr><td>Aspect cycle</td><td><span class="k">A</span></td><td>video-aspect-override</td></tr></table></div>
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Full Ultra Suite</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>Rebindable hotkeys (mpv / PotPlayer / VLC / Custom) + hardware profiler &amp; auto-tuner + 0 ms snap UI + instant seeking (15 s back / 60–120 s forward) + speech DSP + 0.5 ms timer lock.</p>
-<div class="pc"><ul class="pro"><li>Fully customizable controls</li><li>One-click device tuning from measured hardware</li><li>Builds the missing Windows shell (X2)</li></ul><ul class="con"><li>Largest scope: new Tauri 2 + libmpv project</li><li>wid/render-API embedding unproven (SPEC §5.2)</li><li>"&lt;30 ms" seek and timer gains unmeasured</li><li>Request wording corrected: cache is RAM not VRAM; d3d11va is a hwdec</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Basic hotkeys only</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>Smallest Windows shell</li><li>Fewer unverified Win32/GPU paths</li></ul><ul class="con"><li>No auto-tuner, timer lock or back-buffer tuning</li><li>No speech DSP on Windows</li></ul></div></label>
+<header><div class="eyebrow">Nexus Player · SPEC §11 · pick one</div>
+<h1>Playlist drawer &amp; <em>magnet</em> proxy</h1>
+<p>Audit: no playlist, torrent code, frontend (<code>package.json</code>, <code>src/</code>) or Tauri shell exists; <code>ARCHITECTURE.md</code> is absent. All net-new, Windows only.</p></header>
+<div class="opt" style="cursor:default"><div class="eyebrow">Preview · playlist drawer (right side, 0 ms snap)</div>
+<table><tr><th>Badge</th><th>Item</th><th>State</th></tr>
+<tr><td><span class="k">Local</span></td><td>Movie.2160p.mkv</td><td>playing</td></tr>
+<tr><td><span class="k">Magnet</span></td><td>magnet:?xt=urn:btih:…</td><td>buffering 42 %</td></tr>
+<tr><td><span class="k">Stream</span></td><td>https://…/index.m3u8</td><td>queued</td></tr>
+<tr><td><span class="k">Stremio</span></td><td>addon stream (format unverified)</td><td>queued</td></tr></table>
+<div class="eyebrow">Search filter · loop · shuffle · auto-next · export .m3u8</div></div>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Playlist + magnet proxy (staged)</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: HIGH</span></div>
+<p>Stage 1 playlist (drag-drop, badges, filter, loop/shuffle/auto-next, m3u8 import/export). Stage 2 torrent engine behind loopback HTTP proxy with Range support and piece prioritisation at the read offset.</p>
+<div class="pc"><ul class="pro"><li>Full requested feature set</li><li>Stage 1 ships and is usable alone</li><li>Proxy bound to 127.0.0.1, random port, per-session token</li></ul><ul class="con"><li>Needs a torrent engine (Rust crate or libtorrent FFI): new dependency, licence check</li><li>Strictly sequential download breaks tail seeks (MKV cues, MP4 moov): needs seek-aware priority</li><li>No bundled indexers or sources; legality of content is the user's responsibility</li><li>Stremio/Nuvio stream format unverified (SPEC §5.3)</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Playlist only (no torrent)</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>Local, URL, IPTV m3u8, Stremio HTTP streams</li><li>No torrent dependency or network listener</li></ul><ul class="con"><li>Magnet links rejected with a clear message</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Hold</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Finish Tauri shell + libmpv spike first</li></ul><ul class="con"><li>No playlist yet</li></ul></div></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
