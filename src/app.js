@@ -14,6 +14,13 @@ const onDrop = (h) => T.webview?.getCurrentWebview().onDragDropEvent((e) => {
 
 const pl = initPlaylist({ inv, onDrop });
 const st = initSettings({ inv });
+
+// Errors become diagnostics (auto-diagnosis runs in Rust); auto-fix notices show as a toast.
+const toast = $('toast');
+const show = (m) => { toast.textContent = m; toast.hidden = false; clearTimeout(show.t); show.t = setTimeout(() => { toast.hidden = true; }, 8000); st.reload(); };
+T.event?.listen('nexus:fix', (e) => show(e.payload));
+addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
+addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
 $('list').onclick = () => pl.toggle();
 $('settings').onclick = () => st.toggle();
 

@@ -26,13 +26,29 @@ export function initSettings({ inv }) {
   let afr = true;
   const afrBtn = el('button', { className: 't', textContent: 'Auto frame rate', onclick: () => { afr = !afr; afrBtn.setAttribute('aria-pressed', String(afr)); call('set_afr', { on: afr }); } });
   afrBtn.setAttribute('aria-pressed', 'true');
+  // Diagnostics: logging toggle, export package, error/auto-fix history.
+  const logBtn = el('button', { className: 't', textContent: 'Logging', onclick: () => { logOn = !logOn; logBtn.setAttribute('aria-pressed', String(logOn)); call('diag_set', { on: logOn }).then(loadDiag); } });
+  let logOn = false;
+  const diagInfo = el('pre'), expNote = el('div', { className: 'note' });
+  const expBtn = el('button', { className: 't', textContent: 'Export diagnostic package', onclick: () => inv('diag_export').then((t) => {
+    const a = el('a', { href: URL.createObjectURL(new Blob([t], { type: 'text/plain' })), download: 'nexus-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt' });
+    a.click(); URL.revokeObjectURL(a.href); expNote.textContent = 'Exported (' + t.length + ' chars, secrets redacted).';
+  }, say) });
+  async function loadDiag() {
+    try {
+      const d = await inv('diag_get'); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
+      const last = (a, n) => a.slice(-n).join('\n') || '(none)';
+      diagInfo.textContent = 'errors (last 5)\n' + last(d.errors, 5) + '\n\nauto-fixes (last 5)\n' + last(d.fixes, 5) + (d.crashes.length ? '\n\ncrash reports: ' + d.crashes.join(', ') : '');
+    } catch (e) { diagInfo.textContent = String(e); }
+  }
   const preset = el('select', { ariaLabel: 'Hotkey preset' }, ...['mpv', 'PotPlayer', 'VLC', 'Custom'].map((n) => el('option', { value: n, textContent: n })));
   const keys = el('div');
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
     el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
-    el('h2', { textContent: 'Auto-tuner' }), tuner);
+    el('h2', { textContent: 'Auto-tuner' }), tuner,
+    el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, expNote, diagInfo);
   document.body.append(root);
 
   function renderKeys(k) {
@@ -64,6 +80,6 @@ export function initSettings({ inv }) {
       tuner.textContent = `cores ${t.cores} · RAM ${t.ram_avail_mb}/${t.ram_total_mb} MB · refresh ${t.refresh_hz ?? '?'} Hz · VRAM ${t.vram_mb ?? '?'} MB · Vulkan ${t.vulkan ?? '?'}\n` + t.options.map(([k, v]) => `--${k}=${v}`).join('\n');
     } catch (e) { tuner.textContent = String(e); }
   }
-  refresh(); loadTuner();
-  return { toggle: () => root.classList.toggle('open') };
+  refresh(); loadTuner(); loadDiag();
+  return { toggle: () => { root.classList.toggle('open'); loadDiag(); }, reload: loadDiag };
 }

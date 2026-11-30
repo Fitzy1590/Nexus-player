@@ -29,7 +29,23 @@ pub fn tune(p: &Profile, bitrate_mbps: Option<u64>) -> MpvOptions {
     }
 }
 
+/// Fallback ladder used by auto-repair: overrides applied over the tuned options. Step 0 = as tuned.
+pub fn ladder(step: usize) -> Option<&'static [(&'static str, &'static str)]> {
+    match step {
+        0 => Some(&[]),
+        1 => Some(&[("gpu-api", "d3d11")]),
+        2 => Some(&[("gpu-api", "d3d11"), ("hwdec", "no")]),
+        3 => Some(&[("vo", "gpu"), ("gpu-api", "d3d11"), ("hwdec", "no")]),
+        _ => None,
+    }
+}
+
 impl MpvOptions {
+    /// `pairs()` with the ladder overrides for `step` applied (None past the last step).
+    pub fn pairs_at(&self, step: usize) -> Option<Vec<(&'static str, String)>> {
+        let ov = ladder(step)?;
+        Some(self.pairs().into_iter().map(|(k, v)| match ov.iter().find(|(ok, _)| *ok == k) { Some((_, nv)) => (k, nv.to_string()), None => (k, v) }).collect())
+    }
     pub fn pairs(&self) -> Vec<(&'static str, String)> {
         vec![
             ("vo", self.vo.into()),
@@ -60,6 +76,15 @@ mod tests {
         let o = tune(&p(1_000, None), None); // fwd 250 MB, 15 s @80 Mbps = 150 MB
         assert_eq!(o.demuxer_max_back_bytes, 125 * MB);
         assert!((60..=120).contains(&o.demuxer_readahead_secs));
+    }
+    #[test]
+    fn ladder_degrades_then_ends() {
+        let o = tune(&p(8_000, Some(true)), None);
+        assert!(o.pairs_at(0).unwrap().contains(&("gpu-api", "vulkan".into())));
+        let s2 = o.pairs_at(2).unwrap();
+        assert!(s2.contains(&("gpu-api", "d3d11".into())) && s2.contains(&("hwdec", "no".into())));
+        assert!(o.pairs_at(3).unwrap().contains(&("vo", "gpu".into())));
+        assert!(o.pairs_at(4).is_none());
     }
     #[test]
     fn gpu_api_names_are_valid_values() {
