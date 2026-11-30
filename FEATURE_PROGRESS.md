@@ -141,3 +141,4 @@
 - [x] `ARCHITECTURE.md`, `WINDOWS.md`, `THIRD_PARTY_LICENSES.md` (404 crates, SPDX only)
 - [x] UI verified in headless Chromium with mocked `invoke`; `cargo test` 22/22; Windows-target `cargo check` OK
 - [ ] Still not verified on Windows: embedding/z-order, timer lock, AFR switching, probes, drag-drop, real magnets, HDR; PotPlayer/VLC default key tables [UNKNOWN]
+- [x] Release build: `cargo build --release --target x86_64-pc-windows-gnu` → Finished in 3m 00s, 0 warnings (mingw cross-compile on Linux, 2026-11-30). Binary not inspected (`src-tauri/target/**` is read-denied by `.claude/settings.json`) and never run; not an MSVC build, not a `cargo tauri build` installer; WebView2 + `libmpv-2.dll` must be supplied on the target.
