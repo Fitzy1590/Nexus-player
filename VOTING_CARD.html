@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Subtitle Vote</title>
+<title>Nexus Playlist Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -15,7 +15,6 @@ p{margin:0;color:var(--muted);max-width:70ch}
 .opt{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
 .opt:has(input:checked){border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
-.head label{display:flex;gap:12px;align-items:center;cursor:pointer;font:600 18px var(--display)}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
 .risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
@@ -23,28 +22,36 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
 .pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+.k{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--cyan);text-align:center}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 .bar code{font:12px var(--mono)}
 button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · SPEC §9 · pick one</div>
-<h1>Subtitle <em>position</em> &amp; style</h1>
-<p>Audit: dual-engine, memory governor, AFR, DSP, D-pad volume and Obsidian HUD already ship (SPEC §7–8). Only subtitle offset and persisted style are new.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Preview · bottom margin 0–250 px</div>
-<div style="position:relative;height:180px;border:1px solid var(--line);border-radius:8px;background:#0B0E14"><div id="sub" style="position:absolute;left:0;right:0;text-align:center;font:500 18px var(--ui);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">Subtitle line preview</div></div>
-<label style="display:flex;gap:12px;align-items:center;min-height:44px">Offset <input id="off" type="range" min="0" max="250" value="48" style="flex:1;accent-color:var(--cyan)"><code id="px">48 px</code></label></div>
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Subtitle offset + persisted style</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
-<div class="pc"><ul class="pro"><li>0–250 px slider applied live on Exo and libmpv</li><li>Size, outline, shadow, background opacity saved across sessions</li><li>Playback engines untouched</li></ul><ul class="con"><li>Exo uses height fractions, so px is approximate per screen</li><li>mpv subtitles need libass in the AAR: unverified</li><li>Not device-tested until you run it</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Hold: device-test 0.4.0 first</span><span class="risk low">RISK: NONE</span></div>
-<div class="pc"><ul class="pro"><li>Verify fallback, governor and seek latency on device</li></ul><ul class="con"><li>No subtitle controls ship</li></ul></div></label>
+<header><div class="eyebrow">Nexus Player · SPEC §11 · pick one</div>
+<h1>Playlist drawer &amp; <em>magnet</em> proxy</h1>
+<p>Audit: no playlist, torrent code, frontend (<code>package.json</code>, <code>src/</code>) or Tauri shell exists; <code>ARCHITECTURE.md</code> is absent. All net-new, Windows only.</p></header>
+<div class="opt" style="cursor:default"><div class="eyebrow">Preview · playlist drawer (right side, 0 ms snap)</div>
+<table><tr><th>Badge</th><th>Item</th><th>State</th></tr>
+<tr><td><span class="k">Local</span></td><td>Movie.2160p.mkv</td><td>playing</td></tr>
+<tr><td><span class="k">Magnet</span></td><td>magnet:?xt=urn:btih:…</td><td>buffering 42 %</td></tr>
+<tr><td><span class="k">Stream</span></td><td>https://…/index.m3u8</td><td>queued</td></tr>
+<tr><td><span class="k">Stremio</span></td><td>addon stream (format unverified)</td><td>queued</td></tr></table>
+<div class="eyebrow">Search filter · loop · shuffle · auto-next · export .m3u8</div></div>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Playlist + magnet proxy (staged)</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: HIGH</span></div>
+<p>Stage 1 playlist (drag-drop, badges, filter, loop/shuffle/auto-next, m3u8 import/export). Stage 2 torrent engine behind loopback HTTP proxy with Range support and piece prioritisation at the read offset.</p>
+<div class="pc"><ul class="pro"><li>Full requested feature set</li><li>Stage 1 ships and is usable alone</li><li>Proxy bound to 127.0.0.1, random port, per-session token</li></ul><ul class="con"><li>Needs a torrent engine (Rust crate or libtorrent FFI): new dependency, licence check</li><li>Strictly sequential download breaks tail seeks (MKV cues, MP4 moov): needs seek-aware priority</li><li>No bundled indexers or sources; legality of content is the user's responsibility</li><li>Stremio/Nuvio stream format unverified (SPEC §5.3)</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Playlist only (no torrent)</span><span class="risk low">RISK: LOW</span></div>
+<div class="pc"><ul class="pro"><li>Local, URL, IPTV m3u8, Stremio HTTP streams</li><li>No torrent dependency or network listener</li></ul><ul class="con"><li>Magnet links rejected with a clear message</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Hold</span><span class="risk low">RISK: NONE</span></div>
+<div class="pc"><ul class="pro"><li>Finish Tauri shell + libmpv spike first</li></ul><ul class="con"><li>No playlist yet</li></ul></div></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
 const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out');
 const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
-boxes.forEach(b=>b.addEventListener('change',()=>out.textContent=text()));
-const o=document.getElementById('off'),s=document.getElementById('sub'),x=document.getElementById('px');o.oninput=()=>{s.style.bottom=o.value*0.4+'px';x.textContent=o.value+' px'};o.oninput();
+boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)boxes.forEach(o=>{if(o!==b)o.checked=false});out.textContent=text()}));
 document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>

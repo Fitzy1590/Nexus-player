@@ -12,3 +12,5 @@ temp/
 .env*
 apk/
 keystore.properties
+target/
+src-tauri/gen/

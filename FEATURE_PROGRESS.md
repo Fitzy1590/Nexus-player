@@ -96,3 +96,49 @@
 - [ ] Fill-speed thresholds unchanged (already 250/500 ms start/rebuffer; lowering risks stutter) — measure `seek` log `inBuffer`/`aheadMs` on device first. Seek latency and clarity quality need your device/ears.
 - [x] Vote 9.2 A built: `player/SubtitleStyle` (offset 0–250 px, size 50–200 %, outline, shadow, box 0–100 %), persisted in `Prefs`; live on Exo (`SubtitleView` style/size/`setBottomPaddingFraction` via `AndroidView.update`) and mpv (`sub-margin-y`, `sub-scale`, `sub-border-size`, `sub-shadow-offset`, `sub-back-color`); controls under Subs panel. 3 unit tests pass (run directly with JUnit).
 - [ ] `assembleDebug`/`lintDebug` NOT run: this container cannot reach Maven/Google plugin repos (Gradle offline cache empty), so PlayerScreen/MpvEngine/PlaybackController edits are uncompiled. Not device-tested. Exo draws outline OR shadow (outline wins); mpv sub-margin-y ignores ASS-styled subs; libass in AAR [UNKNOWN]; no explainer text added for the new controls.
+
+## Phase 7 — Windows Ultra Performance Suite (2026-11-30)
+- [x] Audit (SPEC §10.1–10.2); no Rust/Tauri code exists
+- [x] `.claude/rules/{windows-player,hotkey-engine,auto-tuner}.md`; CLAUDE.md pointers; settings.json deny + guarded cargo Stop hook
+- [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated (browser launch impossible: Linux container)
+- [x] **User vote** — A [x] / B [ ] (2026-11-30)
+
+## Phase 8 — Windows build, slice 1 (2026-11-30, SPEC §10 Option A)
+- [x] `src-tauri/` lib crate `nexus_core` (no Tauri/mpv yet): `input/hotkeys` (chords, mpv/PotPlayer/VLC/Custom profiles, conflict + fork-to-Custom, JSON, action→mpv commands), `system/{profiler,auto_tuner}` (pure tuner: cache 100–500 MB from RAM, back-buffer ≈15 s bounded, readahead 60–120 s), `media/speech_dsp` (+6.5–12 dB 1–4 kHz, low-shelf 20–250 Hz, float `aformat`, limiter), `media/subtitle` (0–250 px → `sub-margin-y`), `win32/timer` (`NtSetTimerResolution(5000)` + `timeBeginPeriod(1)`), `win32/display` (AFR refresh picker + `ChangeDisplaySettingsExW`).
+- [x] `cargo test` 11/11 pass (Linux); `cargo check --target x86_64-pc-windows-gnu` OK. No Windows run: timer, display switch, profiler untested on hardware.
+- [ ] Not built: Tauri shell, libmpv FFI/embedding (SPEC §5.2 spike), HDR/DV tone-mapping, zero-copy/DWM bypass, profiler probes (DXGI VRAM, Vulkan, P/E cores, decoders), PotPlayer/VLC default tables [UNKNOWN], 0 ms UI.
+- [ ] Held, needs your vote: playlist drawer + magnet/torrent proxy — not in the SPEC §10 vote; `ARCHITECTURE.md` and `.claude/rules/torrent-stream.md` do not exist.
+- [ ] Release build not run (no MSVC/WebView2 here; Tauri shell absent).
+
+## Phase 9 — Playlist & magnet proxy vote (2026-11-30)
+- [x] Audit (SPEC §11.1–11.2); `.claude/rules/torrent-stream.md` added; `ARCHITECTURE.md` not created
+- [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated
+- [x] **User vote** — A [x] / B [ ] / C [ ] (2026-11-30)
+- [x] Stage 1 logic: `src-tauri/src/playlist.rs` — scheme allowlist (http/https/file/magnet/local path), magnet btih validation, badges, search filter, loop off/one/all, shuffle, next, `.m3u8` import/export. 3 new tests; `cargo test` 14/14, Windows-target check OK.
+- [ ] Stage 1 UI (drawer, drag-drop, `src/components/playlist/`) — not started: no frontend/Tauri shell; `Stremio` badge needs addon format [UNKNOWN]
+- [ ] Stage 2 torrent engine + loopback proxy — blocked on engine/licence check (SPEC §11.2)
+
+## Phase 10 — Tauri shell + libmpv spike (2026-11-30)
+- [x] `src-tauri/`: Tauri 2 shell (`main.rs`, `tauri.conf.json`, capabilities, placeholder icon, 0 ms transparent frontend in `src/`); `tauri` is a Windows-only dep so Linux `cargo test` stays light
+- [x] `media/mpv_engine.rs`: libmpv via `libloading` (`libmpv-2.dll`, runtime load, `wid` + options before init, `command`/`set`); `win32/video_window.rs`: child HWND for `wid` at bottom z-order; commands `mpv_load` (scheme allowlist, magnets rejected) and `hotkey` (profile → mpv commands); startup: tuner options + timer lock; async commands keep mpv off the WebView thread
+- [x] `cargo test` 16/16 (Linux); `cargo check --target x86_64-pc-windows-gnu` OK (mingw installed in this container)
+- [ ] **Spike NOT proven**: never run on Windows. Open: does a `wid` child render under/over the transparent WebView2 overlay (SPEC §5.2); fallback = render API (OpenGL/D3D11 callback) or separate top-level video window. Needs a Windows run with `libmpv-2.dll` beside the exe.
+- [ ] Bundling/release build (`cargo tauri build`, WebView2, DLL packaging, libmpv GPL licence file) not done
+- [x] Playlist drawer UI (SPEC §11 stage 1): `src/components/playlist/{playlist.js,playlist.css}` — right drawer (toggle `P` / button, 0 ms), source badges, filter, loop off/one/all, shuffle, add URL/path/magnet (paste or input), remove/clear, `.m3u8` export (Blob download), Tauri file drop incl. `.m3u/.m3u8` import (5 MB cap), auto-next via 500 ms `eof-reached` poll; Rust commands `pl_*`, `mpv_eof`; plain JS modules (no Vite/TS build — deviates from SPEC §11.2 default).
+- [x] Verified in headless Chromium against a mocked `invoke` (render, add/validate, filter, loop/shuffle, magnet rejection, 44 px targets, 0 s transitions); `cargo test` 17/17, Windows-target check OK.
+- [ ] Not verified on Windows: Tauri drag-drop event shape (`__TAURI__.webview`), URL/text drops from a browser [UNCERTAIN], Blob download prompt in WebView2, auto-next, Stremio badge (format [UNKNOWN]); bundled Inter/Outfit fonts not added (system fallback).
+- [x] Torrent engine licence check (SPEC §11.4): librqbit 9.1.0 Apache-2.0, 296 transitive Windows-target packages all permissive plus one MPL-2.0 (`option-ext`) and bundled `aws-lc-sys`; libtorrent-rasterbar BSD-3. Recommendation librqbit; [ ] your confirmation; [ ] optional legal review; stage 2 not started.
+- [x] Stage 2 (SPEC §11, librqbit 9.1.0 confirmed 2026-11-30): `src-tauri/src/torrent/stream_proxy.rs` — loopback-only HTTP/1.1 proxy (127.0.0.1, random port, 128-bit session token, Host check, GET/HEAD, single-range 206/416, 6 h cap, 8 KB head cap); `torrent/engine.rs` — librqbit `Session` (LSD off, no inbound listener/UPnP, no persistence), picks the largest video file, `only_files` = that file, streams via `FileStream`; magnets start the engine lazily in `pl_play`; `forget` deletes data on remove/clear. `cargo test` 21/21 (proxy tested over real loopback TCP: 206 range, 416, bad token/host 403, 404, file picker); Windows-target check OK.
+- [ ] Stage 2 NOT proven against a real swarm (no network peers/torrent in this container): metadata fetch time, start latency, seek behaviour, resume-on-restart, deleting data while streaming; librqbit's own head/tail piece priority is from its source, untested here. No listener means no inbound peers/seeding (fewer peers) — deliberate.
+- [ ] Not done: download-folder setting UI, torrent progress/buffering readout in the drawer, `Cargo.lock`/NOTICE licence file for bundled deps, legal review.
+
+## Phase 11 — Autonomous pass (2026-11-30)
+- [x] Settings drawer (`src/components/settings/`): volume 0–200 %, subtitle offset 0–250 px, speech isolator +6.5–12 dB, Auto frame rate toggle, hotkey preset + rebind/clear (conflict message, persisted `hotkeys.json`), auto-tuner readout; bundled Inter/Outfit/JetBrains Mono (`src/fonts`)
+- [x] Rust commands: `keys_get/keys_preset/keys_bind`, `set_sub_margin`, `set_volume`, `set_speech`, `set_afr`, `tuner_info`; `Action::catalog`, `Profile::rebind/by_name`
+- [x] AFR wired: after load, polls mpv `container-fps` (≤5 s) → `pick_refresh` → `ChangeDisplaySettingsExW` (temporary); restored on window destroy
+- [x] Profiler probes (Windows, compile-checked only): efficiency-class cores, DXGI dedicated VRAM, Vulkan loader presence. Decoder probes not done. X3D CCD detection not done.
+- [x] HDR/DV: tuner adds `target-colorspace-hint=yes`, `hdr-compute-peak=auto`; libmpv option failures are now logged, not fatal. DV P5/P7/P8, HDR10+, HLG behaviour is build-dependent [UNKNOWN] — not verified.
+- [x] `ARCHITECTURE.md`, `WINDOWS.md`, `THIRD_PARTY_LICENSES.md` (404 crates, SPDX only)
+- [x] UI verified in headless Chromium with mocked `invoke`; `cargo test` 22/22; Windows-target `cargo check` OK
+- [ ] Still not verified on Windows: embedding/z-order, timer lock, AFR switching, probes, drag-drop, real magnets, HDR; PotPlayer/VLC default key tables [UNKNOWN]
+- [x] Release build: `cargo build --release --target x86_64-pc-windows-gnu` → Finished in 3m 00s, 0 warnings (mingw cross-compile on Linux, 2026-11-30). Binary not inspected (`src-tauri/target/**` is read-denied by `.claude/settings.json`) and never run; not an MSVC build, not a `cargo tauri build` installer; WebView2 + `libmpv-2.dll` must be supplied on the target.

@@ -1,0 +1,16 @@
+#st{position:fixed;top:0;left:0;bottom:64px;width:min(400px,100%);display:none;flex-direction:column;gap:8px;padding:8px;overflow:auto;
+  background:rgba(11,14,20,.75);border-right:1px solid rgba(255,255,255,.12)}
+#st.open{display:flex}
+#st h2{font:600 14px Outfit,Inter,sans-serif;margin:8px 0 0}
+#st label{display:flex;gap:8px;align-items:center;min-height:44px}
+#st label span:first-child{flex:0 0 120px}
+#st input[type=range]{flex:1;accent-color:#00F2FE}
+#st output{font:600 12px 'JetBrains Mono',monospace;color:#10B981;min-width:56px;text-align:right}
+#st select{min-height:44px;background:#111722;color:#E6EDF3;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:0 8px}
+#st .keyrow{display:flex;gap:8px;align-items:center;min-height:44px}
+#st .keyrow .a{flex:1}
+#st .keyrow .c{font:600 12px 'JetBrains Mono',monospace;color:#00F2FE;min-width:96px}
+#st button.t{background:#111722;color:#E6EDF3;border:1px solid rgba(255,255,255,.12)}
+#st button.t[aria-pressed=true]{border-color:#7C3AED;color:#fff}
+#st .note{font:12px 'JetBrains Mono',monospace;color:#F59E0B;min-height:16px}
+#st pre{font:12px 'JetBrains Mono',monospace;color:#9AA7B5;margin:0;white-space:pre-wrap}

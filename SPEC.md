@@ -172,3 +172,62 @@ Status: **VOTED — A+B+C (2026-11-29).**
 - [ ] **Option B** — Hold; device-test 0.4.0 first.
 
 Status: **VOTED — Option A (2026-11-30).**
+
+## 10. Windows Ultra Performance Suite — Hotkeys, Profiler/Auto-Tuner, Fast Seek, Speech DSP (Phase 1 audit, 2026-11-30)
+
+### 10.1 Audit vs request
+- No `src-tauri/`, `Cargo.toml` or Rust code exists; Windows shell (FEATURE_PROGRESS X2) not started. Every item below is net-new on Windows. [ESTABLISHED: repo listing]
+- Android already ships: governor (100–500 MB, 15 s back, trim hook), `SeekAccumulator`, 0 ms snap HUD, AFR, DSP (Voice Boost, Clarity, EQ, DRC, 0–200 %), zoom. [ESTABLISHED: SPEC §6–9]
+- Android has no key remapping (hard-coded `onPreviewKeyEvent` in `PlayerScreen.kt`), no aspect cycle, frame step, screenshot, or hardware profiler (only `getMemoryInfo`). [ESTABLISHED: grep]
+- Request paths/rules mapped: `src-tauri/src/{input,system,media}/`; new rules `windows-player.md`, `hotkey-engine.md`, `auto-tuner.md`. `.claude/settings.json`: added `Read(src-tauri/target/**)` deny and a guarded `cargo check` Stop hook (no-op until `src-tauri/Cargo.toml` exists).
+
+### 10.2 Corrections / risks in the request
+- "VRAM ring-buffer 100–500 MB": mpv's demuxer cache lives in system RAM, not VRAM; sized from available RAM. [ESTABLISHED: mpv `demuxer-max-bytes`]
+- "`gpu-api=vulkan` or `d3d11va`": `gpu-api` takes `vulkan`/`d3d11`/`opengl`; `d3d11va` is a `hwdec` value. [ESTABLISHED]
+- 15 s back-buffer: mpv exposes bytes (`demuxer-max-back-bytes`), not seconds; seconds need a bitrate-based sizing. [ESTABLISHED]
+- 60–120 s forward cache (`demuxer-readahead-secs`) is a Windows setting; Android keeps the 10/20/30 min user setting (`media-engine.md`). [ESTABLISHED]
+- `NtSetTimerResolution(5000, TRUE, …)` = 0.5 ms in 100 ns units; undocumented API; granted value is hardware-limited; Windows 10 2004+/11 changed timer-resolution to per-process and may ignore it for occluded windows. [PLAUSIBLE — verify before acting]
+- "<30 ms" backward seek: only plausible inside the cache; still bounded by keyframe/decoder restart. [UNCERTAIN]
+- X3D CCD detection has no direct API; infer from L3 size per cache group. P/E cores via `EfficiencyClass`. [PLAUSIBLE]
+- PotPlayer/VLC default key tables: [UNKNOWN] — must be sourced from each app's documentation before presets ship.
+- 32-bit float: mpv filters run float internally; WASAPI shared mode converts to the mixer format. [PLAUSIBLE]
+- Tauri 2 + libmpv embedding (wid vs render API) and WebView2 transparency over video: SPEC §5.2 still open. [UNCERTAIN]
+- Browser launch: build container is Linux, `cmd.exe` unavailable; open `VOTING_CARD.html` manually.
+
+### 10.3 Vote
+- [x] **Option A [RECOMMENDED] — Full Ultra Suite**: Rebindable Keyboard Shortcuts (PotPlayer/MPV/VLC Presets) + Device Hardware Profiler & Auto-Tuner + Zero-Animation 0 ms Snap UI + Dual-Stage Instant Seeking (15 s Back-Buffer / 120 s Forward Buffer) + Speech Isolation DSP + 0.5 ms Kernel Timer Lock.
+- [ ] **Option B** — Basic Hotkeys Only (No Auto-Tuner or Instant Back-Buffer).
+
+Status: **VOTED — Option A (2026-11-30).** Phase 2 build unlocked.
+
+## 11. Playlist Drawer & Magnet Stream Proxy (Phase 1 audit, 2026-11-30)
+
+### 11.1 Audit vs request
+- Net-new: no playlist, torrent, `src/` frontend, `package.json` or Tauri shell exists (only `src-tauri/` logic crate, FEATURE_PROGRESS Phase 8). [ESTABLISHED: repo listing]
+- `ARCHITECTURE.md` and `.claude/rules/torrent-stream.md` were referenced but missing; the rules file is now written (pending this vote), `ARCHITECTURE.md` is not created. [ESTABLISHED]
+- Android has no playlist either; scope is Windows only. [ESTABLISHED: grep]
+
+### 11.2 Corrections / risks
+- `SEEK_SEQUENTIAL` is not a known API flag; sequential download plus read-offset piece priority is the mechanism. Pure sequential order stalls seeks to file tail. [PLAUSIBLE]
+- Torrent engine choice (pure-Rust crate such as `librqbit` vs libtorrent-rasterbar FFI): suitability, streaming support and licence unverified. [UNKNOWN — verify before acting]
+- Loopback proxy: `127.0.0.1` only, Host check, token (see `torrent-stream.md`). The request's address text was garbled; loopback is assumed. [PLAUSIBLE]
+- Stremio/Nuvio "streams" are treated as HTTP URLs plus headers; addon protocol and header keys are unverified (SPEC §5.3). [UNKNOWN]
+- Drag-drop: Tauri 2 delivers dropped file paths; dropped URL/magnet text arrives via the WebView. M3U/M3U8 import-export (`#EXTM3U`/`#EXTINF`) is plain text. [PLAUSIBLE]
+- Frontend stack is unspecified; default plain TypeScript + Vite, no framework, `snap` 0 ms UI, tokens from `tv-ui.md`. [PLAUSIBLE]
+- No indexers or content sources are bundled; content legality is the user's responsibility.
+
+### 11.3 Vote
+- [x] **Option A [RECOMMENDED] — Playlist + magnet proxy, staged**: stage 1 drawer (drag-drop local/URL/magnet/Stremio/IPTV, badges `[Local]` `[Magnet]` `[Stream]` `[Stremio]`, search filter, loop/shuffle, auto-next, `.m3u8` export); stage 2 torrent engine + loopback Range proxy.
+- [ ] **Option B** — Playlist only (no torrent engine; magnet links rejected).
+- [ ] **Option C** — Hold; finish Tauri shell + libmpv spike first.
+
+Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 2 (torrent engine) needs the engine/licence check first.
+
+### 11.4 Torrent engine licence check (2026-11-30)
+- App licence is GPLv3+ (SPEC §5.1). Apache-2.0, MIT, BSD, ISC, Zlib and Unicode-3.0 code can be combined into a GPLv3 work; Apache-2.0 is not GPLv2-only compatible, irrelevant here. MPL-2.0 is file-level copyleft with a GPL secondary-licence clause. Not legal advice. [PLAUSIBLE]
+- **librqbit 9.1.0** (Rust, embeddable): crates.io licence `Apache-2.0`; repo LICENSE header is Apache 2.0 (© 2021 Igor Katson). [ESTABLISHED: `cargo info`, raw LICENSE]
+- Its README states streaming with seeking (`GET /torrents/{id}/stream/{file_idx}`, Range header) with stream pieces prioritised; also lists sequential download as "the default and only option". [ESTABLISHED: README text; behaviour untested]
+- Dependency licences, Windows target, 296 packages (via `cargo metadata`): all MIT / Apache-2.0 / BSD / ISC / Zlib / Unicode-3.0 / Unlicense-or-MIT, plus one `MPL-2.0` crate (`option-ext`, via `directories`) and `aws-lc-sys` (bundled C library, ISC/OpenSSL-style mix; needs a C toolchain at build time). No GPL-incompatible or GPL-only entry found. [ESTABLISHED: crate metadata; transitive text not read]
+- **libtorrent-rasterbar** (C++): BSD-3-Clause licence file confirmed; would need C++ FFI/build and Boost dependency. [ESTABLISHED: LICENSE header; Boost/build cost PLAUSIBLE]
+- Risks for any engine: default features may open LAN/UPnP/DHT listeners and an HTTP API; we embed it as a library, bind our own proxy to 127.0.0.1 only (`torrent-stream.md`) and disable LAN advertisement. Real streaming latency and seek behaviour: [UNKNOWN] until run on Windows.
+- Recommendation: **librqbit** as library (permissive, Rust, streaming built in). Awaiting your confirmation before adding the dependency; first add must record the exact version and `Cargo.lock`.

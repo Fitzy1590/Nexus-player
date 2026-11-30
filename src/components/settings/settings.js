@@ -1,0 +1,69 @@
+// Left settings drawer: volume, subtitle offset, speech isolator, hotkey rebinding, tuner readout.
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+/** Same chord text the Rust side normalises (Ctrl+Alt+Shift+Key). */
+export function chordOf(e) {
+  const k = e.key === ' ' ? 'Space' : e.key;
+  return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + k;
+}
+export const capturing = { on: false };
+
+export function initSettings({ inv }) {
+  const note = el('div', { className: 'note', role: 'status' });
+  const say = (e) => { note.textContent = e ? String(e) : ''; };
+  const slider = (label, min, max, step, val, fmt, onInput) => {
+    const out = el('output', { textContent: fmt(val) });
+    const r = el('input', { type: 'range', min, max, step, value: val, ariaLabel: label });
+    r.oninput = () => { out.textContent = fmt(+r.value); onInput(+r.value); };
+    return { row: el('label', {}, el('span', { textContent: label }), r, out), r };
+  };
+  const call = (c, a) => inv(c, a).then(() => say(), say);
+  let speechOn = false, speechDb = 8;
+  const vol = slider('Volume', 0, 200, 5, 100, (v) => v + ' %', (v) => call('set_volume', { pct: v }));
+  const sub = slider('Subtitle offset', 0, 250, 2, 48, (v) => v + ' px', (v) => call('set_sub_margin', { px: v }));
+  const spDb = slider('Speech boost', 6.5, 12, 0.5, 8, (v) => '+' + v.toFixed(1) + ' dB', (v) => { speechDb = v; if (speechOn) call('set_speech', { on: true, db: v }); });
+  const spBtn = el('button', { className: 't', textContent: 'Speech isolator', onclick: () => { speechOn = !speechOn; spBtn.setAttribute('aria-pressed', String(speechOn)); call('set_speech', { on: speechOn, db: speechDb }); } });
+  let afr = true;
+  const afrBtn = el('button', { className: 't', textContent: 'Auto frame rate', onclick: () => { afr = !afr; afrBtn.setAttribute('aria-pressed', String(afr)); call('set_afr', { on: afr }); } });
+  afrBtn.setAttribute('aria-pressed', 'true');
+  const preset = el('select', { ariaLabel: 'Hotkey preset' }, ...['mpv', 'PotPlayer', 'VLC', 'Custom'].map((n) => el('option', { value: n, textContent: n })));
+  const keys = el('div');
+  const tuner = el('pre');
+  const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
+    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn,
+    el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
+    el('h2', { textContent: 'Auto-tuner' }), tuner);
+  document.body.append(root);
+
+  function renderKeys(k) {
+    preset.value = k.profile;
+    keys.replaceChildren(...k.rows.map((r) => {
+      const c = el('span', { className: 'c', textContent: r.chords.join(' / ') || 'unbound' });
+      const b = el('button', { className: 't', textContent: 'Rebind', onclick: () => capture(r.label, c, b) });
+      const clr = el('button', { className: 't', textContent: 'Clear', ariaLabel: 'Clear ' + r.label, onclick: () => inv('keys_bind', { label: r.label, chord: '' }).then(renderKeys, say) });
+      return el('div', { className: 'keyrow' }, el('span', { className: 'a', textContent: r.label }), c, b, clr);
+    }));
+  }
+  function capture(label, c, b) {
+    capturing.on = true; b.textContent = 'Press key…'; c.textContent = '…';
+    const done = (e) => {
+      if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return; // wait for the real key
+      e.preventDefault(); e.stopPropagation();
+      removeEventListener('keydown', done, true); capturing.on = false;
+      if (e.key === 'Escape') { refresh(); return; }
+      inv('keys_bind', { label, chord: chordOf(e) }).then(renderKeys, (m) => { say(m); refresh(); });
+    };
+    addEventListener('keydown', done, true);
+  }
+  const refresh = () => inv('keys_get').then(renderKeys, say);
+  preset.onchange = () => inv('keys_preset', { name: preset.value }).then(renderKeys, say);
+
+  async function loadTuner() {
+    try {
+      const t = await inv('tuner_info');
+      tuner.textContent = `cores ${t.cores} · RAM ${t.ram_avail_mb}/${t.ram_total_mb} MB · refresh ${t.refresh_hz ?? '?'} Hz · VRAM ${t.vram_mb ?? '?'} MB · Vulkan ${t.vulkan ?? '?'}\n` + t.options.map(([k, v]) => `--${k}=${v}`).join('\n');
+    } catch (e) { tuner.textContent = String(e); }
+  }
+  refresh(); loadTuner();
+  return { toggle: () => root.classList.toggle('open') };
+}

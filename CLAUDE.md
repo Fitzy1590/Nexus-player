@@ -3,8 +3,8 @@
 
 - Source of truth: `SPEC.md`. Progress: `FEATURE_PROGRESS.md`.
 - Engine update rules: `.claude/rules/media-engine.md` (vote SPEC.md §7.4).
-- Phase gate: no app code until the vote in SPEC.md §1 is `[x]`.
-- Domain rules: `.claude/rules/player-core.md`, `audio-dsp.md`, `tv-ui.md`.
+- Phase gate: no app code until the vote in SPEC.md §1 and the newest vote section (§10) is `[x]`.
+- Domain rules: `.claude/rules/player-core.md`, `audio-dsp.md`, `tv-ui.md`; Windows: `windows-player.md`, `hotkey-engine.md`, `auto-tuner.md`.
 
 ## Guardrails
 - Read before edit; minimal diffs; never reformat untouched code.
