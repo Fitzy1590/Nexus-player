@@ -9,22 +9,27 @@ mod shell {
     use nexus_core::media::mpv_engine::Mpv;
     use nexus_core::playlist::{is_list_path, Playlist, Snapshot, Source};
     use nexus_core::system::{auto_tuner, profiler};
+    use nexus_core::torrent::engine::Engine;
     use nexus_core::win32::{timer::TimerLock, video_window};
     use std::sync::Mutex;
     use tauri::{Manager, WindowEvent};
 
-    struct App { mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>, keys: Mutex<(Profile, State)>, video: isize, _timer: TimerLock }
+    struct App { engine: tokio::sync::OnceCell<Engine>, cache: std::path::PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>, keys: Mutex<(Profile, State)>, video: isize, _timer: TimerLock }
 
     const MAX_LIST_BYTES: u64 = 5 << 20;
 
-    fn play(app: &App, i: usize) -> Result<(), String> {
-        let uri = {
+    /// Magnets start the torrent engine lazily (no network until the first magnet) and play via the loopback proxy.
+    async fn play(app: &App, i: usize) -> Result<(), String> {
+        let it = {
             let mut pl = app.pl.lock().unwrap();
             let it = pl.items.get(i).ok_or("no such item")?.clone();
-            if it.source == Source::Magnet { return Err("magnet needs the torrent proxy (SPEC §11 stage 2)".into()); }
             pl.cur = Some(i);
-            it.uri
+            it
         };
+        let uri = if it.source == Source::Magnet {
+            let e = app.engine.get_or_try_init(|| Engine::start(app.cache.clone())).await.map_err(|e| e.to_string())?;
+            e.add_magnet(&it.uri).await.map_err(|e| e.to_string())?
+        } else { it.uri };
         app.mpv.lock().unwrap().as_ref().ok_or("libmpv-2.dll not loaded")?.command(&["loadfile", &uri])
     }
     fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
@@ -53,16 +58,24 @@ mod shell {
         Ok(errs)
     }
     #[tauri::command]
-    async fn pl_remove(app: tauri::State<'_, App>, index: usize) -> Result<(), String> { app.pl.lock().unwrap().remove(index); Ok(()) }
+    async fn pl_remove(app: tauri::State<'_, App>, index: usize) -> Result<(), String> {
+        let uri = { let mut p = app.pl.lock().unwrap(); let u = p.items.get(index).map(|i| i.uri.clone()); p.remove(index); u };
+        if let (Some(u), Some(e)) = (uri, app.engine.get()) { e.forget(&u).await; }
+        Ok(())
+    }
     #[tauri::command]
-    async fn pl_clear(app: tauri::State<'_, App>) -> Result<(), String> { let mut p = app.pl.lock().unwrap(); p.items.clear(); p.cur = None; Ok(()) }
+    async fn pl_clear(app: tauri::State<'_, App>) -> Result<(), String> {
+        let uris: Vec<String> = { let mut p = app.pl.lock().unwrap(); let v = p.items.iter().map(|i| i.uri.clone()).collect(); p.items.clear(); p.cur = None; v };
+        if let Some(e) = app.engine.get() { for u in uris { e.forget(&u).await; } }
+        Ok(())
+    }
     #[tauri::command]
-    async fn pl_play(app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index) }
+    async fn pl_play(app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index).await }
     /// Auto-advance; returns false when the list ended.
     #[tauri::command]
     async fn pl_next(app: tauri::State<'_, App>) -> Result<bool, String> {
         let n = app.pl.lock().unwrap().next();
-        match n { Some(i) => play(&app, i).map(|_| true), None => Ok(false) }
+        match n { Some(i) => play(&app, i).await.map(|_| true), None => Ok(false) }
     }
     #[tauri::command]
     async fn pl_opts(app: tauri::State<'_, App>, looping: String, shuffle: bool) -> Result<(), String> {
@@ -102,7 +115,7 @@ mod shell {
                 o.extend([("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", "no".into()),
                           ("input-default-bindings", "no".into()), ("input-vo-keyboard", "no".into())]);
                 let mpv = Mpv::new("libmpv-2.dll", video as i64, &o).map_err(|e| eprintln!("mpv: {e}")).ok();
-                app.manage(App { mpv: Mutex::new(mpv), pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))), keys: Mutex::new((Profile::mpv(), State::default())), video, _timer: TimerLock::acquire() });
+                app.manage(App { engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv), pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))), keys: Mutex::new((Profile::mpv(), State::default())), video, _timer: TimerLock::acquire() });
                 Ok(())
             })
             .on_window_event(|win, e| {
