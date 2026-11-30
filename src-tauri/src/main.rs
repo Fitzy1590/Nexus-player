@@ -245,7 +245,7 @@ mod shell {
 
     /// Returns true when the chord is bound (JS then calls preventDefault).
     #[tauri::command]
-    async fn hotkey(app: tauri::State<'_, App>, chord: String) -> Result<bool, String> {
+    async fn hotkey(h: tauri::AppHandle, app: tauri::State<'_, App>, chord: String) -> Result<bool, String> {
         let mut k = app.keys.lock().unwrap();
         let Some(a) = k.0.map().get(&hotkeys::chord(&chord)).copied() else { return Ok(false) };
         let cmds = a.commands(&mut k.1);
@@ -253,6 +253,7 @@ mod shell {
         let g = app.mpv.lock().unwrap();
         let m = g.as_ref().ok_or("libmpv not loaded")?;
         for c in cmds { m.command(&c)?; }
+        if let hotkeys::Action::Seek(s) = a { let _ = h.emit("nexus:seek", s); }
         Ok(true)
     }
 

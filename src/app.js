@@ -19,6 +19,17 @@ const st = initSettings({ inv });
 const toast = $('toast');
 const show = (m) => { toast.textContent = m; toast.hidden = false; clearTimeout(show.t); show.t = setTimeout(() => { toast.hidden = true; }, 8000); st.reload(); };
 T.event?.listen('nexus:fix', (e) => show(e.payload));
+// Seek message: right edge for forward, left edge for backward; consecutive same-direction seeks sum.
+const seekEl = $('seek');
+let seekSum = 0;
+T.event?.listen('nexus:seek', (e) => {
+  const s = Number(e.payload);
+  seekSum = seekEl.hidden || Math.sign(seekSum) !== Math.sign(s) ? s : seekSum + s;
+  seekEl.className = s >= 0 ? 'fwd' : 'back';
+  seekEl.textContent = `${seekSum >= 0 ? '+' : '\u2212'}${Math.abs(seekSum)}s`;
+  seekEl.hidden = false;
+  clearTimeout(seekEl.t); seekEl.t = setTimeout(() => { seekEl.hidden = true; }, 800);
+});
 // Startup problems (e.g. libmpv missing) happen before the UI listens: surface the latest.
 setTimeout(() => inv('diag_get').then((d) => { if (d.errors.length) show('Startup problem: ' + d.errors[d.errors.length - 1].slice(0, 220)); }).catch(() => {}), 1500);
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
