@@ -101,4 +101,4 @@
 - [x] Audit (SPEC §10.1–10.2); no Rust/Tauri code exists
 - [x] `.claude/rules/{windows-player,hotkey-engine,auto-tuner}.md`; CLAUDE.md pointers; settings.json deny + guarded cargo Stop hook
 - [x] VOTING_CARD.html + .claude/VOTING_CARD.md regenerated (browser launch impossible: Linux container)
-- [ ] **User vote** — A [ ] / B [ ] (SPEC §10.3)
+- [x] **User vote** — A [x] / B [ ] (2026-11-30)

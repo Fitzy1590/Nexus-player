@@ -195,7 +195,7 @@ Status: **VOTED — Option A (2026-11-30).**
 - Browser launch: build container is Linux, `cmd.exe` unavailable; open `VOTING_CARD.html` manually.
 
 ### 10.3 Vote
-- [ ] **Option A [RECOMMENDED] — Full Ultra Suite**: Rebindable Keyboard Shortcuts (PotPlayer/MPV/VLC Presets) + Device Hardware Profiler & Auto-Tuner + Zero-Animation 0 ms Snap UI + Dual-Stage Instant Seeking (15 s Back-Buffer / 120 s Forward Buffer) + Speech Isolation DSP + 0.5 ms Kernel Timer Lock.
+- [x] **Option A [RECOMMENDED] — Full Ultra Suite**: Rebindable Keyboard Shortcuts (PotPlayer/MPV/VLC Presets) + Device Hardware Profiler & Auto-Tuner + Zero-Animation 0 ms Snap UI + Dual-Stage Instant Seeking (15 s Back-Buffer / 120 s Forward Buffer) + Speech Isolation DSP + 0.5 ms Kernel Timer Lock.
 - [ ] **Option B** — Basic Hotkeys Only (No Auto-Tuner or Instant Back-Buffer).
 
-Status: **AWAITING VOTE.** No app code until `[x]`.
+Status: **VOTED — Option A (2026-11-30).** Phase 2 build unlocked.
