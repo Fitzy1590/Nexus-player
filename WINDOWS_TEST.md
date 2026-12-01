@@ -17,6 +17,8 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] If video is hidden or the controls are opaque: note which. Since 0.1.5 the default is **mpv's own video window** (mpv's keys/OSC; this window is the playlist/settings panel). Embedded video is opt-in: Settings -> **Embedded video (experimental)** or `--embedded-video`. In 0.1.4 the embedded video was NOT visible (the transparent window showed what was behind it).
 - [ ] If libmpv is missing/fails to load, a "Startup problem" toast shows within ~2 s.
 
+- [ ] **Overlay (experimental)**: Settings -> Video mode -> *overlay on mpv* (restarts) or start with `--overlay-video`. mpv's window opens and our transparent controls sit exactly on top. Check: controls appear when you move the mouse and hide after ~3 s; when hidden, clicks reach mpv (double-click = fullscreen); controls follow when you move/resize mpv's window; fullscreen (button or `f`) keeps the overlay on top; multi-monitor / 125 %+ DPI placement; Space/arrows work (focus on either window); closing mpv's window recreates a fresh player instead of breaking the app.
+
 ## 2. Playback + hotkeys
 - [ ] Space/seek keys do nothing until bound: confirm default **mpv** preset binds only `,` `.` `S` `Backspace`.
 - [ ] Settings → Hotkeys → rebind "Seek +10 s" to `Ctrl+ArrowRight`; press it: video jumps 10 s.
@@ -61,7 +63,7 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] Paste URL → `[Stream]`; paste `ftp://…` → rejected with message.
 - [ ] Filter, loop off/one/all, shuffle, remove, clear.
 - [ ] Import an `.m3u8` (drop the file); export produces a valid file (re-import it).
-- [ ] Auto-next: end of file plays the next item within ~1 s.
+- [ ] Auto-next: end of file plays the next item within ~1 s (0.1.7: driven by the backend, works with the window minimised/hidden; a file that fails to play is NOT skipped).
 
 ## 10. Magnet streaming (stage 2)
 - [ ] Use a legally redistributable torrent (e.g. an open Blender movie from its official site). Paste its magnet → `[Magnet]` → play.

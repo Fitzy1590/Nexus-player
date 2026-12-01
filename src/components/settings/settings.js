@@ -38,13 +38,13 @@ export function initSettings({ inv, listen }) {
   }, say) });
   async function loadDiag() {
     try {
-      const d = await inv('diag_get'); sep = d.separate; sepBtn.setAttribute('aria-pressed', String(!sep)); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
+      const d = await inv('diag_get'); modeSel.value = d.mode; logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
       const last = (a, n) => a.slice(-n).join('\n') || '(none)';
       diagInfo.textContent = 'errors (last 5)\n' + last(d.errors, 5) + '\n\nauto-fixes (last 5)\n' + last(d.fixes, 5) + (d.crashes.length ? '\n\ncrash reports: ' + d.crashes.join(', ') : '');
     } catch (e) { diagInfo.textContent = String(e); }
   }
-  let sep = true;
-  const sepBtn = el('button', { className: 't', textContent: 'Embedded video (experimental)', onclick: () => { sep = !sep; sepBtn.setAttribute('aria-pressed', String(!sep)); call('set_video_mode', { separate: sep }); } });
+  const modeSel = el('select', { ariaLabel: 'Video mode' }, ...[['separate', 'Video: mpv window (default)'], ['overlay', 'Video: overlay on mpv (experimental)'], ['embedded', 'Video: embedded (experimental, not visible)']].map(([v, t]) => el('option', { value: v, textContent: t })));
+  modeSel.onchange = () => { say('Restarting to apply the video mode...'); inv('set_video_mode', { mode: modeSel.value }).catch(say); };
   // Updates (Windows): check GitHub Releases, one-click download + verify + install.
   const updInfo = el('pre'), updNote = el('div', { className: 'note', role: 'status' });
   let auto = true;
@@ -62,7 +62,7 @@ export function initSettings({ inv, listen }) {
   const keys = el('div');
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
-    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, sepBtn,
+    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, modeSel,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
     el('h2', { textContent: 'Updates' }), updInfo, chkBtn, instBtn, autoBtn, updNote,

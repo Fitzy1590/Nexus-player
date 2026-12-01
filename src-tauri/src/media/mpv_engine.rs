@@ -31,7 +31,7 @@ const END_ERROR: c_int = 4;
 
 /// What the event thread reports.
 #[derive(Debug, Clone)]
-pub enum Event { Log { level: String, prefix: String, text: String }, EndFile { error: Option<String> } }
+pub enum Event { Log { level: String, prefix: String, text: String }, EndFile { error: Option<String> }, Shutdown }
 pub type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 
 pub struct Mpv {
@@ -108,7 +108,7 @@ impl Mpv {
                 while !stop.load(Ordering::Relaxed) {
                     let e = &*wait(ctx as *mut c_void, 0.5);
                     match e.event_id {
-                        EV_SHUTDOWN => break,
+                        EV_SHUTDOWN => { on_event(Event::Shutdown); break; }
                         EV_LOG if !e.data.is_null() => {
                             let l = &*(e.data as *const LogMsg);
                             on_event(Event::Log { level: text(l.level), prefix: text(l.prefix), text: text(l.text) });

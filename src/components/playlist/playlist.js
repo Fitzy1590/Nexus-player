@@ -1,7 +1,7 @@
 // Right-side playlist drawer. Logic (allowlist, shuffle, M3U) lives in Rust; this only renders and forwards.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
-export function initPlaylist({ inv, onDrop }) {
+export function initPlaylist({ inv, onDrop, listen }) {
   const q = el('input', { type: 'search', placeholder: 'Filter', ariaLabel: 'Filter playlist' });
   const add = el('input', { type: 'text', placeholder: 'Paste URL or magnet', ariaLabel: 'Add URL or magnet' });
   const list = el('ul'), note = el('div', { className: 'note', role: 'status' });
@@ -50,15 +50,8 @@ export function initPlaylist({ inv, onDrop }) {
   add.onkeydown = (e) => { if (e.key === 'Enter') addInputs([add.value]).then(() => (add.value = '')); };
   // Text pasted/dropped anywhere outside inputs: one entry per line.
   addEventListener('paste', (e) => { if (e.target.tagName !== 'INPUT') addInputs((e.clipboardData.getData('text') || '').split(/\r?\n/)); });
-  // Auto-play next: poll end-of-file (no mpv event loop bound yet).
-  let advanced = false;
-  setInterval(async () => {
-    try {
-      const eof = await inv('mpv_eof');
-      if (eof && !advanced) { advanced = true; if (await inv('pl_next')) advanced = false; render(); }
-      else if (!eof) advanced = false;
-    } catch (_) { /* mpv not ready */ }
-  }, 500);
+  // Auto-play next runs in the backend (autoplay_loop); it tells us when the list advanced.
+  listen?.('nexus:playlist', () => render());
 
   onDrop({ over: (on) => root.classList.toggle('drop', on), paths: (p) => { root.classList.add('open'); return addInputs(p); } });
   render().catch(say);

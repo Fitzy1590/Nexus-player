@@ -12,7 +12,7 @@ const onDrop = (h) => T.webview?.getCurrentWebview().onDragDropEvent((e) => {
   else if (t === 'drop') { h.over(false); h.paths(e.payload.paths); }
 });
 
-const pl = initPlaylist({ inv, onDrop });
+const pl = initPlaylist({ inv, onDrop, listen: T.event?.listen });
 const st = initSettings({ inv, listen: T.event?.listen });
 
 // Errors become diagnostics (auto-diagnosis runs in Rust); auto-fix notices show as a toast.
@@ -51,6 +51,7 @@ setInterval(() => inv('player_status').then((s) => {
   $('pp').textContent = s.paused ? 'Play' : 'Pause';
   $('mute').setAttribute('aria-pressed', String(s.mute));
   document.documentElement.classList.toggle('idle', s.backdrop);
+  document.documentElement.classList.toggle('overlay', s.overlay);
 }, () => document.documentElement.classList.add('idle')), 500);
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
@@ -62,3 +63,15 @@ addEventListener('keydown', (e) => {
   if (e.key === 'p' || e.key === 'P') { pl.toggle(); e.preventDefault(); return; }
   inv('hotkey', { chord: chordOf(e) }).then((hit) => { if (hit) e.preventDefault(); }, say);
 });
+
+// Overlay mode: the backend shows/hides the controls (mouse movement) and toggles click-through; keep them while the pointer is over them or a drawer is open.
+T.event?.listen('nexus:ui', (e) => document.documentElement.classList.toggle('hide-ui', !e.payload));
+let over = 0;
+const hold = () => inv('overlay_hold', { on: over > 0 || !!document.querySelector('#st.open, #pl.open') }).catch(() => {});
+for (const sel of ['#bar', '#st', '#pl']) {
+  const n = document.querySelector(sel);
+  n?.addEventListener('pointerenter', () => { over++; hold(); });
+  n?.addEventListener('pointerleave', () => { over = Math.max(0, over - 1); hold(); });
+}
+$('settings').addEventListener('click', () => setTimeout(hold, 0));
+$('list').addEventListener('click', () => setTimeout(hold, 0));

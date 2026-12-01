@@ -202,3 +202,11 @@
 - [x] Fixed a DOM id collision (`#seek` was also the seek-message HUD from another session's change) — caught by the headless UI test; slider id is `seekbar`
 - [x] `cargo test` 33/33, Windows-target release build OK; UI test (mock): time/seek maths, pause toggle, seek_abs/rel, mute, fullscreen, 44 px targets
 - [ ] Unverified on Windows: video in mpv's own window, volume/“quiet audio” (mpv volume 100 %, WASAPI shared mode; slider goes to 200 %), transport bar
+
+## Phase 22 — backend autoplay + overlay video mode, 0.1.7 (2026-12-01)
+- [x] Autoplay moved to the backend (`autoplay_loop`, 500 ms `eof-reached` check, independent of the WebView; clean EOF only, so failing files are not skipped; emits `nexus:playlist` so the drawer refreshes); the JS poll is gone
+- [x] Video modes: `separate` (default), `overlay` (experimental), `embedded` (experimental, known invisible); chosen in Settings (restart) or `--overlay-video` / `--embedded-video`, persisted as flag files
+- [x] Overlay: mpv opens its own window (`force-window=immediate`, no OSC); our transparent undecorated UI window is owned by it, placed on its client rect every 40 ms (move/resize/fullscreen/minimise), controls show on mouse movement (3 s) or while hovered / a drawer is open, otherwise click-through (`set_ignore_cursor_events`) so mpv gets the clicks; falls back to a normal window if libmpv or its window handle is unavailable (5 s)
+- [x] Closing mpv's own window now recreates a fresh libmpv (`Event::Shutdown`, rate-limited) instead of leaving the app without a player
+- [x] `cargo test` 34/34, Windows-target release build OK; UI checks (mock): overlay class/transparency, show/hide, hold reporting, mode selector, transport bar, update panel (restored after I accidentally dropped it mid-edit and the test caught it)
+- [ ] Unverified on Windows: overlay placement/click-through/focus/DPI/fullscreen, backend autoplay, shutdown recreate
