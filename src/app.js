@@ -32,9 +32,26 @@ T.event?.listen('nexus:seek', (e) => {
 });
 // Startup problems (e.g. libmpv missing) happen before the UI listens: surface the latest.
 setTimeout(() => inv('diag_get').then((d) => { if (d.errors.length) show('Startup problem: ' + d.errors[d.errors.length - 1].slice(0, 220)); }).catch(() => {}), 1500);
-// Dark backdrop while nothing is playing (the window is transparent so video can show through while playing).
-setInterval(() => inv('mpv_idle').then((i) => document.documentElement.classList.toggle('idle', i), () => document.documentElement.classList.add('idle')), 500);
+// Transport bar: poll player state; dark backdrop while nothing is playing / in separate-window mode.
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+let dur = 0, dragging = false;
+const seek = $('seekbar');
+seek.oninput = () => { dragging = true; $('t').textContent = fmt(seek.value / 1000 * dur); };
+seek.onchange = () => { inv('player_cmd', { cmd: 'seek_abs', value: seek.value / 1000 * dur }).catch(say); dragging = false; };
+$('pp').onclick = () => inv('player_cmd', { cmd: 'toggle_pause' }).catch(say);
+$('b10').onclick = () => inv('player_cmd', { cmd: 'seek_rel', value: -10 }).catch(say);
+$('f10').onclick = () => inv('player_cmd', { cmd: 'seek_rel', value: 10 }).catch(say);
+$('mute').onclick = () => inv('player_cmd', { cmd: 'mute' }).catch(say);
+$('fs').onclick = () => inv('player_cmd', { cmd: 'fullscreen' }).catch(say);
 document.documentElement.classList.add('idle');
+setInterval(() => inv('player_status').then((s) => {
+  dur = s.dur;
+  if (!dragging) { seek.value = s.dur > 0 ? Math.round(s.pos / s.dur * 1000) : 0; $('t').textContent = fmt(s.pos); }
+  $('d').textContent = fmt(s.dur);
+  $('pp').textContent = s.paused ? 'Play' : 'Pause';
+  $('mute').setAttribute('aria-pressed', String(s.mute));
+  document.documentElement.classList.toggle('idle', s.backdrop);
+}, () => document.documentElement.classList.add('idle')), 500);
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
 $('list').onclick = () => pl.toggle();

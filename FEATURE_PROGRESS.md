@@ -194,3 +194,11 @@
 - [x] Default is now mpv's own window (mpv keys/OSC) with this window as playlist/settings panel; embedded video is opt-in (Settings → "Embedded video (experimental)", `--embedded-video`, flag file `embedded_video`); `force-window=no` so mpv's window appears when a video loads; drawers 95 % opaque; NSIS shortcut now "(embedded video, experimental)"
 - [x] `cargo test` 32/32, Windows-target release build OK
 - [ ] Unverified: that mpv's own window shows the video and accepts keys on the user's machine; embedded mode remains unfixed (candidates: render API into the WebView-free region, or WebView bounds override)
+
+## Phase 21 — transport bar + mpv default keys, 0.1.6 (2026-12-01)
+- [x] User report on 0.1.4: no media controls or progress bar, no video, maybe faint audio. Cause: the Windows UI had no transport at all and the mpv preset bound only `, . s Backspace` (no play/pause). 0.1.5 (not sent) made mpv's own window the default; 0.1.6 adds the missing UI.
+- [x] Transport bar in the app window (works in both video modes): Play/Pause, −10/+10, time / seek slider / duration (drag to seek), Mute, Full(screen); backed by `player_status` (polled 500 ms) and `player_cmd`; fullscreen toggles mpv's window in separate mode, the app window in embedded mode
+- [x] mpv preset now includes mpv's documented default keys for the actions we have: Space pause, `f` fullscreen, `m` mute, ←/→ ±5 s, ↓/↑ ∓/±60 s (+ new catalog actions Play/pause, Mute, Fullscreen, ±5 s, ±60 s)
+- [x] Fixed a DOM id collision (`#seek` was also the seek-message HUD from another session's change) — caught by the headless UI test; slider id is `seekbar`
+- [x] `cargo test` 33/33, Windows-target release build OK; UI test (mock): time/seek maths, pause toggle, seek_abs/rel, mute, fullscreen, 44 px targets
+- [ ] Unverified on Windows: video in mpv's own window, volume/“quiet audio” (mpv volume 100 %, WASAPI shared mode; slider goes to 200 %), transport bar

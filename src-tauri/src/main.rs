@@ -410,6 +410,37 @@ mod shell {
         out.join("\n")
     }
     /// True when no file is loaded (or in separate-window mode, where this window never shows video): UI shows a dark backdrop.
+    #[derive(serde::Serialize, Default)]
+    struct Status { loaded: bool, backdrop: bool, paused: bool, mute: bool, pos: f64, dur: f64, volume: f64, speed: f64, title: String }
+    /// Transport state for the UI (polled). `backdrop` = show the dark backdrop (nothing loaded, or separate-window mode).
+    #[tauri::command]
+    async fn player_status(app: tauri::State<'_, App>) -> Result<Status, String> {
+        let sep = app.separate.load(Ordering::Relaxed);
+        let g = app.mpv.lock().unwrap();
+        let Some(m) = g.as_ref() else { return Ok(Status { backdrop: true, ..Default::default() }) };
+        let f = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+        let loaded = m.get("idle-active").as_deref() == Some("no");
+        Ok(Status { loaded, backdrop: sep || !loaded, paused: m.get("pause").as_deref() == Some("yes"), mute: m.get("mute").as_deref() == Some("yes"),
+            pos: f("time-pos"), dur: f("duration"), volume: f("volume"), speed: f("speed"), title: m.get("media-title").unwrap_or_default() })
+    }
+    /// Transport commands: toggle_pause, mute, fullscreen, seek_abs(value), seek_rel(value).
+    #[tauri::command]
+    async fn player_cmd(h: tauri::AppHandle, app: tauri::State<'_, App>, cmd: String, value: Option<f64>) -> Result<(), String> {
+        let v = value.unwrap_or(0.0);
+        let c: Vec<String> = match cmd.as_str() {
+            "toggle_pause" => vec!["cycle".into(), "pause".into()],
+            "mute" => vec!["cycle".into(), "mute".into()],
+            "seek_abs" => vec!["seek".into(), v.max(0.0).to_string(), "absolute".into()],
+            "seek_rel" => vec!["seek".into(), v.to_string(), "relative".into()],
+            "fullscreen" if app.separate.load(Ordering::Relaxed) => vec!["cycle".into(), "fullscreen".into()],
+            "fullscreen" => { // embedded: fullscreen our own window
+                if let Some(w) = h.get_webview_window("main") { let _ = w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)); }
+                return Ok(());
+            }
+            _ => return Err("unknown command".into()),
+        };
+        run_mpv(&app, vec![c])
+    }
     #[tauri::command]
     async fn mpv_idle(app: tauri::State<'_, App>) -> Result<bool, String> {
         if app.separate.load(Ordering::Relaxed) { return Ok(true); }
@@ -491,7 +522,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }

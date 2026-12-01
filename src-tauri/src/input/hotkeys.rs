@@ -20,6 +20,9 @@ pub enum Action {
     Zoom(f32),
     Screenshot,
     SpeechToggle,
+    PlayPause,
+    Mute,
+    Fullscreen,
 }
 
 impl Action {
@@ -36,6 +39,8 @@ impl Action {
             ("Volume +5", Volume(5)), ("Volume -5", Volume(-5)),
             ("Aspect cycle", AspectCycle), ("Zoom in", Zoom(0.1)), ("Zoom out", Zoom(-0.1)),
             ("Screenshot", Screenshot), ("Speech boost", SpeechToggle),
+            ("Play / pause", PlayPause), ("Mute", Mute), ("Fullscreen", Fullscreen),
+            ("Seek +5 s", Seek(5)), ("Seek -5 s", Seek(-5)), ("Seek +60 s", Seek(60)), ("Seek -60 s", Seek(-60)),
         ]
     }
     pub fn label(&self) -> Option<&'static str> { Self::catalog().into_iter().find(|(_, a)| a == self).map(|(l, _)| l) }
@@ -71,6 +76,9 @@ impl Action {
             }
             Action::Zoom(d) => vec![c(&["add", "video-zoom", &d.to_string()])],
             Action::Screenshot => vec![c(&["screenshot"])],
+            Action::PlayPause => vec![c(&["cycle", "pause"])],
+            Action::Mute => vec![c(&["cycle", "mute"])],
+            Action::Fullscreen => vec![c(&["cycle", "fullscreen"])],
             Action::SpeechToggle => {
                 st.speech_on = !st.speech_on;
                 if st.speech_on { vec![c(&["af", "set", &speech_dsp::af_chain(8.0, 120.0)])] } else { vec![c(&["af", "clr", ""])] }
@@ -111,6 +119,9 @@ impl Profile {
         Self { version: 1, name: "mpv".into(), bindings: vec![
             b(",", Action::FrameBackStep), b(".", Action::FrameStep),
             b("s", Action::Screenshot), b("Backspace", Action::SpeedSet(1.0)),
+            // mpv's documented default keys for the actions we have
+            b("Space", Action::PlayPause), b("f", Action::Fullscreen), b("m", Action::Mute),
+            b("ArrowLeft", Action::Seek(-5)), b("ArrowRight", Action::Seek(5)), b("ArrowDown", Action::Seek(-60)), b("ArrowUp", Action::Seek(60)),
         ]}
     }
     // PotPlayer / VLC default tables: UNKNOWN (SPEC §10.2) → empty until sourced from their docs.
@@ -170,6 +181,14 @@ mod tests {
         p.rebind("", Action::Screenshot).unwrap();
         assert!(!p.map().values().any(|a| *a == Action::Screenshot));
         assert_eq!(Action::Seek(30).label(), Some("Seek +30 s"));
+    }
+    #[test]
+    fn mpv_preset_has_transport_defaults() {
+        let m = Profile::mpv().map();
+        let k = |c: &str| m[&chord(c)];
+        assert_eq!((k("Space"), k("f"), k("ArrowRight"), k("ArrowDown")), (Action::PlayPause, Action::Fullscreen, Action::Seek(5), Action::Seek(-60)));
+        let mut st = State::default();
+        assert_eq!(Action::PlayPause.commands(&mut st)[0], ["cycle", "pause"]);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
