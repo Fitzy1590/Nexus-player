@@ -8,7 +8,7 @@ export function chordOf(e) {
 }
 export const capturing = { on: false };
 
-export function initSettings({ inv }) {
+export function initSettings({ inv, listen }) {
   const note = el('div', { className: 'note', role: 'status' });
   const say = (e) => { note.textContent = e ? String(e) : ''; };
   const slider = (label, min, max, step, val, fmt, onInput) => {
@@ -45,6 +45,19 @@ export function initSettings({ inv }) {
   }
   let sep = false;
   const sepBtn = el('button', { className: 't', textContent: 'Separate video window', onclick: () => { sep = !sep; sepBtn.setAttribute('aria-pressed', String(sep)); call('set_video_mode', { separate: sep }); } });
+  // Updates (Windows): check GitHub Releases, one-click download + verify + install.
+  const updInfo = el('pre'), updNote = el('div', { className: 'note', role: 'status' });
+  let auto = true;
+  const autoBtn = el('button', { className: 't', textContent: 'Check automatically', onclick: () => { auto = !auto; autoBtn.setAttribute('aria-pressed', String(auto)); call('update_prefs', { auto }); } });
+  const instBtn = el('button', { className: 't', textContent: 'Install update', hidden: true, onclick: () => { instBtn.disabled = true; updNote.textContent = 'Downloading...'; inv('update_install').then((m) => { updNote.textContent = m; }, (e) => { updNote.textContent = String(e); instBtn.disabled = false; }); } });
+  const showUpd = (i) => {
+    auto = i.auto; autoBtn.setAttribute('aria-pressed', String(auto));
+    updInfo.textContent = 'Version ' + i.current + (i.installed ? ' (installed)' : ' (portable)');
+    instBtn.hidden = !i.available;
+    updNote.textContent = i.available ? 'Update ' + i.available.version + ' available' + (i.available.sha256 ? '' : ' (no checksum published: cannot install)') : 'Up to date';
+  };
+  const chkBtn = el('button', { className: 't', textContent: 'Check for updates', onclick: () => { updNote.textContent = 'Checking...'; inv('update_check', { manual: true }).then(showUpd, (e) => { updNote.textContent = 'Check failed: ' + e; }); } });
+  listen?.('nexus:update-progress', (e) => { const [d, t] = e.payload; updNote.textContent = 'Downloading ' + (d / 1048576).toFixed(1) + ' / ' + (t / 1048576).toFixed(1) + ' MB'; });
   const preset = el('select', { ariaLabel: 'Hotkey preset' }, ...['mpv', 'PotPlayer', 'VLC', 'Custom'].map((n) => el('option', { value: n, textContent: n })));
   const keys = el('div');
   const tuner = el('pre');
@@ -52,6 +65,7 @@ export function initSettings({ inv }) {
     el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, sepBtn,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
+    el('h2', { textContent: 'Updates' }), updInfo, chkBtn, instBtn, autoBtn, updNote,
     el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, testBtn, testOut, expNote, diagInfo);
   document.body.append(root);
 
@@ -84,6 +98,6 @@ export function initSettings({ inv }) {
       tuner.textContent = `cores ${t.cores} · RAM ${t.ram_avail_mb}/${t.ram_total_mb} MB · refresh ${t.refresh_hz ?? '?'} Hz · VRAM ${t.vram_mb ?? '?'} MB · Vulkan ${t.vulkan ?? '?'}\n` + t.options.map(([k, v]) => `--${k}=${v}`).join('\n');
     } catch (e) { tuner.textContent = String(e); }
   }
-  refresh(); loadTuner(); loadDiag();
+  refresh(); loadTuner(); loadDiag(); inv('update_get').then(showUpd, () => {});
   return { toggle: () => { root.classList.toggle('open'); loadDiag(); }, reload: loadDiag };
 }

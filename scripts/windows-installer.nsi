@@ -2,15 +2,15 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "Nexus Player"
-!define VER "0.1.3"
-!define SRC "..\nexus-player-windows-0.1.3"
+!define VER "0.1.4"
+!define SRC "..\nexus-player-windows-0.1.4"
 Name "${APP} ${VER}"
 OutFile "..\Nexus-Player-Setup-${VER}.exe"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "Software\NexusPlayer" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-VIProductVersion "0.1.3.0"
+VIProductVersion "0.1.4.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
@@ -35,7 +35,7 @@ Function .onInit
     ReadRegStr $0 HKCU "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
   ${EndIf}
   ${If} $0 == ""
-    MessageBox MB_YESNO|MB_ICONEXCLAMATION "The Microsoft Edge WebView2 Runtime was not found; ${APP} will not start without it.$\r$\n$\r$\nOpen the download page now? (Install continues either way.)" IDNO +2
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "The Microsoft Edge WebView2 Runtime was not found; ${APP} will not start without it.$\r$\n$\r$\nOpen the download page now? (Install continues either way.)" /SD IDNO IDNO +2
     ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/"
   ${EndIf}
 FunctionEnd

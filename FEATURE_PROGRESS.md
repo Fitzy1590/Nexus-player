@@ -180,3 +180,11 @@
 - [x] Self-test 11/12 PASS (load, tuned options accepted, `loadfile … replace -1 start=` syntax, speech filter chain apply/clear, `sub-margin-y`, volume 150, end-file decoded, shutdown 327 ms, display modes 59/60/100/120/144 Hz). The one FAIL (0 log events) was a test flaw: the app requests `warn` logs only, which a clean run never emits; the test now requests verbose logs so the log-event struct decode is actually exercised.
 - [x] Dark idle backdrop: window background is `#0B0E14` while no file is loaded (mpv `idle-active`) and in separate-video mode; transparent only while video is loaded. Verified in headless Chromium; not yet seen on Windows.
 - [ ] Still unknown: whether embedded video shows through the transparent WebView2 layer (needs a file played; try "Separate video window" if hidden).
+
+## Phase 19 — Windows update checker + auto-updater, 0.1.4 (2026-12-01)
+- [x] `update.rs`: GitHub Releases check (`Nexus-Player-Setup-X.Y.Z.exe` asset, repo-URL allowlist, drafts skipped, strict X.Y.Z compare), download with 300 MB cap + SHA-256 verification against GitHub's asset digest (refuses assets without a digest); 4 unit tests incl. a loopback download test (match / mismatch / no digest)
+- [x] Shell: `update_get/update_check/update_prefs/update_install`; startup auto-check (8 s after launch, 12 h throttle, toggle persisted as `no_update_check`); installed copies run the installer silently via a detached `cmd` (UAC prompt; relaunches the old app if declined) and exit; portable copies only download + verify; update failures are logged but not fed to auto-repair
+- [x] Settings → Updates UI (version, Check for updates, Install update with progress, Check automatically); toast when an update is found; NSIS prompt made silent-safe (`/SD IDNO`)
+- [x] Android already has an updater (Phase "In-app updates"); no Android change. Windows releases must be pre-releases tagged `win-vX.Y.Z` so `releases/latest` (Android) is not shadowed — `RELEASING_WINDOWS.md`
+- [x] `cargo test` 32/32, Windows-target release build OK; UI checked in headless Chromium (mock); 0.1.4 packages
+- [ ] Unverified: the whole update path against a real release (none exists for Windows yet), silent install + relaunch, UAC fallback, `/S` handling of the NSIS installer on Windows

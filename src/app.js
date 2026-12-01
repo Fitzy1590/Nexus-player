@@ -13,7 +13,7 @@ const onDrop = (h) => T.webview?.getCurrentWebview().onDragDropEvent((e) => {
 });
 
 const pl = initPlaylist({ inv, onDrop });
-const st = initSettings({ inv });
+const st = initSettings({ inv, listen: T.event?.listen });
 
 // Errors become diagnostics (auto-diagnosis runs in Rust); auto-fix notices show as a toast.
 const toast = $('toast');

@@ -11,6 +11,7 @@ mod shell {
     use nexus_core::playlist::{is_list_path, Playlist, Snapshot, Source};
     use nexus_core::system::{auto_tuner, profiler};
     use nexus_core::torrent::engine::Engine;
+    use nexus_core::update::{self, Update};
     use nexus_core::win32::{display, timer::TimerLock, video_window};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -20,7 +21,7 @@ mod shell {
     struct App {
         afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
         keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
-        selftest: Mutex<String>, separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
+        update: Mutex<Option<Update>>, http: reqwest::Client, selftest: Mutex<String>, separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
     }
 
     /// Embedded: our WebView UI handles input. Separate window (fallback if embedding fails): mpv's own window and keys.
@@ -423,9 +424,74 @@ mod shell {
         Ok(r)
     }
 
+    // ---- updates (GitHub Releases; installer must match the published SHA-256) ----
+    const CURRENT: &str = env!("CARGO_PKG_VERSION");
+    #[derive(serde::Serialize)]
+    struct UpdInfo { current: &'static str, available: Option<Update>, installed: bool, auto: bool }
+    /// Installed copies live under Program Files; portable copies are only downloaded, not replaced.
+    fn is_installed() -> bool {
+        let (Ok(exe), Ok(pf)) = (std::env::current_exe(), std::env::var("ProgramFiles")) else { return false };
+        exe.starts_with(pf)
+    }
+    fn flag(app: &App, name: &str) -> PathBuf { app.cfg.with_file_name(name) }
+    fn upd_info(app: &App) -> UpdInfo { UpdInfo { current: CURRENT, available: app.update.lock().unwrap().clone(), installed: is_installed(), auto: !flag(app, "no_update_check").exists() } }
+    fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+    fn throttled(app: &App) -> bool {
+        std::fs::read_to_string(flag(app, "update_checked")).ok().and_then(|t| t.trim().parse::<u64>().ok()).map_or(false, |t| now_secs().saturating_sub(t) < 12 * 3600)
+    }
+    async fn do_check(app: &App) -> Result<(), String> {
+        let r = update::check(&app.http, CURRENT).await;
+        if let Some(d) = flag(app, "update_checked").parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(flag(app, "update_checked"), now_secs().to_string());
+        diag::log("update", || format!("check: {:?}", r.as_ref().map(|u| u.as_ref().map(|u| u.version.clone()))));
+        *app.update.lock().unwrap() = r?;
+        Ok(())
+    }
+    #[tauri::command]
+    async fn update_get(app: tauri::State<'_, App>) -> Result<UpdInfo, String> { Ok(upd_info(&app)) }
+    /// `manual` ignores the 12 h throttle. Network failures are returned to the UI but not fed to auto-repair.
+    #[tauri::command]
+    async fn update_check(app: tauri::State<'_, App>, manual: bool) -> Result<UpdInfo, String> {
+        if manual || !throttled(&app) { do_check(&app).await?; }
+        Ok(upd_info(&app))
+    }
+    #[tauri::command]
+    async fn update_prefs(app: tauri::State<'_, App>, auto: bool) -> Result<(), String> {
+        let f = flag(&app, "no_update_check");
+        if auto { let _ = std::fs::remove_file(&f); } else { if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(&f, b"1"); }
+        Ok(())
+    }
+    /// Download + verify, then (installed copies only) run the installer silently and exit; falls back to relaunching if UAC is declined.
+    #[tauri::command]
+    async fn update_install(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<String, String> {
+        let u = app.update.lock().unwrap().clone().ok_or("no update available")?;
+        let dir = app.cache.parent().unwrap_or(&app.cache).join("updates");
+        let h2 = h.clone();
+        let path = update::download(&app.http, &u, &dir, move |d, t| { let _ = h2.emit("nexus:update-progress", (d, t)); }).await?;
+        diag::log("update", || format!("downloaded and verified {}", u.name));
+        if !is_installed() { return Ok(format!("Downloaded and verified: {}. This portable copy is not updated in place: run that installer.", path.display())); }
+        let (i, e) = (path.to_string_lossy().to_string(), std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().to_string());
+        if [&i, &e].iter().any(|p| p.contains(|c| "\"&|<>^%".contains(c))) { return Err("unsafe characters in path; run the downloaded installer manually".into()); }
+        {
+            use std::os::windows::process::CommandExt;
+            let script = format!("ping -n 3 127.0.0.1 >nul & start \"\" /wait \"{i}\" /S & start \"\" \"{e}\"");
+            std::process::Command::new("cmd").arg("/C").raw_arg(script).creation_flags(0x0800_0000).spawn().map_err(|e| e.to_string())?;
+        }
+        tauri::async_runtime::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(600)).await; h.exit(0); });
+        Ok("Installing the update: the app restarts when it finishes (accept the Windows admin prompt).".into())
+    }
+    async fn auto_check(h: tauri::AppHandle) {
+        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+        let app = h.state::<App>();
+        if flag(&app, "no_update_check").exists() || throttled(&app) { return; }
+        if do_check(&app).await.is_ok() {
+            if let Some(u) = app.update.lock().unwrap().as_ref() { notify(&format!("Update {} available: Settings > Updates", u.version)); }
+        }
+    }
+
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -461,8 +527,9 @@ mod shell {
                 app.manage(App {
                     afr: AtomicBool::new(true), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
                     pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))),
-                    keys: Mutex::new((keys, State::default())), video, timer, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                    keys: Mutex::new((keys, State::default())), video, timer, update: Mutex::new(None), http: reqwest::Client::builder().user_agent(format!("NexusPlayer/{}", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())?, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
                 });
+                tauri::async_runtime::spawn(auto_check(app.handle().clone()));
                 Ok(())
             })
             .on_window_event(|win, e| {
