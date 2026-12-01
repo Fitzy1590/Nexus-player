@@ -20,7 +20,7 @@ mod shell {
     struct App {
         afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
         keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
-        separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
+        selftest: Mutex<String>, separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
     }
 
     /// Embedded: our WebView UI handles input. Separate window (fallback if embedding fails): mpv's own window and keys.
@@ -354,16 +354,71 @@ mod shell {
         let kinds = { let pl = app.pl.lock().unwrap(); format!("items={} current={:?} local={} magnet={} stream={}", pl.items.len(), pl.cur,
             pl.items.iter().filter(|i| i.source == Source::Local).count(), pl.items.iter().filter(|i| i.source == Source::Magnet).count(), pl.items.iter().filter(|i| i.source == Source::Stream).count()) };
         let meta = format!(
-            "webview2: {}\nlibmpv: {}\nmpv-version: {}\nffmpeg-version: {}\ncurrent-vo: {}\nhwdec-current: {}\nvideo-codec: {}\ncontainer-fps: {}\ntime-pos: {}\npath: {}\nfallback step: {step}\ntuned options: {:?}\ncores: {} (efficiency {:?}) ram avail/total MB: {}/{} refresh Hz: {:?} vram MB: {:?} vulkan loader: {:?}\ntimer granted (100ns): {}\nafr: {} hotkey profile: {}\nengine started: {}\nseparate video window: {}\nplaylist: {kinds}",
+            "webview2: {}\nlibmpv: {}\nmpv-version: {}\nffmpeg-version: {}\ncurrent-vo: {}\nhwdec-current: {}\nvideo-codec: {}\ncontainer-fps: {}\ntime-pos: {}\npath: {}\nfallback step: {step}\ntuned options: {:?}\ncores: {} (efficiency {:?}) ram avail/total MB: {}/{} refresh Hz: {:?} vram MB: {:?} vulkan loader: {:?}\ntimer granted (100ns): {}\nafr: {} hotkey profile: {}\nengine started: {}\nseparate video window: {}\nplaylist: {kinds}\n\n--- last self-test ---\n{}",
             tauri::webview_version().unwrap_or_else(|_| "?".into()), app.lib.lock().unwrap(), q("mpv-version"), q("ffmpeg-version"), q("current-vo"), q("hwdec-current"), q("video-codec"), q("container-fps"), q("time-pos"), q("path"),
             app.tuned.pairs(), p.logical_cores, p.efficiency_cores, p.ram_avail_mb, p.ram_total_mb, p.refresh_hz, p.vram_mb, p.vulkan,
-            app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some(), app.separate.load(Ordering::Relaxed));
+            app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some(), app.separate.load(Ordering::Relaxed), app.selftest.lock().unwrap());
         Ok(diag::export(&meta))
+    }
+
+    /// Headless checks of the pieces that cannot be verified off-Windows: library load, option names, event structs,
+    /// `loadfile ... start=`, the speech filter chain, property access and clean shutdown. Uses its own libmpv instance (no window/audio).
+    fn run_self_test(tuned: &auto_tuner::MpvOptions) -> String {
+        use std::time::{Duration, Instant};
+        let mut out: Vec<String> = vec![];
+        let mut line = |ok: bool, what: &str, detail: String| out.push(format!("[{}] {what}{}", if ok { "PASS" } else { "FAIL" }, if detail.is_empty() { String::new() } else { format!(": {detail}") }));
+        let (logs, ends, sample) = (Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(Mutex::new(Vec::<String>::new())), Arc::new(Mutex::new(String::new())));
+        let (l2, e2, s2) = (logs.clone(), ends.clone(), sample.clone());
+        let cb: OnEvent = Arc::new(move |e| match e {
+            Event::Log { level, prefix, text } => { if l2.fetch_add(1, Ordering::Relaxed) == 0 { *s2.lock().unwrap() = format!("{level} [{prefix}] {text}"); } }
+            Event::EndFile { error } => e2.lock().unwrap().push(format!("{error:?}")),
+        });
+        let exe_dir: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).into_iter().collect();
+        let libs = mpv_engine::find_library(&exe_dir);
+        line(!libs.is_empty(), "libmpv found", libs.first().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "none".into()));
+        let Some(lib) = libs.first() else { return out.join("\n"); };
+        let mut pairs = mpv_pairs(tuned, 0, true).unwrap_or_default();
+        pairs.retain(|(k, _)| !matches!(*k, "force-window" | "osc" | "keep-open"));
+        pairs.extend([("vo", "null".to_string()), ("ao", "null".to_string()), ("keep-open", "no".to_string()), ("idle", "yes".to_string())]);
+        let t = Instant::now();
+        let m = match Mpv::new(&lib.to_string_lossy(), 0, &pairs, cb) { Ok(m) => m, Err(e) => { line(false, "create libmpv with the tuned options", e); return out.join("\n"); } };
+        line(true, "create libmpv with the tuned options", format!("{} ms (rejected options, if any, are listed under recent errors)", t.elapsed().as_millis()));
+        line(true, "versions", format!("mpv {} / ffmpeg {}", m.get("mpv-version").unwrap_or_default(), m.get("ffmpeg-version").unwrap_or_default()));
+        let r = m.command(&["loadfile", "av://lavfi:sine=frequency=440:duration=3", "replace", "-1", "start=0.5"]);
+        let syntax = r.is_ok();
+        let r = if syntax { r } else { m.command(&["loadfile", "av://lavfi:sine=frequency=440:duration=3"]) };
+        line(r.is_ok(), "loadfile (lavfi sine)", format!("{}{}", if syntax { "options syntax `replace -1 start=` accepted" } else { "options syntax REJECTED, plain loadfile used" }, r.err().map(|e| format!(" ({e})")).unwrap_or_default()));
+        std::thread::sleep(Duration::from_millis(500));
+        let chain = nexus_core::media::speech_dsp::af_chain(8.0, 120.0);
+        line(m.set("af", &chain).is_ok(), "speech filter chain applied", chain.chars().take(60).collect::<String>() + "...");
+        std::thread::sleep(Duration::from_millis(400));
+        line(m.command(&["af", "clr", ""]).is_ok(), "speech filter cleared", String::new());
+        line(m.set("sub-margin-y", "48").is_ok(), "sub-margin-y accepted", String::new());
+        line(m.set("volume", "150").is_ok(), "volume 150 accepted (volume-max=200)", m.get("volume").unwrap_or_default());
+        let t = Instant::now();
+        while ends.lock().unwrap().is_empty() && t.elapsed() < Duration::from_secs(6) { std::thread::sleep(Duration::from_millis(100)); }
+        let e = ends.lock().unwrap().clone();
+        line(!e.is_empty() && e.iter().all(|x| x == "None"), "end-file event decoded (expect one clean end)", format!("{e:?}"));
+        line(logs.load(Ordering::Relaxed) > 0, "log events decoded", format!("{} events; first: {}", logs.load(Ordering::Relaxed), sample.lock().unwrap()));
+        let t = Instant::now();
+        drop(m);
+        line(true, "shutdown", format!("{} ms", t.elapsed().as_millis()));
+        let modes = display::modes();
+        line(!modes.is_empty(), "display modes at current resolution", format!("{modes:?}"));
+        out.join("\n")
+    }
+    #[tauri::command]
+    async fn self_test(app: tauri::State<'_, App>) -> Result<String, String> {
+        let tuned = app.tuned.clone();
+        let r = tauri::async_runtime::spawn_blocking(move || run_self_test(&tuned)).await.map_err(|e| e.to_string())?;
+        *app.selftest.lock().unwrap() = r.clone();
+        diag::log("selftest", || r.clone());
+        Ok(r)
     }
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -399,7 +454,7 @@ mod shell {
                 app.manage(App {
                     afr: AtomicBool::new(true), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
                     pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))),
-                    keys: Mutex::new((keys, State::default())), video, timer, separate: AtomicBool::new(separate), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                    keys: Mutex::new((keys, State::default())), video, timer, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
                 });
                 Ok(())
             })

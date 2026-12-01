@@ -29,6 +29,8 @@ export function initSettings({ inv }) {
   // Diagnostics: logging toggle, export package, error/auto-fix history.
   const logBtn = el('button', { className: 't', textContent: 'Logging', onclick: () => { logOn = !logOn; logBtn.setAttribute('aria-pressed', String(logOn)); call('diag_set', { on: logOn }).then(loadDiag); } });
   let logOn = false;
+  const testOut = el('pre');
+  const testBtn = el('button', { className: 't', textContent: 'Run self-test', onclick: () => { testOut.textContent = 'Running (about 5 s)...'; inv('self_test').then((t) => { testOut.textContent = t; }, (e) => { testOut.textContent = String(e); }); } });
   const diagInfo = el('pre'), expNote = el('div', { className: 'note' });
   const expBtn = el('button', { className: 't', textContent: 'Export diagnostic package', onclick: () => inv('diag_export').then((t) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([t], { type: 'text/plain' })), download: 'nexus-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt' });
@@ -50,7 +52,7 @@ export function initSettings({ inv }) {
     el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, sepBtn,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
-    el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, expNote, diagInfo);
+    el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, testBtn, testOut, expNote, diagInfo);
   document.body.append(root);
 
   function renderKeys(k) {

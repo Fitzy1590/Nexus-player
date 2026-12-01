@@ -170,3 +170,7 @@
 - [x] Built from `main` d9b0671 (includes the Windows seek-message change from another session): `cargo test` 28/28, Windows-target release build OK
 - [x] `Nexus-Player-Setup-0.1.2.exe` (NSIS: license page, WebView2-runtime check, Program Files install, Start Menu incl. `--separate-video`, uninstaller) + `nexus-player-windows-0.1.2-portable.zip`; installer script in `scripts/windows-installer.nsi`
 - [ ] Installer and exe never run on Windows; not code-signed (SmartScreen warning); not a GitHub Release (no release tooling in this session); libmpv/WebView2 provenance per README
+
+## Phase 17 — 0.1.3 self-test (2026-12-01)
+- [x] Settings → Diagnostics → "Run self-test": headless libmpv instance (vo/ao null) checks library load, tuned option acceptance, versions, `loadfile … replace -1 start=`, speech `af` chain apply/clear, `sub-margin-y`, volume, end-file + log event decoding (verifies the FFI event structs), shutdown time, display modes; result shown in the UI and included in the diagnostic export
+- [x] `cargo test` 28/28, Windows-target release build OK; packages 0.1.3 (installer + portable zip). Self-test itself has never run (needs Windows).

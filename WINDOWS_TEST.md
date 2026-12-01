@@ -7,6 +7,8 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] Use a **debug** build (`cd src-tauri && cargo run`): it keeps a console, so `mpv option …` / `mpv: …` errors on stderr are visible (release builds have no console).
 - [ ] Test files: a 1080p H.264 MKV, a 4K HEVC HDR10 file, a 23.976 fps file, a 25 fps file, a file with soft subtitles, an HLS `.m3u8` URL.
 
+- [ ] **Run Settings -> Diagnostics -> Run self-test first**: every line should be PASS (checks libmpv load, option names, event decoding, `loadfile ... start=`, speech filter chain, shutdown). Paste the output (or export diagnostics: it is included).
+
 ## 1. Video embedding — CRITICAL (SPEC §5.2)
 - [ ] App starts, window opens, no panic. `mpv:` error on stderr? `____`
 - [ ] Settings → **Playlist** → add a local file path → play. Video visible?
