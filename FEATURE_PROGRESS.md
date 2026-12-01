@@ -165,3 +165,8 @@
 ## Phase 15 — test3 package (2026-11-30)
 - [x] Repair-loop hardening: GPU-backend fixes now trigger only from mpv `error`/`fatal` lines (only hwdec failures escalate from warnings) to avoid false fallbacks; ladder steps that change no option are skipped; no libmpv rebuild when hardware decoding is already off; version 0.1.2
 - [x] `cargo test` 28/28, Windows-target release build OK; package `nexus-player-windows-0.1.2-test3.zip`. Still never run on Windows.
+
+## Phase 16 — complete Windows package 0.1.2 (2026-12-01)
+- [x] Built from `main` d9b0671 (includes the Windows seek-message change from another session): `cargo test` 28/28, Windows-target release build OK
+- [x] `Nexus-Player-Setup-0.1.2.exe` (NSIS: license page, WebView2-runtime check, Program Files install, Start Menu incl. `--separate-video`, uninstaller) + `nexus-player-windows-0.1.2-portable.zip`; installer script in `scripts/windows-installer.nsi`
+- [ ] Installer and exe never run on Windows; not code-signed (SmartScreen warning); not a GitHub Release (no release tooling in this session); libmpv/WebView2 provenance per README
