@@ -218,3 +218,4 @@
 - [x] Embedded video mode and its child window removed (a saved embedded flag is ignored)
 - [x] `cargo test` 37/37 (settings, saved-playlist round trip, mpv key names added), Windows-target release build OK; UI mock tests (settings restore + status sync)
 - [ ] Unverified on Windows: `keybind`/`script-message` round trip, client-message struct decode, resume, persistence files
+- [x] Windows: mpv-window OSD (ASS overlay, 0.9 s: seeks `+2` right edge; track/volume/speed/pause text top-left); `c` audio-track and `v` subtitle-track cycle (mpv preset; saved preset profiles are refreshed on load); `keepaspect-window=no` + `keepaspect=yes` so the window resizes freely and the video scales with letterboxing; Space in the app window preventDefault'd synchronously (focused button double-toggled pause). Compiles (`cargo check --target x86_64-pc-windows-gnu`), unit tests pass; on-Windows behaviour UNVERIFIED — see WINDOWS_TEST.md.

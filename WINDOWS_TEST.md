@@ -107,3 +107,4 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 | 10 Magnet | | |
 | 11 HDR/DV | | |
 | 12 Stability | | |
+- [ ] OSD/keys 0.1.9: in mpv's window press → / ← (shows `+5`/`-5` right edge, vanishes ~1 s), `c`/`v` (Audio/Subtitles text), Space (pause both in mpv's window and after clicking a UI button). Drag-resize mpv's window freely: video scales, black bars, no stretch.

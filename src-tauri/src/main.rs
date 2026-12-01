@@ -30,7 +30,7 @@ mod shell {
     fn extras(separate: bool, overlay: bool) -> Vec<(&'static str, String)> {
         let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
         // overlay: mpv shows its window immediately (we need its handle) without its OSC; our transparent UI sits on top.
-        let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", "no".into()),
+        let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", "no".into()), ("keepaspect", "yes".into()), ("keepaspect-window", "no".into()),
              ("input-vo-keyboard", on(separate)), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
         if separate { v.push(("title", "Nexus Player - ${media-title}".into())); }
         v
@@ -328,6 +328,27 @@ mod shell {
         Ok(app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("eof-reached")).as_deref() == Some("yes"))
     }
 
+    /// Show the action's result inside mpv's window (ASS overlay: seeks "+2" on the right edge, others top-left), cleared after 0.9 s.
+    fn osd(app: &App, a: hotkeys::Action) {
+        static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let shown = {
+            let g = app.mpv.lock().unwrap();
+            let Some(m) = g.as_ref() else { return };
+            let Some((text, right)) = hotkeys::osd_text(a, &|k| m.get(k)) else { return };
+            let ass = format!("{{\\an{}\\fs42\\bord2\\shad0\\1c&HFEF200&}}{}", if right { 6 } else { 7 }, text.replace('{', "(").replace('}', ")"));
+            let _ = m.command(&["osd-overlay", "1", "ass-events", &ass, "1280", "720"]);
+            GEN.fetch_add(1, Ordering::Relaxed) + 1
+        };
+        if let Some(h) = HANDLE.get() {
+            let h = h.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+                if GEN.load(Ordering::Relaxed) != shown { return; }
+                if let Some(m) = h.state::<App>().mpv.lock().unwrap().as_ref() { let _ = m.command(&["osd-overlay", "1", "none", ""]); }
+            });
+        }
+    }
+
     /// Run the action bound to `chord` (from this window's keys or mpv's window via `nexus-key` messages). Returns whether it was bound.
     async fn run_chord(h: &tauri::AppHandle, chord: &str) -> Result<bool, String> {
         let app = h.state::<App>();
@@ -339,6 +360,7 @@ mod shell {
         };
         { let g = app.mpv.lock().unwrap(); let m = g.as_ref().ok_or("libmpv not loaded")?; for c in cmds { m.command(&c)?; } }
         if let hotkeys::Action::Seek(s) = a { let _ = h.emit("nexus:seek", s); }
+        osd(&app, a);
         // stateful actions (subtitle offset, speech toggle) are persisted
         let changed = {
             let k = app.keys.lock().unwrap();
@@ -763,7 +785,7 @@ mod shell {
                 diag::log("startup", || format!("restored {} playlist items, {} resume positions", playlist.items.len(), positions.len()));
                 let cfg = cfgdir.join("hotkeys.json");
                 let keys = match std::fs::read_to_string(&cfg) {
-                    Ok(t) => Profile::from_json(&t).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
+                    Ok(t) => Profile::from_json(&t).map(|p| if p.is_preset() { Profile::by_name(&p.name).unwrap_or(p) } else { p }).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
                     Err(_) => Profile::mpv(),
                 };
                 app.manage(App {

@@ -23,6 +23,8 @@ pub enum Action {
     PlayPause,
     Mute,
     Fullscreen,
+    AudioCycle,
+    SubCycle,
 }
 
 impl Action {
@@ -40,6 +42,7 @@ impl Action {
             ("Aspect cycle", AspectCycle), ("Zoom in", Zoom(0.1)), ("Zoom out", Zoom(-0.1)),
             ("Screenshot", Screenshot), ("Speech boost", SpeechToggle),
             ("Play / pause", PlayPause), ("Mute", Mute), ("Fullscreen", Fullscreen),
+            ("Audio track cycle", AudioCycle), ("Subtitle track cycle", SubCycle),
             ("Seek +5 s", Seek(5)), ("Seek -5 s", Seek(-5)), ("Seek +60 s", Seek(60)), ("Seek -60 s", Seek(-60)),
         ]
     }
@@ -80,12 +83,38 @@ impl Action {
             Action::PlayPause => vec![c(&["cycle", "pause"])],
             Action::Mute => vec![c(&["cycle", "mute"])],
             Action::Fullscreen => vec![c(&["cycle", "fullscreen"])],
+            Action::AudioCycle => vec![c(&["cycle", "audio"])],
+            Action::SubCycle => vec![c(&["cycle", "sub"])],
             Action::SpeechToggle => {
                 st.speech_on = !st.speech_on;
                 if st.speech_on { vec![c(&["af", "set", &speech_dsp::af_chain(st.speech_db, 120.0)])] } else { vec![c(&["af", "clr", ""])] }
             }
         }
     }
+}
+
+/// On-screen text after `a` ran: (text, right-aligned). `get` reads an mpv property. Seeks show as "+2" on the right edge.
+pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(String, bool)> {
+    let g = |k: &str| get(k).filter(|v| !v.is_empty());
+    let track = |kind: &str, id: &str| match g(id).as_deref() {
+        None | Some("no") | Some("false") => format!("{kind}: Off"),
+        Some(n) => {
+            let name = [g(&format!("current-tracks/{kind_l}/title", kind_l = kind.to_lowercase())), g(&format!("current-tracks/{}/lang", kind.to_lowercase()))].into_iter().flatten().collect::<Vec<_>>().join(" ");
+            if name.is_empty() { format!("{kind}: track {n}") } else { format!("{kind}: {name}") }
+        }
+    };
+    let t = match a {
+        Action::Seek(s) => return Some((format!("{}{}", if s < 0 { "-" } else { "+" }, s.abs()), true)),
+        Action::AudioCycle => track("Audio", "aid"),
+        Action::SubCycle => track("Subtitles", "sid"),
+        Action::PlayPause => if g("pause").as_deref() == Some("yes") { "Paused".into() } else { "Play".into() },
+        Action::Mute => if g("mute").as_deref() == Some("yes") { "Muted".into() } else { "Unmuted".into() },
+        Action::Volume(_) => format!("Volume {}%", g("volume")?.split('.').next()?),
+        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", g("speed")?),
+        Action::SubDelayMs(_) => format!("Sub delay {} s", g("sub-delay")?),
+        _ => return None,
+    };
+    Some((t, false))
 }
 
 /// Canonical chord: modifiers in Ctrl+Alt+Shift order, key capitalised ("ctrl+left" → "Ctrl+Left").
@@ -151,6 +180,7 @@ impl Profile {
             b("s", Action::Screenshot), b("Backspace", Action::SpeedSet(1.0)),
             // mpv's documented default keys for the actions we have
             b("Space", Action::PlayPause), b("f", Action::Fullscreen), b("m", Action::Mute),
+            b("c", Action::AudioCycle), b("v", Action::SubCycle),
             b("ArrowLeft", Action::Seek(-5)), b("ArrowRight", Action::Seek(5)), b("ArrowDown", Action::Seek(-60)), b("ArrowUp", Action::Seek(60)),
         ]}
     }
@@ -235,6 +265,24 @@ mod tests {
         assert_eq!(k("F11").as_deref(), Some("F11"));
         assert_eq!(k("PageDown").as_deref(), Some("PGDWN"));
         assert_eq!(k("Dead"), None);
+    }
+    #[test]
+    fn osd_seek_on_right_and_tracks() {
+        let none = |_: &str| None;
+        assert_eq!(osd_text(Action::Seek(2), &none), Some(("+2".into(), true)));
+        assert_eq!(osd_text(Action::Seek(-30), &none), Some(("-30".into(), true)));
+        let props = |k: &str| match k { "aid" => Some("2".to_string()), "current-tracks/audio/lang" => Some("jpn".into()), "sid" => Some("no".into()), _ => None };
+        assert_eq!(osd_text(Action::AudioCycle, &props), Some(("Audio: jpn".into(), false)));
+        assert_eq!(osd_text(Action::SubCycle, &props), Some(("Subtitles: Off".into(), false)));
+        assert_eq!(osd_text(Action::Screenshot, &none), None);
+    }
+    #[test]
+    fn track_cycle_keys() {
+        let m = Profile::mpv().map();
+        assert_eq!((m[&chord("c")], m[&chord("v")]), (Action::AudioCycle, Action::SubCycle));
+        let mut st = State::default();
+        assert_eq!(Action::AudioCycle.commands(&mut st)[0], ["cycle", "audio"]);
+        assert_eq!(Action::SubCycle.commands(&mut st)[0], ["cycle", "sub"]);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }

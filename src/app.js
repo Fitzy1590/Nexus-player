@@ -62,9 +62,11 @@ $('settings').onclick = () => st.toggle();
 addEventListener('keydown', (e) => {
   if (capturing.on || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'p' || e.key === 'P') { pl.toggle(); e.preventDefault(); return; }
+  if (e.key === ' ') e.preventDefault(); // synchronous: a focused button would otherwise also toggle on Space (double toggle = no pause)
   inv('hotkey', { chord: chordOf(e) }).then((hit) => { if (hit) e.preventDefault(); }, say);
 });
 
+addEventListener('keyup', (e) => { if (e.key === ' ' && !['INPUT', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
 // Overlay mode: the backend shows/hides the controls (mouse movement) and toggles click-through; keep them while the pointer is over them or a drawer is open.
 T.event?.listen('nexus:ui', (e) => document.documentElement.classList.toggle('hide-ui', !e.payload));
 let over = 0;
