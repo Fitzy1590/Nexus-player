@@ -383,6 +383,7 @@ mod shell {
         let t = Instant::now();
         let m = match Mpv::new(&lib.to_string_lossy(), 0, &pairs, cb) { Ok(m) => m, Err(e) => { line(false, "create libmpv with the tuned options", e); return out.join("\n"); } };
         line(true, "create libmpv with the tuned options", format!("{} ms (rejected options, if any, are listed under recent errors)", t.elapsed().as_millis()));
+        m.log_level("v"); // the app asks for warn+ only, which a clean run never produces; verbose makes the test generate events
         line(true, "versions", format!("mpv {} / ffmpeg {}", m.get("mpv-version").unwrap_or_default(), m.get("ffmpeg-version").unwrap_or_default()));
         let r = m.command(&["loadfile", "av://lavfi:sine=frequency=440:duration=3", "replace", "-1", "start=0.5"]);
         let syntax = r.is_ok();
@@ -407,6 +408,12 @@ mod shell {
         line(!modes.is_empty(), "display modes at current resolution", format!("{modes:?}"));
         out.join("\n")
     }
+    /// True when no file is loaded (or in separate-window mode, where this window never shows video): UI shows a dark backdrop.
+    #[tauri::command]
+    async fn mpv_idle(app: tauri::State<'_, App>) -> Result<bool, String> {
+        if app.separate.load(Ordering::Relaxed) { return Ok(true); }
+        Ok(app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("idle-active")).as_deref() != Some("no"))
+    }
     #[tauri::command]
     async fn self_test(app: tauri::State<'_, App>) -> Result<String, String> {
         let tuned = app.tuned.clone();
@@ -418,7 +425,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }

@@ -174,3 +174,9 @@
 ## Phase 17 — 0.1.3 self-test (2026-12-01)
 - [x] Settings → Diagnostics → "Run self-test": headless libmpv instance (vo/ao null) checks library load, tuned option acceptance, versions, `loadfile … replace -1 start=`, speech `af` chain apply/clear, `sub-margin-y`, volume, end-file + log event decoding (verifies the FFI event structs), shutdown time, display modes; result shown in the UI and included in the diagnostic export
 - [x] `cargo test` 28/28, Windows-target release build OK; packages 0.1.3 (installer + portable zip). Self-test itself has never run (needs Windows).
+
+## Phase 18 — first Windows run results + idle backdrop (2026-12-01)
+- [x] First run on Windows 11 (user): shell, WebView2 UI, fonts and transparent window work. Tuner readout on that machine: 32 cores, 21.8/32.4 GB RAM, 144 Hz, 16.2 GB VRAM, Vulkan loader true → `vo=gpu-next`, `gpu-api=vulkan`, `hwdec=auto-copy`, cache 500 MB / 150 MB back / 60 s. libmpv build mpv v0.42.0-5-g55d3feb45 / ffmpeg N-128607 loaded from the portable folder; no recent errors, no auto-fixes.
+- [x] Self-test 11/12 PASS (load, tuned options accepted, `loadfile … replace -1 start=` syntax, speech filter chain apply/clear, `sub-margin-y`, volume 150, end-file decoded, shutdown 327 ms, display modes 59/60/100/120/144 Hz). The one FAIL (0 log events) was a test flaw: the app requests `warn` logs only, which a clean run never emits; the test now requests verbose logs so the log-event struct decode is actually exercised.
+- [x] Dark idle backdrop: window background is `#0B0E14` while no file is loaded (mpv `idle-active`) and in separate-video mode; transparent only while video is loaded. Verified in headless Chromium; not yet seen on Windows.
+- [ ] Still unknown: whether embedded video shows through the transparent WebView2 layer (needs a file played; try "Separate video window" if hidden).

@@ -32,6 +32,9 @@ T.event?.listen('nexus:seek', (e) => {
 });
 // Startup problems (e.g. libmpv missing) happen before the UI listens: surface the latest.
 setTimeout(() => inv('diag_get').then((d) => { if (d.errors.length) show('Startup problem: ' + d.errors[d.errors.length - 1].slice(0, 220)); }).catch(() => {}), 1500);
+// Dark backdrop while nothing is playing (the window is transparent so video can show through while playing).
+setInterval(() => inv('mpv_idle').then((i) => document.documentElement.classList.toggle('idle', i), () => document.documentElement.classList.add('idle')), 500);
+document.documentElement.classList.add('idle');
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
 $('list').onclick = () => pl.toggle();
