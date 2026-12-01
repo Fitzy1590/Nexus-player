@@ -630,6 +630,7 @@ private fun SpeedPanel(c: PlaybackController) {
     }
 }
 
+@UnstableApi
 @Composable
 internal fun SubtitleStylePanel(c: PlaybackController) {
     val s = c.subtitleStyle
