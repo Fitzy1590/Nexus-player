@@ -38,13 +38,13 @@ export function initSettings({ inv, listen }) {
   }, say) });
   async function loadDiag() {
     try {
-      const d = await inv('diag_get'); sep = d.separate; sepBtn.setAttribute('aria-pressed', String(sep)); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
+      const d = await inv('diag_get'); sep = d.separate; sepBtn.setAttribute('aria-pressed', String(!sep)); logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
       const last = (a, n) => a.slice(-n).join('\n') || '(none)';
       diagInfo.textContent = 'errors (last 5)\n' + last(d.errors, 5) + '\n\nauto-fixes (last 5)\n' + last(d.fixes, 5) + (d.crashes.length ? '\n\ncrash reports: ' + d.crashes.join(', ') : '');
     } catch (e) { diagInfo.textContent = String(e); }
   }
-  let sep = false;
-  const sepBtn = el('button', { className: 't', textContent: 'Separate video window', onclick: () => { sep = !sep; sepBtn.setAttribute('aria-pressed', String(sep)); call('set_video_mode', { separate: sep }); } });
+  let sep = true;
+  const sepBtn = el('button', { className: 't', textContent: 'Embedded video (experimental)', onclick: () => { sep = !sep; sepBtn.setAttribute('aria-pressed', String(!sep)); call('set_video_mode', { separate: sep }); } });
   // Updates (Windows): check GitHub Releases, one-click download + verify + install.
   const updInfo = el('pre'), updNote = el('div', { className: 'note', role: 'status' });
   let auto = true;

@@ -188,3 +188,9 @@
 - [x] Android already has an updater (Phase "In-app updates"); no Android change. Windows releases must be pre-releases tagged `win-vX.Y.Z` so `releases/latest` (Android) is not shadowed — `RELEASING_WINDOWS.md`
 - [x] `cargo test` 32/32, Windows-target release build OK; UI checked in headless Chromium (mock); 0.1.4 packages
 - [ ] Unverified: the whole update path against a real release (none exists for Windows yet), silent install + relaunch, UAC fallback, `/S` handling of the NSIS installer on Windows
+
+## Phase 20 — embedded video fails on Windows; separate window is now the default, 0.1.5 (2026-12-01)
+- [x] User run of 0.1.4 on Windows 11: two `[Stream]` items loaded, mpv reported a file loaded (UI went transparent) but **no video drawn in the embedded area**; the transparent window showed another window behind it; diagnostics: no errors, no auto-fixes, self-test 12/12 expected. Conclusion [PLAUSIBLE]: the child-HWND video is not composited through the transparent WebView2 window (SPEC §5.2 risk confirmed); cause not proven.
+- [x] Default is now mpv's own window (mpv keys/OSC) with this window as playlist/settings panel; embedded video is opt-in (Settings → "Embedded video (experimental)", `--embedded-video`, flag file `embedded_video`); `force-window=no` so mpv's window appears when a video loads; drawers 95 % opaque; NSIS shortcut now "(embedded video, experimental)"
+- [x] `cargo test` 32/32, Windows-target release build OK
+- [ ] Unverified: that mpv's own window shows the video and accepts keys on the user's machine; embedded mode remains unfixed (candidates: render API into the WebView-free region, or WebView bounds override)

@@ -24,11 +24,11 @@ mod shell {
         update: Mutex<Option<Update>>, http: reqwest::Client, selftest: Mutex<String>, separate: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
     }
 
-    /// Embedded: our WebView UI handles input. Separate window (fallback if embedding fails): mpv's own window and keys.
+    /// Separate window (default): mpv's own window, OSC and keys. Embedded (experimental, needs transparent WebView over a child HWND): our UI handles input.
     fn extras(separate: bool) -> Vec<(&'static str, String)> {
         let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
         vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate)), ("input-default-bindings", on(separate)),
-             ("input-vo-keyboard", on(separate)), ("force-window", on(separate))]
+             ("input-vo-keyboard", on(separate)), ("force-window", "no".into())]
     }
     fn mpv_pairs(tuned: &auto_tuner::MpvOptions, step: usize, separate: bool) -> Option<Vec<(&'static str, String)>> {
         let mut o = tuned.pairs_at(step)?;
@@ -337,8 +337,8 @@ mod shell {
     /// Switch between embedded video and mpv's own window (fallback if the embedded video is hidden). Persisted; rebuilds libmpv.
     #[tauri::command]
     async fn set_video_mode(h: tauri::AppHandle, app: tauri::State<'_, App>, separate: bool) -> Result<(), String> {
-        let flag = app.cfg.with_file_name("separate_video");
-        if separate { if let Some(d) = flag.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(&flag, b"1"); } else { let _ = std::fs::remove_file(&flag); }
+        let flag = app.cfg.with_file_name("embedded_video");
+        if !separate { if let Some(d) = flag.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(&flag, b"1"); } else { let _ = std::fs::remove_file(&flag); }
         app.separate.store(separate, Ordering::Relaxed);
         diag::log("video", || format!("separate window = {separate}"));
         let step = *app.step.lock().unwrap();
@@ -517,7 +517,7 @@ mod shell {
                 diag::log("startup", || format!("tuned {:?}", tuned.pairs()));
                 let timer = TimerLock::acquire();
                 diag::log("startup", || format!("timer granted {} x100ns", timer.granted_100ns));
-                let separate = std::env::args().any(|a| a == "--separate-video") || app.path().app_config_dir()?.join("separate_video").exists();
+                let separate = !(std::env::args().any(|a| a == "--embedded-video") || app.path().app_config_dir()?.join("embedded_video").exists());
                 let (mpv, lib) = match make_mpv(video, separate, &mpv_pairs(&tuned, 0, separate).unwrap_or_default()) { Ok((m, l)) => (Some(m), l), Err(e) => { diag::error("startup", &e); (None, String::new()) } };
                 let cfg = app.path().app_config_dir()?.join("hotkeys.json");
                 let keys = match std::fs::read_to_string(&cfg) {
