@@ -19,6 +19,15 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 
 - [ ] **Overlay (experimental)**: Settings -> Video mode -> *overlay on mpv* (restarts) or start with `--overlay-video`. mpv's window opens and our transparent controls sit exactly on top. Check: controls appear when you move the mouse and hide after ~3 s; when hidden, clicks reach mpv (double-click = fullscreen); controls follow when you move/resize mpv's window; fullscreen (button or `f`) keeps the overlay on top; multi-monitor / 125 %+ DPI placement; Space/arrows work (focus on either window); closing mpv's window recreates a fresh player instead of breaking the app.
 
+## 1b. 0.1.8 additions
+- [ ] **Keys in mpv's window**: with mpv's window focused (not this panel), press Space, arrows, `f`, `m`, `,` `.`: they run *our* profile. Rebind "Seek +10 s" in Settings -> Hotkeys to a new key, then press it in mpv's window (works without restarting). A key you cleared does nothing in mpv's window.
+- [ ] **Mouse in mpv's window**: double-click = fullscreen, wheel = volume, Esc leaves fullscreen.
+- [ ] **Saved playlist**: add 3 items, close the app, reopen: list, current item, loop/shuffle are back. Invalid/edited entries are dropped.
+- [ ] **Resume**: play an item past 30 s, close, reopen, play the same item: it resumes (within ~5 s of where you left). An item watched to the last 30 s starts from the beginning.
+- [ ] **Saved settings**: set volume 150, subtitle offset 90, speech isolator on; restart: values and mpv audio match. Change volume in mpv's window (wheel): the slider here follows and survives a restart.
+- [ ] **Survives mpv restart**: close mpv's window (or trigger a fallback): new instance keeps volume, subtitle offset, speech, speed, zoom and aspect, and the same keys work.
+- [ ] Embedded mode is gone (old saved "embedded" setting is ignored).
+
 ## 2. Playback + hotkeys
 - [ ] Space/seek keys do nothing until bound: confirm default **mpv** preset binds only `,` `.` `S` `Backspace`.
 - [ ] Settings → Hotkeys → rebind "Seek +10 s" to `Ctrl+ArrowRight`; press it: video jumps 10 s.

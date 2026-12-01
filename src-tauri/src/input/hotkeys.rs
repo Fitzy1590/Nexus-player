@@ -47,8 +47,9 @@ impl Action {
 }
 
 /// Mutable player state the actions depend on.
-#[derive(Debug, Default)]
-pub struct State { pub sub_margin_px: u16, pub speech_on: bool, pub aspect: usize }
+#[derive(Debug)]
+pub struct State { pub sub_margin_px: u16, pub speech_on: bool, pub speech_db: f32, pub aspect: usize }
+impl Default for State { fn default() -> Self { Self { sub_margin_px: 0, speech_on: false, speech_db: 8.0, aspect: 0 } } }
 
 impl Action {
     pub fn commands(&self, st: &mut State) -> Vec<Vec<String>> {
@@ -81,7 +82,7 @@ impl Action {
             Action::Fullscreen => vec![c(&["cycle", "fullscreen"])],
             Action::SpeechToggle => {
                 st.speech_on = !st.speech_on;
-                if st.speech_on { vec![c(&["af", "set", &speech_dsp::af_chain(8.0, 120.0)])] } else { vec![c(&["af", "clr", ""])] }
+                if st.speech_on { vec![c(&["af", "set", &speech_dsp::af_chain(st.speech_db, 120.0)])] } else { vec![c(&["af", "clr", ""])] }
             }
         }
     }
@@ -102,6 +103,35 @@ pub fn chord(s: &str) -> String {
     let mut out = String::new();
     for (on, n) in [(ctrl, "Ctrl+"), (alt, "Alt+"), (shift, "Shift+")] { if on { out.push_str(n) } }
     out + &key
+}
+
+/// Our canonical chord (`Ctrl+Alt+Shift+Key`, multi-char keys lowercased after the first letter) → mpv key name.
+/// Shift+letter becomes the uppercase letter (mpv's convention). None = no mpv equivalent.
+pub fn mpv_key(chord: &str) -> Option<String> {
+    let parts: Vec<&str> = chord.split('+').collect();
+    let (mods, key) = parts.split_at(parts.len().checked_sub(1)?);
+    let key = *key.first()?;
+    let shift = mods.contains(&"Shift");
+    let base = match key.to_ascii_lowercase().as_str() {
+        "arrowleft" => "LEFT".to_string(), "arrowright" => "RIGHT".into(), "arrowup" => "UP".into(), "arrowdown" => "DOWN".into(),
+        "space" => "SPACE".into(), "backspace" => "BS".into(), "enter" => "ENTER".into(), "escape" => "ESC".into(), "tab" => "TAB".into(),
+        "delete" => "DEL".into(), "insert" => "INS".into(), "home" => "HOME".into(), "end" => "END".into(), "pageup" => "PGUP".into(), "pagedown" => "PGDWN".into(),
+        k if k.len() >= 2 && k.starts_with('f') && k[1..].parse::<u8>().map_or(false, |n| (1..=24).contains(&n)) => k.to_ascii_uppercase(),
+        k if k.chars().count() == 1 => {
+            let c = k.chars().next()?;
+            if c.is_ascii_alphabetic() { return Some(format!("{}{}", mods_prefix(mods, true), if shift { c.to_ascii_uppercase() } else { c })); }
+            c.to_string()
+        }
+        _ => return None,
+    };
+    Some(format!("{}{base}", mods_prefix(mods, false)))
+}
+fn mods_prefix(mods: &[&str], letter: bool) -> String {
+    let mut s = String::new();
+    for m in ["Ctrl", "Alt", "Shift"] {
+        if mods.contains(&m) && !(letter && m == "Shift") { s.push_str(m); s.push('+'); }
+    }
+    s
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -189,6 +219,22 @@ mod tests {
         assert_eq!((k("Space"), k("f"), k("ArrowRight"), k("ArrowDown")), (Action::PlayPause, Action::Fullscreen, Action::Seek(5), Action::Seek(-60)));
         let mut st = State::default();
         assert_eq!(Action::PlayPause.commands(&mut st)[0], ["cycle", "pause"]);
+    }
+    #[test]
+    fn mpv_key_names() {
+        let k = |c: &str| mpv_key(&chord(c));
+        assert_eq!(k("ArrowLeft").as_deref(), Some("LEFT"));
+        assert_eq!(k("Ctrl+ArrowRight").as_deref(), Some("Ctrl+RIGHT"));
+        assert_eq!(k("Shift+ArrowUp").as_deref(), Some("Shift+UP"));
+        assert_eq!(k("Space").as_deref(), Some("SPACE"));
+        assert_eq!(k("Backspace").as_deref(), Some("BS"));
+        assert_eq!(k("s").as_deref(), Some("s"));
+        assert_eq!(k("Shift+s").as_deref(), Some("S"));
+        assert_eq!(k("Ctrl+Shift+s").as_deref(), Some("Ctrl+S"));
+        assert_eq!(k(",").as_deref(), Some(","));
+        assert_eq!(k("F11").as_deref(), Some("F11"));
+        assert_eq!(k("PageDown").as_deref(), Some("PGDWN"));
+        assert_eq!(k("Dead"), None);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }

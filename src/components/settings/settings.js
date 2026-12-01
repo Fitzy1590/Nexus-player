@@ -15,7 +15,7 @@ export function initSettings({ inv, listen }) {
     const out = el('output', { textContent: fmt(val) });
     const r = el('input', { type: 'range', min, max, step, value: val, ariaLabel: label });
     r.oninput = () => { out.textContent = fmt(+r.value); onInput(+r.value); };
-    return { row: el('label', {}, el('span', { textContent: label }), r, out), r };
+    return { row: el('label', {}, el('span', { textContent: label }), r, out), r, set: (v) => { r.value = v; out.textContent = fmt(+v); } };
   };
   const call = (c, a) => inv(c, a).then(() => say(), say);
   let speechOn = false, speechDb = 8;
@@ -43,7 +43,7 @@ export function initSettings({ inv, listen }) {
       diagInfo.textContent = 'errors (last 5)\n' + last(d.errors, 5) + '\n\nauto-fixes (last 5)\n' + last(d.fixes, 5) + (d.crashes.length ? '\n\ncrash reports: ' + d.crashes.join(', ') : '');
     } catch (e) { diagInfo.textContent = String(e); }
   }
-  const modeSel = el('select', { ariaLabel: 'Video mode' }, ...[['separate', 'Video: mpv window (default)'], ['overlay', 'Video: overlay on mpv (experimental)'], ['embedded', 'Video: embedded (experimental, not visible)']].map(([v, t]) => el('option', { value: v, textContent: t })));
+  const modeSel = el('select', { ariaLabel: 'Video mode' }, ...[['separate', 'Video: mpv window (default)'], ['overlay', 'Video: overlay on mpv (experimental)']].map(([v, t]) => el('option', { value: v, textContent: t })));
   modeSel.onchange = () => { say('Restarting to apply the video mode...'); inv('set_video_mode', { mode: modeSel.value }).catch(say); };
   // Updates (Windows): check GitHub Releases, one-click download + verify + install.
   const updInfo = el('pre'), updNote = el('div', { className: 'note', role: 'status' });
@@ -99,5 +99,19 @@ export function initSettings({ inv, listen }) {
     } catch (e) { tuner.textContent = String(e); }
   }
   refresh(); loadTuner(); loadDiag(); inv('update_get').then(showUpd, () => {});
-  return { toggle: () => { root.classList.toggle('open'); loadDiag(); }, reload: loadDiag };
+  // Restore the saved playback settings into the controls (the backend already applied them to mpv).
+  inv('settings_get').then((s) => {
+    vol.set(s.volume); sub.set(s.sub_margin); spDb.set(s.speech_db); speechDb = s.speech_db;
+    speechOn = s.speech_on; spBtn.setAttribute('aria-pressed', String(speechOn));
+    afr = s.afr; afrBtn.setAttribute('aria-pressed', String(afr));
+  }, () => {});
+  return {
+    toggle: () => { root.classList.toggle('open'); loadDiag(); },
+    reload: loadDiag,
+    // Follow changes made elsewhere (mpv's own window, hotkeys): volume slider and speech state.
+    sync: (s) => {
+      if (document.activeElement !== vol.r) vol.set(Math.round(s.volume));
+      if (s.speech !== speechOn) { speechOn = s.speech; spBtn.setAttribute('aria-pressed', String(speechOn)); }
+    },
+  };
 }

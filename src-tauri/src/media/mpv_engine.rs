@@ -23,15 +23,18 @@ struct MpvEvent { event_id: c_int, error: c_int, reply_userdata: u64, data: *mut
 #[repr(C)]
 struct LogMsg { prefix: *const c_char, level: *const c_char, text: *const c_char, log_level: c_int }
 #[repr(C)]
+struct ClientMsg { num_args: c_int, args: *const *const c_char }
+#[repr(C)]
 struct EndFile { reason: c_int, error: c_int }
 const EV_SHUTDOWN: c_int = 1;
 const EV_LOG: c_int = 2;
 const EV_END_FILE: c_int = 7;
+const EV_CLIENT_MSG: c_int = 16;
 const END_ERROR: c_int = 4;
 
 /// What the event thread reports.
 #[derive(Debug, Clone)]
-pub enum Event { Log { level: String, prefix: String, text: String }, EndFile { error: Option<String> }, Shutdown }
+pub enum Event { Log { level: String, prefix: String, text: String }, EndFile { error: Option<String> }, Shutdown, Message(Vec<String>) }
 pub type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 
 pub struct Mpv {
@@ -112,6 +115,11 @@ impl Mpv {
                         EV_LOG if !e.data.is_null() => {
                             let l = &*(e.data as *const LogMsg);
                             on_event(Event::Log { level: text(l.level), prefix: text(l.prefix), text: text(l.text) });
+                        }
+                        EV_CLIENT_MSG if !e.data.is_null() => {
+                            let m = &*(e.data as *const ClientMsg);
+                            let args = (0..m.num_args.max(0) as usize).map(|i| text(*m.args.add(i))).collect();
+                            on_event(Event::Message(args));
                         }
                         EV_END_FILE if !e.data.is_null() => {
                             let f = &*(e.data as *const EndFile);

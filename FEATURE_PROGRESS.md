@@ -210,3 +210,11 @@
 - [x] Closing mpv's own window now recreates a fresh libmpv (`Event::Shutdown`, rate-limited) instead of leaving the app without a player
 - [x] `cargo test` 34/34, Windows-target release build OK; UI checks (mock): overlay class/transparency, show/hide, hold reporting, mode selector, transport bar, update panel (restored after I accidentally dropped it mid-edit and the test caught it)
 - [ ] Unverified on Windows: overlay placement/click-through/focus/DPI/fullscreen, backend autoplay, shutdown recreate
+
+## Phase 23 — keys in mpv, saved playlist/settings, resume, 0.1.8 (2026-12-01)
+- [x] Hotkeys in mpv's own window: bindings registered with mpv's `keybind … script-message nexus-key "<chord>"`, received as client-message events (new FFI decode) and run through the same engine (stateful actions included); chord → mpv key-name map (`hotkeys::mpv_key`, tested); mpv built-in bindings off, mouse essentials kept (dbl-click fullscreen, wheel volume, Esc); re-synced on preset/rebind/rebuild
+- [x] `settings.json` (volume, mute, subtitle offset, speech on/dB, AFR): sanitised load, applied at launch and on every libmpv rebuild; volume/mute changed inside mpv are synced back (status poll) and the UI sliders follow; rebuild also restores speed, zoom, aspect, sub delay
+- [x] `playlist.json`: items (re-validated on load), current, loop, shuffle and per-item resume positions (saved every 5 s while playing; ≥30 s resumes via `loadfile … start=`; last 30 s counts as finished; position dropped when autoplay advances)
+- [x] Embedded video mode and its child window removed (a saved embedded flag is ignored)
+- [x] `cargo test` 37/37 (settings, saved-playlist round trip, mpv key names added), Windows-target release build OK; UI mock tests (settings restore + status sync)
+- [ ] Unverified on Windows: `keybind`/`script-message` round trip, client-message struct decode, resume, persistence files

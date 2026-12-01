@@ -12,13 +12,15 @@ mod shell {
     use nexus_core::system::{auto_tuner, profiler};
     use nexus_core::torrent::engine::Engine;
     use nexus_core::update::{self, Update};
-    use nexus_core::win32::{display, timer::TimerLock, video_window};
+    use nexus_core::settings::Settings;
+    use nexus_core::win32::{display, timer::TimerLock};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
     use tauri::{Emitter, Manager, WindowEvent};
 
     struct App {
+        settings: Mutex<Settings>, settings_path: PathBuf, pl_path: PathBuf, positions: Mutex<std::collections::HashMap<String, f64>>, mpv_keys: Mutex<Vec<String>>, last_pos_save: Mutex<std::time::Instant>,
         afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
         keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
         update: Mutex<Option<Update>>, http: reqwest::Client, selftest: Mutex<String>, separate: AtomicBool, overlay: bool, hold: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
@@ -28,7 +30,7 @@ mod shell {
     fn extras(separate: bool, overlay: bool) -> Vec<(&'static str, String)> {
         let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
         // overlay: mpv shows its window immediately (we need its handle) without its OSC; our transparent UI sits on top.
-        let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", on(separate)),
+        let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", "no".into()),
              ("input-vo-keyboard", on(separate)), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
         if separate { v.push(("title", "Nexus Player - ${media-title}".into())); }
         v
@@ -49,6 +51,13 @@ mod shell {
             },
             Event::EndFile { error: Some(e) } => diag::error("mpv-end-file", &e),
             Event::EndFile { error: None } => diag::log("mpv", || "end-file".into()),
+            Event::Message(a) if a.len() >= 2 && a[0] == "nexus-key" => {
+                if let Some(h) = HANDLE.get() {
+                    let (h, chord) = (h.clone(), a[1].clone());
+                    tauri::async_runtime::spawn(async move { if let Err(e) = run_chord(&h, &chord).await { diag::log("keys", || format!("{chord}: {e}")); } });
+                }
+            }
+            Event::Message(_) => {}
             // The user closed mpv's own window (or mpv quit): start a fresh idle instance so the app keeps working.
             Event::Shutdown => {
                 static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -84,23 +93,62 @@ mod shell {
     static HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
     fn notify(msg: &str) { if let Some(h) = HANDLE.get() { let _ = h.emit("nexus:fix", diag::redact(msg)); } }
 
-    /// Recreate libmpv at ladder `step`, restoring file, position, subtitle offset and speech filter.
+    fn save_settings(app: &App) { let s = app.settings.lock().unwrap().clone(); if let Err(e) = s.save(&app.settings_path) { diag::log("settings", || format!("save failed: {e}")); } }
+    fn save_pl(app: &App) {
+        let saved = { let pl = app.pl.lock().unwrap(); let pos = app.positions.lock().unwrap(); pl.to_saved(&pos) };
+        if let Some(d) = app.pl_path.parent() { let _ = std::fs::create_dir_all(d); }
+        let tmp = app.pl_path.with_extension("json.tmp");
+        if std::fs::write(&tmp, serde_json::to_string(&saved).unwrap_or_default()).and_then(|_| std::fs::rename(&tmp, &app.pl_path)).is_err() { diag::log("playlist", || "save failed".into()); }
+    }
+    /// Push persisted settings into a (new) libmpv instance.
+    fn apply_settings(m: &Mpv, s: &Settings) {
+        let _ = m.set("volume", &s.volume.to_string());
+        let _ = m.set("mute", if s.mute { "yes" } else { "no" });
+        let _ = m.set("sub-margin-y", &s.sub_margin.to_string());
+        if s.speech_on { let _ = m.set("af", &nexus_core::media::speech_dsp::af_chain(s.speech_db, 120.0)); }
+    }
+    /// Make mpv's own window use our hotkey profile: each bound key sends `script-message nexus-key <chord>` back to us, so every action
+    /// (including stateful ones) runs through the same engine as keys pressed in this window. mpv's built-in bindings are off.
+    fn sync_keys(app: &App) {
+        let g = app.mpv.lock().unwrap();
+        let Some(m) = g.as_ref() else { return };
+        let binds: Vec<(String, String)> = {
+            let k = app.keys.lock().unwrap();
+            k.0.bindings.iter().filter(|(c, _)| !c.contains('"') && !c.contains('\\')).filter_map(|(c, _)| hotkeys::mpv_key(c).map(|mk| (mk, c.clone()))).collect()
+        };
+        let mut reg = app.mpv_keys.lock().unwrap();
+        for old in reg.iter() { if !binds.iter().any(|(k, _)| k == old) { let _ = m.command(&["keybind", old, "ignore"]); } }
+        for (mk, chord) in &binds { let _ = m.command(&["keybind", mk, &format!("script-message nexus-key \"{chord}\"")]); }
+        *reg = binds.iter().map(|(k, _)| k.clone()).collect();
+        for (k, c) in [("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
+            if !reg.iter().any(|r| r == k) { let _ = m.command(&["keybind", k, c]); }
+        }
+        diag::log("keys", || format!("registered {} keys in mpv", binds.len()));
+    }
+
+    /// Recreate libmpv at ladder `step`, restoring file, position, settings (volume, subtitle offset, speech, mute) and view state (speed, zoom, aspect).
     async fn rebuild(h: &tauri::AppHandle, step: usize) -> Result<(), String> {
         let app = h.state::<App>();
         let pairs = mpv_pairs(&app.tuned, step, app.separate.load(Ordering::Relaxed), app.overlay).ok_or("no further fallback")?;
-        let (path, pos) = { let g = app.mpv.lock().unwrap(); g.as_ref().map(|m| (m.get("path"), m.get("time-pos"))).unwrap_or((None, None)) };
+        let (path, pos, view) = {
+            let g = app.mpv.lock().unwrap();
+            match g.as_ref() {
+                Some(m) => (m.get("path"), m.get("time-pos"), ["speed", "video-zoom", "video-aspect-override", "keepaspect", "sub-delay"].iter().filter_map(|k| m.get(k).map(|v| (*k, v))).collect::<Vec<_>>()),
+                None => (None, None, vec![]),
+            }
+        };
         let old = app.mpv.lock().unwrap().take();
         tauri::async_runtime::spawn_blocking(move || drop(old)).await.map_err(|e| e.to_string())?;
         let (m, lib) = make_mpv(app.video, app.separate.load(Ordering::Relaxed), &pairs)?;
-        let (sub, speech) = { let k = app.keys.lock().unwrap(); (k.1.sub_margin_px, k.1.speech_on) };
-        let _ = m.set("sub-margin-y", &sub.to_string());
-        if speech { let _ = m.set("af", &nexus_core::media::speech_dsp::af_chain(8.0, 120.0)); }
+        { let s = app.settings.lock().unwrap().clone(); apply_settings(&m, &s); }
+        for (k, v) in &view { let _ = m.set(k, v); }
         if let Some(p) = path {
             let r = match pos { Some(t) => m.command(&["loadfile", &p, "replace", "-1", &format!("start={t}")]), None => Err(String::new()) };
             if r.is_err() { let _ = m.command(&["loadfile", &p]); }
         }
         *app.lib.lock().unwrap() = lib;
         *app.mpv.lock().unwrap() = Some(m);
+        sync_keys(&app);
         Ok(())
     }
 
@@ -176,11 +224,19 @@ mod shell {
             it
         };
         diag::log("play", || format!("item {i} {} {}", it.source.badge(), it.uri));
+        let resume = app.positions.lock().unwrap().get(&it.uri).copied().filter(|t| *t >= 30.0);
+        save_pl(app);
         let uri = if it.source == Source::Magnet {
             let e = app.engine.get_or_try_init(|| Engine::start(app.cache.clone())).await.map_err(|e| e.to_string())?;
             e.add_magnet(&it.uri).await.map_err(|e| e.to_string())?
         } else { it.uri };
-        app.mpv.lock().unwrap().as_ref().ok_or("libmpv not loaded")?.command(&["loadfile", &uri])
+        let g = app.mpv.lock().unwrap();
+        let m = g.as_ref().ok_or("libmpv not loaded")?;
+        match resume {
+            // resume where this item was left (falls back to a plain load if the options syntax is rejected)
+            Some(t) => m.command(&["loadfile", &uri, "replace", "-1", &format!("start={t:.1}")]).or_else(|_| m.command(&["loadfile", &uri])),
+            None => m.command(&["loadfile", &uri]),
+        }
     }
     fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
 
@@ -205,17 +261,22 @@ mod shell {
             } else { app.pl.lock().unwrap().add(&s) };
             if let Err(e) = r { errs.push(format!("{e}: {s}")); }
         }
+        save_pl(&app);
         Ok(errs)
     }
     #[tauri::command]
     async fn pl_remove(app: tauri::State<'_, App>, index: usize) -> Result<(), String> {
         let uri = { let mut p = app.pl.lock().unwrap(); let u = p.items.get(index).map(|i| i.uri.clone()); p.remove(index); u };
+        if let Some(u) = &uri { app.positions.lock().unwrap().remove(u); }
+        save_pl(&app);
         if let (Some(u), Some(e)) = (uri, app.engine.get()) { e.forget(&u).await; }
         Ok(())
     }
     #[tauri::command]
     async fn pl_clear(app: tauri::State<'_, App>) -> Result<(), String> {
         let uris: Vec<String> = { let mut p = app.pl.lock().unwrap(); let v = p.items.iter().map(|i| i.uri.clone()).collect(); p.items.clear(); p.cur = None; v };
+        app.positions.lock().unwrap().clear();
+        save_pl(&app);
         if let Some(e) = app.engine.get() { for u in uris { e.forget(&u).await; } }
         Ok(())
     }
@@ -240,6 +301,8 @@ mod shell {
     #[tauri::command]
     async fn set_afr(app: tauri::State<'_, App>, on: bool) -> Result<(), String> {
         app.afr.store(on, Ordering::Relaxed);
+        app.settings.lock().unwrap().afr = on;
+        save_settings(&app);
         if !on { display::restore(); }
         Ok(())
     }
@@ -253,7 +316,9 @@ mod shell {
     }
     #[tauri::command]
     async fn pl_opts(app: tauri::State<'_, App>, looping: String, shuffle: bool) -> Result<(), String> {
-        let mut p = app.pl.lock().unwrap(); p.set_loop(&looping); p.shuffle = shuffle; Ok(())
+        { let mut p = app.pl.lock().unwrap(); p.set_loop(&looping); p.shuffle = shuffle; }
+        save_pl(&app);
+        Ok(())
     }
     #[tauri::command]
     async fn pl_export(app: tauri::State<'_, App>) -> Result<String, String> { Ok(app.pl.lock().unwrap().export_m3u()) }
@@ -263,19 +328,34 @@ mod shell {
         Ok(app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("eof-reached")).as_deref() == Some("yes"))
     }
 
-    /// Returns true when the chord is bound (JS then calls preventDefault).
-    #[tauri::command]
-    async fn hotkey(h: tauri::AppHandle, app: tauri::State<'_, App>, chord: String) -> Result<bool, String> {
-        let mut k = app.keys.lock().unwrap();
-        let Some(a) = k.0.map().get(&hotkeys::chord(&chord)).copied() else { return Ok(false) };
-        let cmds = a.commands(&mut k.1);
-        drop(k);
-        let g = app.mpv.lock().unwrap();
-        let m = g.as_ref().ok_or("libmpv not loaded")?;
-        for c in cmds { m.command(&c)?; }
+    /// Run the action bound to `chord` (from this window's keys or mpv's window via `nexus-key` messages). Returns whether it was bound.
+    async fn run_chord(h: &tauri::AppHandle, chord: &str) -> Result<bool, String> {
+        let app = h.state::<App>();
+        let (a, cmds) = {
+            let mut k = app.keys.lock().unwrap();
+            let Some(a) = k.0.map().get(&hotkeys::chord(chord)).copied() else { return Ok(false) };
+            let cmds = a.commands(&mut k.1);
+            (a, cmds)
+        };
+        { let g = app.mpv.lock().unwrap(); let m = g.as_ref().ok_or("libmpv not loaded")?; for c in cmds { m.command(&c)?; } }
         if let hotkeys::Action::Seek(s) = a { let _ = h.emit("nexus:seek", s); }
+        // stateful actions (subtitle offset, speech toggle) are persisted
+        let changed = {
+            let k = app.keys.lock().unwrap();
+            let mut st = app.settings.lock().unwrap();
+            let c = st.sub_margin != k.1.sub_margin_px || st.speech_on != k.1.speech_on;
+            st.sub_margin = k.1.sub_margin_px; st.speech_on = k.1.speech_on;
+            c
+        };
+        if changed { save_settings(&app); }
         Ok(true)
     }
+    /// Returns true when the chord is bound (JS then calls preventDefault).
+    #[tauri::command]
+    async fn hotkey(h: tauri::AppHandle, chord: String) -> Result<bool, String> { run_chord(&h, &chord).await }
+
+    #[tauri::command]
+    async fn settings_get(app: tauri::State<'_, App>) -> Result<Settings, String> { Ok(app.settings.lock().unwrap().clone()) }
 
     #[derive(serde::Serialize)]
     struct KeyRow { label: &'static str, chords: Vec<String> }
@@ -299,7 +379,9 @@ mod shell {
     async fn keys_preset(app: tauri::State<'_, App>, name: String) -> Result<Keys, String> {
         let p = Profile::by_name(&name).ok_or("unknown preset")?;
         save_keys(&app, &p);
-        let v = keys_view(&p); app.keys.lock().unwrap().0 = p; Ok(v)
+        let v = keys_view(&p); app.keys.lock().unwrap().0 = p;
+        sync_keys(&app);
+        Ok(v)
     }
     /// `chord` empty = unbind. Err names the action that already owns the chord.
     #[tauri::command]
@@ -308,21 +390,32 @@ mod shell {
         let mut k = app.keys.lock().unwrap();
         k.0.rebind(&chord, a).map_err(|c| format!("already used by {}", c.0.label().unwrap_or("another action")))?;
         save_keys(&app, &k.0);
-        Ok(keys_view(&k.0))
+        let v = keys_view(&k.0);
+        drop(k);
+        sync_keys(&app);
+        Ok(v)
     }
     #[tauri::command]
     async fn set_sub_margin(app: tauri::State<'_, App>, px: i32) -> Result<(), String> {
-        app.keys.lock().unwrap().1.sub_margin_px = nexus_core::media::subtitle::clamp(px);
+        let v = nexus_core::media::subtitle::clamp(px);
+        app.keys.lock().unwrap().1.sub_margin_px = v;
+        app.settings.lock().unwrap().sub_margin = v;
+        save_settings(&app);
         run_mpv(&app, vec![nexus_core::media::subtitle::command(px)])
     }
     #[tauri::command]
     async fn set_volume(app: tauri::State<'_, App>, pct: f32) -> Result<(), String> {
-        run_mpv(&app, vec![vec!["set".into(), "volume".into(), pct.clamp(0.0, 200.0).to_string()]])
+        let v = pct.clamp(0.0, 200.0);
+        app.settings.lock().unwrap().volume = v;
+        save_settings(&app);
+        run_mpv(&app, vec![vec!["set".into(), "volume".into(), v.to_string()]])
     }
     /// Speech isolator on/off; `db` clamped to 6.5–12.
     #[tauri::command]
     async fn set_speech(app: tauri::State<'_, App>, on: bool, db: f32) -> Result<(), String> {
-        app.keys.lock().unwrap().1.speech_on = on;
+        { let mut k = app.keys.lock().unwrap(); k.1.speech_on = on; k.1.speech_db = db.clamp(6.5, 12.0); }
+        { let mut st = app.settings.lock().unwrap(); st.speech_on = on; st.speech_db = db.clamp(6.5, 12.0); }
+        save_settings(&app);
         let c = if on { vec!["af".into(), "set".into(), nexus_core::media::speech_dsp::af_chain(db, 120.0)] } else { vec!["af".into(), "clr".into(), "".into()] };
         run_mpv(&app, vec![c])
     }
@@ -353,9 +446,9 @@ mod shell {
         if let Some(m) = app.mpv.lock().unwrap().as_ref() { m.log_level(if on { "v" } else { "warn" }); }
         Ok(())
     }
-    fn mode_name(app: &App) -> &'static str { if app.overlay { "overlay" } else if app.separate.load(Ordering::Relaxed) { "separate" } else { "embedded" } }
+    fn mode_name(app: &App) -> &'static str { if app.overlay { "overlay" } else { "separate" } }
     /// Video mode: "separate" (default: mpv's own window), "overlay" (our transparent UI over mpv's window, experimental) or
-    /// "embedded" (experimental, known not to show video). Persisted as flag files; the app restarts to apply it.
+    /// (The old "embedded" mode never showed video and was removed; a saved embedded flag is ignored.) Persisted as a flag file; the app restarts to apply it.
     #[tauri::command]
     async fn set_video_mode(h: tauri::AppHandle, app: tauri::State<'_, App>, mode: String) -> Result<(), String> {
         let dir = app.cfg.parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -363,7 +456,6 @@ mod shell {
         for f in ["embedded_video", "overlay_video"] { let _ = std::fs::remove_file(dir.join(f)); }
         match mode.as_str() {
             "separate" => {}
-            "embedded" => { std::fs::write(dir.join("embedded_video"), b"1").map_err(|e| e.to_string())?; }
             "overlay" => { std::fs::write(dir.join("overlay_video"), b"1").map_err(|e| e.to_string())?; }
             _ => return Err("unknown video mode".into()),
         }
@@ -403,7 +495,7 @@ mod shell {
         let cb: OnEvent = Arc::new(move |e| match e {
             Event::Log { level, prefix, text } => { if l2.fetch_add(1, Ordering::Relaxed) == 0 { *s2.lock().unwrap() = format!("{level} [{prefix}] {text}"); } }
             Event::EndFile { error } => e2.lock().unwrap().push(format!("{error:?}")),
-            Event::Shutdown => {}
+            Event::Shutdown | Event::Message(_) => {}
         });
         let exe_dir: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).into_iter().collect();
         let libs = mpv_engine::find_library(&exe_dir);
@@ -442,17 +534,42 @@ mod shell {
     }
     /// True when no file is loaded (or in separate-window mode, where this window never shows video): UI shows a dark backdrop.
     #[derive(serde::Serialize, Default)]
-    struct Status { overlay: bool, loaded: bool, backdrop: bool, paused: bool, mute: bool, pos: f64, dur: f64, volume: f64, speed: f64, title: String }
+    struct Status { speech: bool, overlay: bool, loaded: bool, backdrop: bool, paused: bool, mute: bool, pos: f64, dur: f64, volume: f64, speed: f64, title: String }
     /// Transport state for the UI (polled). `backdrop` = show the dark backdrop (nothing loaded, or separate-window mode).
     #[tauri::command]
     async fn player_status(app: tauri::State<'_, App>) -> Result<Status, String> {
         let sep = app.separate.load(Ordering::Relaxed);
-        let g = app.mpv.lock().unwrap();
-        let Some(m) = g.as_ref() else { return Ok(Status { backdrop: true, overlay: app.overlay, ..Default::default() }) };
-        let f = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        let loaded = m.get("idle-active").as_deref() == Some("no");
-        Ok(Status { overlay: app.overlay, loaded, backdrop: !app.overlay && (sep || !loaded), paused: m.get("pause").as_deref() == Some("yes"), mute: m.get("mute").as_deref() == Some("yes"),
-            pos: f("time-pos"), dur: f("duration"), volume: f("volume"), speed: f("speed"), title: m.get("media-title").unwrap_or_default() })
+        let speech = app.keys.lock().unwrap().1.speech_on;
+        let st = {
+            let g = app.mpv.lock().unwrap();
+            let Some(m) = g.as_ref() else { return Ok(Status { backdrop: true, overlay: app.overlay, speech, ..Default::default() }) };
+            let f = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+            let loaded = m.get("idle-active").as_deref() == Some("no");
+            Status { speech, overlay: app.overlay, loaded, backdrop: !app.overlay && (sep || !loaded), paused: m.get("pause").as_deref() == Some("yes"), mute: m.get("mute").as_deref() == Some("yes"),
+                pos: f("time-pos"), dur: f("duration"), volume: f("volume"), speed: f("speed"), title: m.get("media-title").unwrap_or_default() }
+        };
+        // Two-way sync: volume/mute changed in mpv's own window are persisted (and the UI sliders follow via this status).
+        if st.volume > 0.0 || st.mute {
+            let changed = {
+                let mut c = app.settings.lock().unwrap();
+                let ch = (c.volume as f64 - st.volume).abs() > 0.5 || c.mute != st.mute;
+                if ch { c.volume = st.volume as f32; c.mute = st.mute; }
+                ch
+            };
+            if changed { save_settings(&app); }
+        }
+        // Resume positions: remember where the current item is (every 5 s); near the end the item counts as finished.
+        if st.loaded && st.dur > 0.0 {
+            let due = { let mut t = app.last_pos_save.lock().unwrap(); if t.elapsed().as_secs() >= 5 { *t = std::time::Instant::now(); true } else { false } };
+            if due {
+                let cur_uri = { let pl = app.pl.lock().unwrap(); pl.cur.and_then(|i| pl.items.get(i)).map(|i| i.uri.clone()) };
+                if let Some(u) = cur_uri {
+                    { let mut p = app.positions.lock().unwrap(); if st.pos > st.dur - 30.0 { p.remove(&u); } else if st.pos >= 10.0 { p.insert(u, st.pos); } }
+                    save_pl(&app);
+                }
+            }
+        }
+        Ok(st)
     }
     /// Transport commands: toggle_pause, mute, fullscreen, seek_abs(value), seek_rel(value).
     #[tauri::command]
@@ -562,6 +679,7 @@ mod shell {
             if !eof { advanced = false; continue; }
             if advanced { continue; }
             advanced = true;
+            { let u = { let pl = app.pl.lock().unwrap(); pl.cur.and_then(|i| pl.items.get(i)).map(|i| i.uri.clone()) }; if let Some(u) = u { app.positions.lock().unwrap().remove(&u); } }
             let next = app.pl.lock().unwrap().next();
             match next {
                 Some(i) => {
@@ -605,7 +723,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -622,9 +740,7 @@ mod shell {
                 tauri::async_runtime::spawn(recover_loop(app.handle().clone(), rx));
 
                 let w = app.get_webview_window("main").ok_or("no main window")?;
-                let parent = w.hwnd()?.0 as isize;
-                let size = w.inner_size()?;
-                let video = video_window::create(parent, size.width as i32, size.height as i32)?;
+                let video = 0isize; // no embedded child window any more
                 let prof = profiler::probe();
                 let tuned = auto_tuner::tune(&prof, None);
                 diag::log("startup", || format!("profile {prof:?}"));
@@ -633,21 +749,31 @@ mod shell {
                 diag::log("startup", || format!("timer granted {} x100ns", timer.granted_100ns));
                 let cfg_dir = app.path().app_config_dir()?;
                 let overlay_req = std::env::args().any(|a| a == "--overlay-video") || cfg_dir.join("overlay_video").exists();
-                let embedded = !overlay_req && (std::env::args().any(|a| a == "--embedded-video") || cfg_dir.join("embedded_video").exists());
-                let separate = !embedded;
+                let separate = true; // mpv always uses its own window now
                 let (mpv, lib) = match make_mpv(video, separate, &mpv_pairs(&tuned, 0, separate, overlay_req).unwrap_or_default()) { Ok((m, l)) => (Some(m), l), Err(e) => { diag::error("startup", &e); (None, String::new()) } };
                 // Overlay needs mpv's window; if libmpv failed to start, fall back to the normal window.
                 let overlay = overlay_req && mpv.is_some();
-                let cfg = app.path().app_config_dir()?.join("hotkeys.json");
+                let cfgdir = app.path().app_config_dir()?;
+                let settings = Settings::load(&cfgdir.join("settings.json"));
+                if let Some(m) = &mpv { apply_settings(m, &settings); }
+                let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
+                let pl_path = cfgdir.join("playlist.json");
+                let (playlist, positions) = std::fs::read_to_string(&pl_path).ok().and_then(|t| serde_json::from_str(&t).ok())
+                    .map(|sv| Playlist::from_saved(sv, seed)).unwrap_or_else(|| (Playlist::new(seed), Default::default()));
+                diag::log("startup", || format!("restored {} playlist items, {} resume positions", playlist.items.len(), positions.len()));
+                let cfg = cfgdir.join("hotkeys.json");
                 let keys = match std::fs::read_to_string(&cfg) {
                     Ok(t) => Profile::from_json(&t).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
                     Err(_) => Profile::mpv(),
                 };
                 app.manage(App {
-                    afr: AtomicBool::new(true), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
-                    pl: Mutex::new(Playlist::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1))),
-                    keys: Mutex::new((keys, State::default())), video, timer, update: Mutex::new(None), http: reqwest::Client::builder().user_agent(format!("NexusPlayer/{}", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())?, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), overlay, hold: AtomicBool::new(false), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                    settings_path: cfgdir.join("settings.json"), pl_path, positions: Mutex::new(positions), mpv_keys: Mutex::new(vec![]), last_pos_save: Mutex::new(std::time::Instant::now()),
+                    afr: AtomicBool::new(settings.afr), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
+                    pl: Mutex::new(playlist),
+                    keys: Mutex::new((keys, State { sub_margin_px: settings.sub_margin, speech_on: settings.speech_on, speech_db: settings.speech_db, aspect: 0 })), video, timer, update: Mutex::new(None), http: reqwest::Client::builder().user_agent(format!("NexusPlayer/{}", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())?, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), overlay, hold: AtomicBool::new(false), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
+                    settings: Mutex::new(settings),
                 });
+                sync_keys(&app.state::<App>());
                 tauri::async_runtime::spawn(auto_check(app.handle().clone()));
                 tauri::async_runtime::spawn(autoplay_loop(app.handle().clone()));
                 if overlay {
@@ -659,11 +785,8 @@ mod shell {
                 }
                 Ok(())
             })
-            .on_window_event(|win, e| {
+            .on_window_event(|_win, e| {
                 if let WindowEvent::Destroyed = e { display::restore(); }
-                if let WindowEvent::Resized(s) = e {
-                    if let Some(a) = win.try_state::<App>() { video_window::resize(a.video, s.width as i32, s.height as i32); }
-                }
             })
             .run(tauri::generate_context!())
             .expect("tauri run");

@@ -45,6 +45,16 @@ pub struct Snapshot { pub items: Vec<ItemView>, pub visible: Vec<usize>, pub cur
 
 pub fn is_list_path(p: &str) -> bool { let l = p.to_ascii_lowercase(); l.ends_with(".m3u") || l.ends_with(".m3u8") }
 
+#[derive(Serialize, Deserialize, Default)]
+pub struct SavedPlaylist {
+    #[serde(default)] pub items: Vec<Item>,
+    #[serde(default)] pub cur: Option<usize>,
+    #[serde(default)] pub looping: String,
+    #[serde(default)] pub shuffle: bool,
+    /// Resume positions in seconds, by item URI.
+    #[serde(default)] pub positions: std::collections::HashMap<String, f64>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Loop { #[default] Off, One, All }
 
@@ -86,6 +96,24 @@ impl Playlist {
             visible: self.filter(query), cur: self.cur, shuffle: self.shuffle,
             looping: match self.looping { Loop::Off => "off", Loop::One => "one", Loop::All => "all" },
         }
+    }
+    pub fn to_saved(&self, positions: &std::collections::HashMap<String, f64>) -> SavedPlaylist {
+        SavedPlaylist { items: self.items.clone(), cur: self.cur, looping: self.snapshot("").looping.to_string(), shuffle: self.shuffle, positions: positions.clone() }
+    }
+    /// Rebuild from a saved file. Every item is re-validated (scheme allowlist, magnet check); invalid ones are dropped and `cur` follows.
+    pub fn from_saved(s: SavedPlaylist, seed: u64) -> (Playlist, std::collections::HashMap<String, f64>) {
+        let mut p = Playlist::new(seed);
+        for (i, it) in s.items.iter().enumerate() {
+            if let Ok(mut v) = classify(&it.uri) {
+                if !it.title.trim().is_empty() { v.title = it.title.clone(); }
+                p.items.push(v);
+                if s.cur == Some(i) { p.cur = Some(p.items.len() - 1); }
+            }
+        }
+        p.set_loop(&s.looping);
+        p.shuffle = s.shuffle;
+        let pos = s.positions.into_iter().filter(|(u, t)| t.is_finite() && *t >= 0.0 && p.items.iter().any(|i| &i.uri == u)).collect();
+        (p, pos)
     }
     pub fn export_m3u(&self) -> String {
         let mut o = String::from("#EXTM3U\n");
@@ -139,6 +167,24 @@ mod tests {
         p.set_loop("all");
         let s = p.snapshot("b"); assert_eq!((s.looping, s.visible, s.items[0].badge), ("all", vec![0], "[Local]"));
         assert!(is_list_path("X.M3U8") && !is_list_path("a.mkv"));
+    }
+    #[test]
+    fn saved_playlist_round_trip_drops_invalid_and_remaps_cur() {
+        let mut p = Playlist::new(1);
+        for u in ["/a.mkv", "https://x/b.m3u8", "/c.ts"] { p.add(u).unwrap(); }
+        p.cur = Some(2); p.looping = Loop::All; p.shuffle = true;
+        let mut pos = std::collections::HashMap::new();
+        pos.insert("/c.ts".to_string(), 123.5);
+        pos.insert("/gone.mkv".to_string(), 9.0);
+        let mut saved = p.to_saved(&pos);
+        saved.items.insert(1, Item { source: Source::Stream, uri: "ftp://bad/x".into(), title: "bad".into() }); // hand-edited junk
+        saved.cur = Some(3);
+        let json = serde_json::to_string(&saved).unwrap();
+        let (q, qp) = Playlist::from_saved(serde_json::from_str(&json).unwrap(), 7);
+        assert_eq!(q.items.iter().map(|i| i.uri.as_str()).collect::<Vec<_>>(), ["/a.mkv", "https://x/b.m3u8", "/c.ts"]);
+        assert_eq!((q.cur, q.looping, q.shuffle), (Some(2), Loop::All, true));
+        assert_eq!(qp.len(), 1);
+        assert_eq!(qp["/c.ts"], 123.5);
     }
     #[test]
     fn m3u_round_trip_and_filter() {

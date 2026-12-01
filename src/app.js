@@ -52,6 +52,7 @@ setInterval(() => inv('player_status').then((s) => {
   $('mute').setAttribute('aria-pressed', String(s.mute));
   document.documentElement.classList.toggle('idle', s.backdrop);
   document.documentElement.classList.toggle('overlay', s.overlay);
+  if (s.loaded) st.sync(s);
 }, () => document.documentElement.classList.add('idle')), 500);
 addEventListener('error', (e) => inv('diag_report', { tag: 'js', msg: `${e.message} @${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', (e) => inv('diag_report', { tag: 'promise', msg: String(e.reason) }).catch(() => {}));
