@@ -21,7 +21,7 @@ data class DspParams(
     val eqDb: List<Float> = List(5) { 0f },
     /** Software volume 0..2 (0–200 %). */
     val volume: Float = 1f,
-    /** Clarity 0..1: 80 Hz high-pass, 3.2 kHz presence (≤ +4 dB), split-band de-esser, gentle speech compressor. */
+    /** Clarity 0..1: 80 Hz high-pass, 3.2 kHz presence (≤ +6 dB), 300 Hz mud cut (≤ −3 dB), split-band de-esser, gentle speech compressor. */
     val clarity: Float = 0f,
 ) {
     companion object {
@@ -44,9 +44,9 @@ class DspEngine {
     private var sampleRate = 48_000
     private var channels = 2
 
-    // Filter slots: 0 = bass shelf, 1 = dialogue peak, 2..6 = EQ bands, 7 = high-pass, 8 = presence, 9 = de-ess sibilance detector.
-    private val nFilters = 10
-    private val chainEnd = 9 // slots 0..8 run in the signal chain; 9 only feeds the de-esser
+    // Filter slots: 0 = bass shelf, 1 = dialogue peak, 2..6 = EQ bands, 7 = high-pass, 8 = presence, 9 = low-mid mud cut (300 Hz), 10 = de-ess sibilance detector.
+    private val nFilters = 11
+    private val chainEnd = 10 // slots 0..9 run in the signal chain; 10 only feeds the de-esser
     private val coef = Array(nFilters) { FloatArray(5) } // b0 b1 b2 a1 a2 (a0-normalised)
     private val enabled = BooleanArray(nFilters)
     private var state = Array(nFilters) { FloatArray(MAX_CH * 4) } // x1 x2 y1 y2 per channel; resized for >8 ch (e.g. Atmos 7.1.4)
@@ -93,7 +93,7 @@ class DspEngine {
         if (ch * 4 > state[0].size) state = Array(nFilters) { FloatArray(ch * 4) }
         val p = params
         if (p !== applied) rebuild(p)
-        val volume = p.volume.coerceIn(0f, 2f)
+        val volume = volumeGain(p.volume)
         val dialogueOnCentre = ch >= 3
         var i = 0
         for (f in 0 until frames) {
@@ -108,12 +108,12 @@ class DspEngine {
                 var x = buf[i + c]
                 for (k in 0 until chainEnd) {
                     if (!enabled[k]) continue
-                    if ((k == 1 || k == 8) && dialogueOnCentre && c != 2) continue
+                    if ((k == 1 || k == 8 || k == 9) && dialogueOnCentre && c != 2) continue
                     x = biquad(k, c, x)
                 }
                 if (deEssOn) {
                     // Split-band de-esser: attenuate only the >5.5 kHz band by last frame's linked gain.
-                    val h = biquad(9, c, x)
+                    val h = biquad(10, c, x)
                     x -= (1f - deEssR) * h
                     hpk = max(hpk, abs(h))
                 }
@@ -162,7 +162,7 @@ class DspEngine {
             Preset.CUSTOM -> { presetDialogue = 0f; bass = 0f; sideGain = 1f; setComp(0f, 1f, 0f) }
         }
         val clarity = p.clarity.coerceIn(0f, 1f)
-        if (clarity > 0f && compRatio == 1f) setComp(-26f, 1f + 1.5f * clarity, 2f * clarity)
+        if (clarity > 0f && compRatio == 1f) setComp(-26f, 1f + 2f * clarity, 3f * clarity)
         val dialogue = (presetDialogue + p.voiceBoostDb.coerceIn(0f, 12f)).coerceAtMost(18f)
         // Bass preservation: shelf below the vocal band compensates perceived thinning from dialogue lift.
         val shelf = (bass + dialogue / 3f).coerceIn(-12f, 6f)
@@ -173,8 +173,9 @@ class DspEngine {
             setFilter(2 + b, db != 0f) { peaking(it, DspParams.EQ_FREQS[b], 1.0f, db) }
         }
         setFilter(7, clarity > 0f) { highPass(it, 80f, 0.707f) }
-        setFilter(8, clarity > 0f) { peaking(it, 3200f, 0.9f, 4f * clarity) }
-        setFilter(9, clarity > 0f) { highPass(it, 5500f, 0.707f) }
+        setFilter(8, clarity > 0f) { peaking(it, 3200f, 0.9f, 6f * clarity) }
+        setFilter(9, clarity > 0f) { peaking(it, 300f, 1.0f, -3f * clarity) }
+        setFilter(10, clarity > 0f) { highPass(it, 5500f, 0.707f) }
         deEssOn = clarity > 0f
         deEssExp = 0.6f * clarity
         if (!deEssOn) { deEssEnv = 0f; deEssR = 1f }
@@ -228,6 +229,12 @@ class DspEngine {
         const val MAX_CH = 8
         const val CEILING = 0.891f // -1 dBFS
         const val DEESS_THR = 0.04f // ≈ -28 dBFS in the sibilance band
+        /** Extra dB at 200 % volume; 0–100 % stays linear (0.18 dB per % above 100 %). */
+        const val BOOST_DB = 18f
         fun dbToLin(db: Float): Float = 10f.pow(db / 20f)
+        fun volumeGain(volume: Float): Float {
+            val v = volume.coerceIn(0f, 2f)
+            return if (v <= 1f) v else dbToLin((v - 1f) * BOOST_DB)
+        }
     }
 }

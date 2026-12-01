@@ -15,7 +15,7 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("auto_resume", true)
         set(v) = sp.edit().putBoolean("auto_resume", v).apply()
     var globalSpeed: Float
-        get() = sp.getFloat("speed", 1f)
+        get() = sp.getFloat("speed", 1f).coerceIn(1f, 1.3f)
         set(v) = sp.edit().putFloat("speed", v).apply()
     /** Forward buffer ceiling in minutes; the heap/2 byte cap still bounds memory. Applies to the next playback. */
     var bufferMin: Int
@@ -62,8 +62,8 @@ class Prefs(ctx: Context) {
 
     companion object {
         val SEEK_STEPS = listOf(2, 3, 5, 10)
-        /** 0.50×–1.30× in 0.05 steps, then 1.4×–3.0× in 0.1 steps. */
-        val SPEEDS = (10..26).map { it / 20f } + (14..30).map { it / 10f }
+        /** 1.00×–1.30× in 0.05 steps. */
+        val SPEEDS = (20..26).map { it / 20f }
         val BUFFER_MINUTES = listOf(3, 10, 20, 30)
     }
 }

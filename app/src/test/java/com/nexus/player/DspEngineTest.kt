@@ -69,7 +69,8 @@ class DspEngineTest {
     }
 
     @Test fun volumeScalesQuietSignal() {
-        assertEquals(6.02f, gainDb(DspParams(volume = 2f), 1000f, amp = 0.01f), 0.1f)
+        assertEquals(18f, gainDb(DspParams(volume = 2f), 1000f, amp = 0.01f), 0.1f)
+        assertEquals(9f, gainDb(DspParams(volume = 1.5f), 1000f, amp = 0.01f), 0.1f)
         assertEquals(-6.02f, gainDb(DspParams(volume = 0.5f), 1000f), 0.1f)
     }
 
@@ -119,7 +120,8 @@ class ClarityTest {
     @Test fun clarityCutsRumbleAndLiftsPresence() {
         val p = DspParams(clarity = 1f)
         assertTrue("rumble", gainDb(p, 30f) < -10f)
-        assertTrue("presence", gainDb(p, 3200f, 0.005f) > 2f)
+        assertTrue("presence", gainDb(p, 3200f, 0.005f) > 4f)
+        assertTrue("mud", gainDb(p, 300f, 0.005f) < gainDb(p, 1000f, 0.005f) - 1f)
     }
 
     @Test fun deEsserTamesLoudSibilanceMoreThanQuiet() {

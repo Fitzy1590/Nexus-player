@@ -16,10 +16,14 @@ import androidx.media3.exoplayer.analytics.PlayerId
 @UnstableApi
 class DemuxerMemoryGovernor(inner: LoadControl) : LoadControl by inner {
     private val delegate = inner
-    @Volatile var critical = false; private set
+    @Volatile private var criticalUntilMs = 0L
+    val critical: Boolean get() = isCritical(System.currentTimeMillis())
 
-    fun onTrimMemory(level: Int) {
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) critical = true
+    fun isCritical(nowMs: Long): Boolean = nowMs < criticalUntilMs
+
+    /** Only RUNNING_CRITICAL itself counts (>= also matched UI_HIDDEN/BACKGROUND); the cap lapses after [CRITICAL_HOLD_MS]. */
+    fun onTrimMemory(level: Int, nowMs: Long = System.currentTimeMillis()) {
+        if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) criticalUntilMs = nowMs + CRITICAL_HOLD_MS
     }
 
     override fun shouldContinueLoading(loadParameters: LoadControl.Parameters): Boolean =
@@ -43,6 +47,7 @@ class DemuxerMemoryGovernor(inner: LoadControl) : LoadControl by inner {
     companion object {
         const val BACK_BUFFER_MS = 15_000
         const val TRIM_FORWARD_MS = 15_000L
+        const val CRITICAL_HOLD_MS = 30_000L
         const val MIN_BYTES = 100L * 1024 * 1024
         const val MAX_BYTES = 500L * 1024 * 1024
 

@@ -14,6 +14,17 @@ class DemuxerMemoryGovernorTest {
     @Test fun clampedToMin() = assertEquals((100 * mb).toInt(), DemuxerMemoryGovernor.targetBytes(200 * mb, (768 * mb).toInt()))
     @Test fun neverAboveHeapCap() = assertEquals((64 * mb).toInt(), DemuxerMemoryGovernor.targetBytes(8192 * mb, (64 * mb).toInt()))
 
+    /** Regression: critical latched forever and `>=` matched UI_HIDDEN/BACKGROUND, pinning the buffer at 15 s. */
+    @Test fun criticalOnlyForRunningCriticalAndExpires() {
+        val g = DemuxerMemoryGovernor(DefaultLoadControl.Builder().build())
+        g.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, 0)
+        g.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, 0)
+        assertTrue(!g.isCritical(1))
+        g.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, 0)
+        assertTrue(g.isCritical(DemuxerMemoryGovernor.CRITICAL_HOLD_MS - 1))
+        assertTrue(!g.isCritical(DemuxerMemoryGovernor.CRITICAL_HOLD_MS))
+    }
+
     /** Regression: `LoadControl by inner` did not forward Java default methods; media3 1.11 threw at player build. */
     @Test fun forwardsRetainBackBufferFromKeyframe() {
         val g = DemuxerMemoryGovernor(DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())

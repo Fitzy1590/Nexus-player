@@ -56,10 +56,10 @@ class PlaybackController(
     private val onCompleted: () -> Unit = {},
 ) {
     val prefs = Prefs(activity)
-    private val startTunneled = prefs.tunneling && isNeutral(prefs.dsp)
+    private val startTunneled = prefs.tunneling && isNeutral(prefs.dsp) && prefs.globalSpeed == 1f // tunneled/passthrough sinks ignore speed
     private val dsp = DspEngine().apply { params = prefs.dsp; bypass = startTunneled }
     private val governor = PlayerFactory.loadControl(activity, prefs.bufferMin * 60_000)
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto, tunneled = startTunneled)
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto && prefs.globalSpeed == 1f, tunneled = startTunneled)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -149,6 +149,7 @@ class PlaybackController(
             bitstream = !Util.isEncodingLinearPcm(c.encoding)
             passthrough = tunneled || bitstream
             DiagLog.log("audio") { "track enc=${c.encoding} sr=${c.sampleRate} passthrough=$passthrough" }
+            if (bitstream && speed != 1f && !useMpv) android.os.Handler(android.os.Looper.getMainLooper()).post { speedNeedsPcm() }
             applyVolume()
         }
         override fun onVideoDecoderInitialized(t: AnalyticsListener.EventTime, name: String, initMs: Long, durMs: Long) {
@@ -196,6 +197,13 @@ class PlaybackController(
     }
 
     fun spriteAt(ms: Long): android.graphics.Bitmap? = sprites?.frameAt(ms)
+
+    /** Bitstream passthrough cannot change speed (the sink ignores it, so the clock stays 1×): play via libmpv (PCM). */
+    private fun speedNeedsPcm() {
+        if (useMpv || speed == 1f) return
+        notice = "Speed needs PCM audio: switched engine (set Passthrough to Off to stay on Media3)."
+        fallBackToMpv()
+    }
 
     private fun fallBackToMpv() {
         DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
@@ -281,7 +289,7 @@ class PlaybackController(
         dspParams = p
         dsp.params = p // atomic swap; audio thread rebuilds coefficients on next buffer
         prefs.dsp = p
-        val want = prefs.tunneling && isNeutral(p)
+        val want = prefs.tunneling && isNeutral(p) && speed == 1f
         if (want != tunneled) {
             tunneled = want; dsp.bypass = want; passthrough = want || bitstream
             (player.trackSelector as androidx.media3.exoplayer.trackselection.DefaultTrackSelector).let { it.parameters = it.buildUponParameters().setTunnelingEnabled(want).build() }
@@ -320,6 +328,14 @@ class PlaybackController(
     fun setSpeed(s: Float, thisItemOnly: Boolean) {
         speed = s
         perItemSpeed = thisItemOnly
+        if (s != 1f && !useMpv) {
+            if (tunneled) {
+                tunneled = false; dsp.bypass = false; passthrough = bitstream
+                (player.trackSelector as androidx.media3.exoplayer.trackselection.DefaultTrackSelector).let { it.parameters = it.buildUponParameters().setTunnelingEnabled(false).build() }
+                applyVolume()
+            }
+            if (bitstream) speedNeedsPcm()
+        }
         player.setPlaybackSpeed(s)
         mpv?.setSpeed(s)
         if (!thisItemOnly) prefs.globalSpeed = s
