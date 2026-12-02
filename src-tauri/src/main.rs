@@ -828,6 +828,9 @@ mod shell {
                     Ok(t) => Profile::from_json(&t).map(|p| if p.is_preset() { Profile::by_name(&p.name).unwrap_or(p) } else { p }).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
                     Err(_) => Profile::mpv(),
                 };
+                // A Custom profile with no bindings (the old preset-wipe bug) would leave every key unbound: fall back to the mpv defaults.
+                let (keys, was_empty) = keys.or_defaults();
+                if was_empty { diag::log("keys", || "saved hotkey profile had no bindings: using mpv defaults".into()); }
                 let mut keys = keys;
                 if keys.migrate() { diag::log("keys", || "hotkeys.json migrated: missing mpv defaults added".into()); let _ = std::fs::write(&cfg, keys.to_json()); }
                 app.manage(App {

@@ -262,3 +262,14 @@
 - [ ] Unverified on Windows: all of the above (see `WINDOWS_TEST.md` 0.1.11 lines)
 
 - [x] Packages: `Nexus-Player-Setup-0.1.11.exe` (42.1 MB) + `nexus-player-windows-0.1.11-portable.zip` (Linux cross-build, stripped exe 25.6 MB; libmpv-2.dll and WebView2Loader.dll unchanged from 0.1.10). `cargo test` 40/40, `cargo check --target x86_64-pc-windows-gnu` OK. Not code-signed
+
+## Phase 29 — Windows: track-cycle stall investigation, preset-wipe fix, hotkey backup (2026-12-02)
+- [x] Preset wipe: `keys_preset` wrote the preset over `hotkeys.json`, erasing the saved Custom profile. Custom now lives in `hotkeys_custom.json`; `Profile::switch_preset` decides what stays on disk. Test `preset_switch_keeps_custom`. Already-erased bindings are not recoverable.
+- [x] Hotkey backup: Settings → Hotkeys → Export / Import (`nexus-hotkeys` JSON: active preset + Custom). Import validates format, Custom slot and preset name before replacing anything. Test `backup_round_trip_and_validation`.
+- [x] Startup fallback: a saved profile with zero bindings loads the mpv defaults (`or_defaults`, logged under `keys`). Test `empty_custom_falls_back_to_mpv_defaults`.
+- [x] Track-cycle stall, diagnosis from diagnostic exports 06:40 and 07:25 (2026-12-02): each audio/subtitle change makes mpv re-seek the remote MKV and refill its cache; the 07:25 session shows "Enter buffering" (100% → 0%) and three stalls of 6.3, 8.0 and 6.7 s. The 06:40 session had no buffering events, so it may be a different cause (audio-device reopen on FxSound).
+- [x] Repro (headless libmpv 0.42 via ctypes, throttled HTTP range server at 1 MB/s, 150 s MKV): after an audio cycle the current settings paused for cache 2.4 s. With the proposed `cache-pause=no` + 1000 MiB cache, `paused-for-cache` never fired, but playback position stalled for about 2 s anyway (20 of 80 samples). So the stall is not removed by these settings. Not changed in the app.
+- [x] Option names checked against libmpv 0.42: `cache-pause`, `cache`, `demuxer-max-bytes`, `demuxer-max-back-bytes`, `demuxer-readahead-secs`, `demuxer-mkv-probe-start-time`, `demuxer-mkv-subtitle-preroll`, `demuxer-mkv-subtitle-preroll-secs` are accepted. `demuxer-mkv-subtitle-preroll-secs-max` is not. Unverified: that a preserved cache prevents the re-seek.
+- [ ] Open: the track-change stall itself (position stops while not paused). Next step: find the mpv audio/video timing cause; then decide on `cache-pause`. Requires Windows repro with Logging ON from launch.
+- [ ] Not done (directive items): async `mpv_command_async` dispatch (not the cause: the stall is inside mpv's core, not our mutex); 1000 MiB cache conflicts with the 100–500 MB rule in `.claude/rules/auto-tuner.md`.
+- [ ] Unverified on Windows: the export/import buttons, the startup fallback, the preset fix.

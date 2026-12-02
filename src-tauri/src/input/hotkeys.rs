@@ -251,6 +251,11 @@ impl Profile {
         Some((active, keep))
     }
 
+    /// A profile with no bindings (e.g. a Custom file emptied by an old bug) gets the mpv defaults. Returns (profile, was_empty).
+    pub fn or_defaults(self) -> (Self, bool) {
+        if self.bindings.is_empty() { (Self::mpv(), true) } else { (self, false) }
+    }
+
     pub fn by_name(n: &str) -> Option<Self> {
         match n { "mpv" => Some(Self::mpv()), "PotPlayer" => Some(Self::potplayer()), "VLC" => Some(Self::vlc()), "Custom" => Some(Self::custom()), _ => None }
     }
@@ -382,6 +387,16 @@ mod tests {
         assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"Nope","custom":{"version":2,"name":"Custom","bindings":[]}}"#).is_err());
         assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"mpv","custom":{"version":2,"name":"mpv","bindings":[]}}"#).is_err());
         assert!(Backup::parse("not json").is_err());
+    }
+    #[test]
+    fn empty_custom_falls_back_to_mpv_defaults() {
+        let empty = Profile::custom();
+        let (p, was_empty) = empty.clone().or_defaults();
+        assert!(was_empty && p.map() == Profile::mpv().map());
+        let mut c = Profile::custom();
+        c.bind("F12", Action::Screenshot).unwrap();
+        let (kept, was_empty) = c.clone().or_defaults();
+        assert!(!was_empty && kept == c);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
