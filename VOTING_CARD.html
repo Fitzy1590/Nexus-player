@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Backend Vote</title>
+<title>Nexus 4K Suite Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -30,28 +30,27 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player · SPEC §12 · pick one</div>
-<h1>Backend <em>hardening</em> audit</h1>
-<p>Static read of <code>PlaybackController</code>, <code>StreamRequest</code>, <code>DspEngine</code>, <code>PlayerFactory</code> and the Windows mpv shell. Nothing here is compiled or device-tested. Each fix starts with a failing test (CLAUDE.md).</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Findings</div>
-<table><tr><th>#</th><th>Finding</th><th>Confidence</th></tr>
-<tr><td><span class="k">1</span></td><td>No auto-retry on transient network errors; error screen shows at once</td><td class="low">ESTABLISHED</td></tr>
-<tr><td><span class="k">2</span></td><td>Caller <code>position</code> extra lost if sent as Long</td><td class="mid">PLAUSIBLE</td></tr>
-<tr><td><span class="k">3</span></td><td>Audio/subtitle choice lost on libmpv fallback</td><td class="mid">PLAUSIBLE</td></tr>
-<tr><td><span class="k">4</span></td><td>Windows mpv handle shared via Mutex, not single-thread channel</td><td class="low">ESTABLISHED</td></tr>
-<tr><td><span class="k">5</span></td><td>DSP filter/limiter state stale after leaving bypass (possible click)</td><td class="mid">PLAUSIBLE</td></tr>
+<header><div class="eyebrow">Nexus Player · SPEC §13 · pick one</div>
+<h1>Universal <em>4K</em> suite</h1>
+<p>Audit of the request against the repo. Most of it already ships; this vote covers only what is missing. Nothing below is compiled or device-tested yet.</p></header>
+<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div>
+<table><tr><th>Requested</th><th>State</th><th>Confidence</th></tr>
+<tr><td>Exo + libmpv fallback, memory governor, 15 s back-buffer, trim hook</td><td>Shipped</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Subtitle offset 0&ndash;250 px, outline, shadow, box opacity</td><td>Shipped</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Speech DSP, bass low-shelf, 0&ndash;200 % volume, D-pad &plusmn;5 %</td><td>Shipped</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Resume (position, tracks, speed), header relay, AFR, HUD</td><td>Shipped</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>MediaSession / background audio</td><td>Missing</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Custom TTF/OTF subtitle font, aspect/zoom resume, click sound</td><td>Missing</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Stremio/Nuvio broadcast actions (<code>PROGRESS_UPDATE</code> etc.)</td><td>No public source</td><td class="mid">UNKNOWN</td></tr>
+<tr><td>Speed 0.5&ndash;3.0&times; / Android <code>magnet:</code></td><td>Conflicts with current rules</td><td class="mid">ESTABLISHED</td></tr>
 </table></div>
-<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A · Playback reliability (1 + 2)</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
-<p>Auto-retry 2&ndash;3 times with backoff on network IO errors, keeping position. Read caller position as any numeric type.</p>
-<div class="pc"><ul class="pro"><li>Fixes the most likely real-world failures (addon/debrid streams)</li><li>Small, unit-testable diffs</li></ul><ul class="con"><li>Retry policy values (count, delay) are a judgement call</li><li>Item 2 matters only if a caller sends a Long</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B · Reliability + parity (1 &ndash; 3 + 5)</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>A, plus restore audio/subtitle tracks after the libmpv fallback and reset DSP state when bypass ends.</p>
-<div class="pc"><ul class="pro"><li>Fallback keeps the user's track choices</li><li>Removes a possible click</li></ul><ul class="con"><li>mpv track API path is device-only to verify</li><li>More surface to test without an emulator</li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C · Everything incl. Windows mpv thread (1 &ndash; 5)</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>B, plus move the Windows mpv handle to a single owner thread with a command channel (per <code>windows-player.md</code>).</p>
-<div class="pc"><ul class="pro"><li>Matches the written architecture rule</li></ul><ul class="con"><li>Benefit unmeasured; no Windows build available here</li><li>Larger refactor of <code>main.rs</code></li></ul></div></label>
-<label class="opt"><div class="head"><input type="checkbox" value="D"><span class="t">D · Hold</span><span class="risk low">RISK: NONE</span></div>
-<div class="pc"><ul class="pro"><li>Device-test the seek HUD changes first</li></ul><ul class="con"><li>Findings stay open</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A &middot; Remaining net-new suite</span><span class="rec">RECOMMENDED</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Media3 MediaSession + MediaSessionService (lock-screen and notification controls, background audio on mobile; Exo first, mpv adapter second), caller result kept current every 5 s, per-item aspect/zoom resume, custom TTF/OTF subtitle font, D-pad click sound.</p>
+<div class="pc"><ul class="pro"><li>Closes every verifiable gap in the request</li><li>Stremio/Nuvio progress keeps flowing through the result intent they already read</li></ul><ul class="con"><li>mpv path needs a Player adapter for the session</li><li>Foreground-service rules differ by Android version; device test needed</li></ul></div></label>
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B &middot; Hold</span><span class="risk low">RISK: NONE</span></div>
+<p>No new code. The basic player view is already exceeded.</p>
+<div class="pc"><ul class="pro"><li>Time to device-test 0.4.3</li></ul><ul class="con"><li>No background playback or lock-screen controls</li></ul></div></label>
+<p>Excluded unless you ask: unverified broadcast actions, speed 0.5&ndash;3.0&times;, Android magnet links.</p>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>

@@ -1,8 +1,7 @@
-# Visual Voting Card: Backend hardening audit (2026-11-30) — SPEC §12.3
+# Visual Voting Card: Nexus Universal 4K Media Player Suite (2026-12-02) — SPEC §13.3
 
-- [x] **A [RECOMMENDED] Playback reliability (1 + 2)**: network auto-retry, caller position type. Risk: low.
-- [ ] **B** A + libmpv track restore + DSP bypass reset (1-3, 5). Risk: medium.
-- [ ] **C** B + Windows single-thread mpv owner (1-5). Risk: medium.
-- [ ] **D** Hold; device-test seek HUD first.
+- [ ] **A [RECOMMENDED] Remaining net-new suite**: Media3 MediaSession + background audio, 5 s result-intent heartbeat, per-item aspect/zoom resume, custom TTF/OTF subtitle font, D-pad click sound. Risk: medium (mpv session adapter).
+- [ ] **B** Hold; no new code.
 
-Mockup: `VOTING_CARD.html`. Status: VOTED A (2026-11-30).
+Excluded (reply to add): unverified Stremio/Nuvio broadcast actions; speed 0.5–3.0×; Android `magnet:`.
+Mockup: `VOTING_CARD.html`. Status: PENDING.

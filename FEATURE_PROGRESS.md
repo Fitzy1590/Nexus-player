@@ -219,3 +219,8 @@
 - [x] `cargo test` 37/37 (settings, saved-playlist round trip, mpv key names added), Windows-target release build OK; UI mock tests (settings restore + status sync)
 - [ ] Unverified on Windows: `keybind`/`script-message` round trip, client-message struct decode, resume, persistence files
 - [x] Windows: mpv-window OSD (ASS overlay, 0.9 s: seeks `+2` right edge; track/volume/speed/pause text top-left); `c` audio-track and `v` subtitle-track cycle (mpv preset; saved preset profiles are refreshed on load); `keepaspect-window=no` + `keepaspect=yes` so the window resizes freely and the video scales with letterboxing; Space in the app window preventDefault'd synchronously (focused button double-toggled pause). Compiles (`cargo check --target x86_64-pc-windows-gnu`), unit tests pass; on-Windows behaviour UNVERIFIED — see WINDOWS_TEST.md.
+
+## Phase 24 — Universal 4K Suite audit (2026-12-02)
+- [x] Audit: dual engine, governor, subtitle offset/style, DSP, D-pad volume, resume, AFR, HUD already shipped (SPEC §13.1)
+- [x] SPEC §13 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged (already present)
+- [ ] **User vote** — Option A [ ] / Option B [ ]

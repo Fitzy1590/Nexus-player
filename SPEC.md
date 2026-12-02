@@ -248,3 +248,25 @@ Status: **VOTED — Option A (2026-11-30).** Stage 1 (playlist) unlocked; stage 
 - [ ] **Option D** — Hold.
 
 Status: **VOTED — Option A (2026-11-30).** Items 1 + 2 unlocked.
+
+## 13. Universal 4K Suite request — MediaSession, Caller Sync, Resume, Subtitle Font (Phase 1 audit, 2026-12-02)
+
+### 13.1 Audit vs request
+- Already built and voted (§1, §7.4, §8.2, §9.2, §12.2): Exo→libmpv fallback (`FallbackPolicy` + `MpvEngine`), `DemuxerMemoryGovernor` (100–500 MB, 15 s back, `onTrimMemory`), subtitle offset 0–250 px (Exo `setBottomPaddingFraction`, mpv `sub-margin-y`) + outline/shadow/bg opacity, AFR, `DspEngine` (Voice Boost/Clarity/EQ/DRC, low-shelf bass, 0–200 % + limiter), D-pad Up/Down volume ±5 % with HUD, Room resume (position, tracks, speed), header relay, Cinema Glass HUD, `LEANBACK_LAUNCHER`. [ESTABLISHED: grep, PlayerScreen.kt:185, SubtitleStyle.kt, PlaybackState.kt]
+- Net-new: no MediaSession / background playback (no `media3-session` dependency, no service in manifest); no custom TTF/OTF subtitle font; aspect/zoom not persisted per item; no D-pad click sound/haptic; result intent is set only once in `MainActivity.kt:88`. [ESTABLISHED: build.gradle.kts, grep]
+- Existing rules win: paths `src/media/…` → `com.nexus.player.media.*`; Space Grotesk → bundled Outfit/Inter/JetBrains Mono (`tv-ui.md`); `ui-hud.md` = `tv-ui.md`; `media-engine.md`, `audio-dsp.md`, settings `permissions.deny` already exist (unchanged). [ESTABLISHED]
+
+### 13.2 Corrections / risks
+- `com.stremio.action.PROGRESS_UPDATE`, `com.stremio.action.COMPLETED`, `nuvio.action.WATCH_PROGRESS`, `nuvio.action.EPISODE_WATCHED`: no public source found; broadcasting them likely reaches no receiver. [UNKNOWN — verify before acting]
+- NuvioTV docs describe progress being updated when the user returns from the external player, i.e. from the result intent we already return (MX + VLC extras). [PLAUSIBLE: NuvioTV docs; source not read]
+- Stremio watched threshold: one secondary source summarises stremio-core as 70 %, not 85 %; the caller decides, we only report position/duration. [UNCERTAIN]
+- `MediaSessionCompat` is legacy; Media3 `MediaSession` + `MediaSessionService` wraps the Exo `Player` directly. `MpvEngine` is not a Media3 `Player`, so the mpv path needs an adapter (staged second). Android 14+ requires `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. [PLAUSIBLE]
+- Speed 0.5–3.0× conflicts with the 1.0–1.3× range set in `5f2204e`; excluded unless you ask. [ESTABLISHED: Prefs.kt:18]
+- `magnet:` on Android conflicts with `player-core.md` scheme allowlist; no Android torrent engine exists. Excluded. [ESTABLISHED]
+- 32-bit float output = `setEnableFloatOutput`, device-dependent; already noted §7.2. [PLAUSIBLE]
+
+### 13.3 Vote
+- [ ] **Option A [RECOMMENDED] — Remaining net-new suite**: Media3 `MediaSession` + `MediaSessionService` (lock-screen/notification controls, background audio on mobile; Exo first, mpv adapter second) + caller result kept current via `setResult` every 5 s + per-item aspect/zoom resume + custom TTF/OTF subtitle font (SAF pick; Exo `CaptionStyleCompat` typeface, mpv `sub-font`/`sub-fonts-dir`) + D-pad click sound (`playSoundEffect`). No unverified broadcast actions.
+- [ ] **Option B** — Hold; no new code (basic player already exceeded).
+
+Status: **PENDING VOTE (2026-12-02).**
