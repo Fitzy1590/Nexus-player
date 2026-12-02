@@ -273,3 +273,9 @@
 - [ ] Open: the track-change stall itself (position stops while not paused). Next step: find the mpv audio/video timing cause; then decide on `cache-pause`. Requires Windows repro with Logging ON from launch.
 - [ ] Not done (directive items): async `mpv_command_async` dispatch (not the cause: the stall is inside mpv's core, not our mutex); 1000 MiB cache conflicts with the 100–500 MB rule in `.claude/rules/auto-tuner.md`.
 - [ ] Unverified on Windows: the export/import buttons, the startup fallback, the preset fix.
+
+## Phase 30 — Universal parity request audit (2026-12-02)
+- [x] Audit (SPEC §16.1): subtitle offset, AFR, speech DSP, 0–200 % volume, keymap fallback, rules/settings already present; no WinUI/`.csproj` target exists
+- [x] Option names checked on local libmpv (API 2.2): `stream-lavf-o`, `demuxer-mkv-subtitle-preroll`, `hr-seek`, `cache-pause`, `audio-exclusive`, `audio-format=floatp`, `deesser` af accepted. Bundled Windows DLL / Android AAR unchecked
+- [x] SPEC §16 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged
+- [ ] **User vote** — Option A [ ] / Option B [ ]; S1 [ ] S2 [ ] S3 [ ] S4 [ ]

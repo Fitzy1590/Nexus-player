@@ -1,17 +1,18 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Windows Release Vote</title>
+<title>Nexus Parity Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
 --display:'Outfit','Inter',system-ui,sans-serif;--ui:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
-*{box-sizing:border-box}
+*{box-sizing:border-box;transition:none;animation:none}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);padding:32px max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
 .wrap{max-width:860px;margin:0 auto;display:grid;gap:24px}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0}h1 em{font-style:normal;color:var(--cyan)}
 p{margin:0;color:var(--muted);max-width:70ch}
+code{font:12px var(--mono);overflow-wrap:anywhere}
 .opt{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
 .opt:has(input:checked){border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
@@ -19,61 +20,49 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
 .risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
 .t{font:600 18px var(--display)}.low{color:var(--mint)}.mid{color:var(--amber)}
-.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
-.pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
-table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
-.k{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--cyan);text-align:center}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.bar code{font:12px var(--mono)}
 button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;15 &middot; one pick per question</div>
-<h1>Windows <em>0.1.10</em> release</h1>
-<p>Audit of Windows against Android 0.4.4&ndash;0.4.5. No Windows code has merged since the 0.1.9 bump (<code>347ac9a</code>). Nothing below was run on Windows.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div>
-<table><tr><th>Item</th><th>Windows state</th><th>Confidence</th></tr>
-<tr><td>a) Speed</td><td>mpv <code>speed</code> unclamped (mpv range); hotkeys &plusmn;0.1 / 1.0 / 1.5&times; / 2.0&times;; mpv preset binds only Backspace&rarr;1.0; no speed control in the UI; not persisted</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>b) Subtitle font</td><td>none; only <code>sub-margin-y</code> is set; no file-dialog dependency</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>c) End of video</td><td>EOF &rarr; resume dropped, next item or last frame held (<code>keep-open</code>); no persisted &ldquo;completed&rdquo; flag; finished = last 30 s (Android: EOF or &ge;95 %)</td><td class="low">ESTABLISHED (code)</td></tr>
-<tr><td>c) Resume save</td><td>runs inside <code>player_status</code> (UI poll, every 5 s); no save on exit</td><td class="mid">UNCERTAIN impact</td></tr>
-<tr><td>d) Unreleased work</td><td>no code since 0.1.9; 0.1.2&ndash;0.1.9 never published; no <code>win-v*</code> release exists</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>PR #11</td><td>Android-only (4 <code>app/</code> files), 1.00&ndash;1.50&times;; conflicts with the 1.00&ndash;1.30&times; lock (&sect;14); GitHub reports it unmergeable</td><td class="low">ESTABLISHED</td></tr>
-</table></div>
+<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;16 &middot; Windows + Android</div>
+<h1>Universal <em>parity</em> suite</h1>
+<p>Audit of the request against the repo. Windows is Tauri 2 + libmpv (no WinUI/<code>.csproj</code> target exists). Nothing here was run on Windows or a device.</p></header>
 
-<div class="eyebrow">1 &middot; Windows speed range</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1A"><span class="t">1A &middot; Leave Windows as is</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Keep mpv's free speed and the voted &sect;10 hotkeys (&plusmn;0.1, 1.5&times;, 2.0&times;). The 1.30&times; lock stays Android-only.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1B"><span class="t">1B &middot; Apply 1.00&ndash;1.30&times;, step 0.05</span><span class="risk mid">RISK: LOW</span></div>
-<p>Clamp every speed path, change hotkey steps to &plusmn;0.05, drop the 1.5&times;/2.0&times; toggles, update <code>hotkey-engine.md</code>. Failing test first.</p></label>
+<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div><div class="tw">
+<table><tr><th>Requested</th><th>State</th><th>Confidence</th></tr>
+<tr><td>Subtitle height 0&ndash;250 px</td><td>built both (<code>sub-margin-y</code> / Exo padding fraction)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>AFR</td><td>built both (<code>ChangeDisplaySettingsExW</code> / <code>preferredDisplayModeId</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Speech 1&ndash;4 kHz, bass shelf, 0&ndash;200 %</td><td>built both; Windows lacks a de-esser</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Startup keymap fallback</td><td>built (Phase 29, <code>or_defaults</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td><code>cache-pause=no</code> + 1000 MiB</td><td>repro: stall still &asymp; 2 s after audio cycle &rarr; not a fix</td><td class="low">ESTABLISHED (repro)</td></tr>
+<tr><td><code>hr-seek=yes</code></td><td>exact seek, opposite of keyframe snap; &ldquo;sub-10 ms&rdquo; unmeasured</td><td class="mid">UNCERTAIN latency</td></tr>
+<tr><td>Stremio/Nuvio broadcasts, <code>nexusplayer://</code> relay</td><td>no known receiver; scheme is inbound only &rarr; excluded</td><td class="mid">UNKNOWN</td></tr>
+<tr><td>MediaSessionCompat</td><td>removed by you (&sect;14) &rarr; excluded</td><td class="low">ESTABLISHED</td></tr>
+</table></div></div>
 
-<div class="eyebrow">2 &middot; Subtitle font on Windows</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2A"><span class="t">2A &middot; Skip</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Fonts installed in Windows are available to mpv's libass; ASS-styled subtitles ship their own. Recorded in FEATURE_PROGRESS as not wanted.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2B"><span class="t">2B &middot; Font file path in Settings</span><span class="risk mid">RISK: LOW</span></div>
-<p>Paste a TTF/OTF path (no new dependency), copy to the app config dir, set <code>sub-fonts-dir</code> + <code>sub-font</code> (family read from the font's name table). Unverified that libass in the bundled libmpv honours it.</p></label>
+<div class="eyebrow">Main choice &middot; pick one</div>
+<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="A"><span class="t">A &middot; Corrected net-new suite</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<p>mpv <code>stream-lavf-o=reconnect=1,reconnect_streamed=1</code> + <code>demuxer-mkv-subtitle-preroll=yes</code> (Windows + Android libmpv), Windows de-esser 5&ndash;8 kHz before the speech boost (FFmpeg <code>deesser</code>), test-checklist lines. Keeps Tauri 2, 100&ndash;500 MB governor, current seek mode. Track-cycle stall stays open until a Windows log exists.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="B"><span class="t">B &middot; Basic video player view only</span><span class="risk low">RISK: NONE</span></div>
+<p>Hold. No new code.</p></label>
 
-<div class="eyebrow">3 &middot; End of video / resume</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3A"><span class="t">3A &middot; No code</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Behaviour matches Android's &ldquo;completed&rdquo; for resume and auto-next; differences listed in &sect;15.1. Add a WINDOWS_TEST.md check.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3B"><span class="t">3B &middot; Save resume in the backend and on exit</span><span class="risk low">RISK: LOW</span></div>
-<p>Move the 5 s save out of the UI poll, save on close, test the finished-threshold boundaries first.</p></label>
-
-<div class="eyebrow">4 &middot; Version and PR #11</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4A"><span class="t">4A &middot; Release 0.1.10, leave PR #11 open</span><span class="risk low">RISK: NONE</span></div>
-<p>0.1.9 test builds already exist; the updater only offers a strictly higher version.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4B"><span class="t">4B &middot; Release 0.1.10, close PR #11</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>PR #11 contradicts the Android 1.30&times; lock and cannot merge cleanly. You close it; I will not.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4C"><span class="t">4C &middot; Release as 0.1.9</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>No bump; machines already on a 0.1.9 test build would not be offered it.</p></label>
-<p>Release risk: this session has no <code>makensis</code> or Windows build toolchain, and cannot upload release assets; Step 3 may need your machine. Packages stay unverified on Windows.</p>
+<div class="eyebrow">Sub-decisions &middot; any, none recommended</div>
+<label class="opt"><div class="head"><input type="checkbox" value="S1"><span class="t">S1 &middot; 1000 / 250 MiB cache + <code>cache-pause=no</code></span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Windows-only Settings override, readahead 300 s; amends <code>auto-tuner.md</code>. Repro shows it does not remove the stall. Impossible on Exo (heap/2).</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="S2"><span class="t">S2 &middot; WASAPI exclusive + float toggle</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Default Off. Exclusive mode silences other apps and bypasses Windows volume and system effects (FxSound).</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="S3"><span class="t">S3 &middot; Windows SMTC media controls</span><span class="risk low">RISK: LOW</span></div>
+<p>Windows-only; Android equivalent was removed at your request (&sect;14).</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="S4"><span class="t">S4 &middot; WinUI 3 / C++/WinRT / MSIX rewrite</span><span class="risk mid">RISK: HIGH</span></div>
+<p>Replaces the voted Tauri 2 shell and discards 0.1.x Windows work; new rule file and toolchain.</p></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
 const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out');
 const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
-boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)boxes.forEach(o=>{if(o!==b&&o.dataset.g===b.dataset.g)o.checked=false});out.textContent=text()}));
+boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked&&b.dataset.g)boxes.forEach(o=>{if(o!==b&&o.dataset.g===b.dataset.g)o.checked=false});out.textContent=text()}));
 document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>

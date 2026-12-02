@@ -1,10 +1,10 @@
-# Visual Voting Card: Windows 0.1.10 release (2026-12-02) — SPEC §15.3
+# Visual Voting Card: Nexus Player Universal Parity (2026-12-02) — SPEC §16.3
 
-One pick per question (recommended first):
-- **Q1 Speed**: [ ] 1A [REC] leave Windows as is · [ ] 1B clamp 1.00–1.30×, step 0.05
-- **Q2 Subtitle font**: [ ] 2A [REC] skip · [ ] 2B font path in Settings (`sub-fonts-dir` + `sub-font`)
-- **Q3 End of video**: [ ] 3A [REC] no code · [ ] 3B backend + on-exit resume save
-- **Q4 Release**: [ ] 4A 0.1.10, PR #11 open · [ ] 4B [REC] 0.1.10, you close PR #11 · [ ] 4C ship as 0.1.9
+Pick one:
+- [ ] **Option A [RECOMMENDED]** — mpv reconnect (`stream-lavf-o`) + `demuxer-mkv-subtitle-preroll=yes` (Windows + Android libmpv) + Windows de-esser 5–8 kHz + test lines. Keeps Tauri 2, 100–500 MB, current seek.
+- [ ] **Option B** — Basic video player view only (hold).
 
-Risk: release tooling (`makensis`, Windows build, asset upload) is missing in this session.
-Mockup: `VOTING_CARD.html`. Status: VOTED 1A + 2A + 3A + 4B (2026-12-02).
+Sub-decisions (any): [ ] S1 1000/250 MiB cache + `cache-pause=no` (Windows) · [ ] S2 WASAPI exclusive toggle · [ ] S3 Windows SMTC · [ ] S4 WinUI 3 rewrite
+
+Already built: subtitle offset, AFR, speech DSP, 0–200 % volume, keymap fallback. Excluded: Stremio/Nuvio broadcasts (no known receiver), MediaSession (removed §14), `hr-seek=yes` (not keyframe snap).
+Mockup: `VOTING_CARD.html`. Status: AWAITING VOTE.

@@ -298,3 +298,30 @@ Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
 - Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [x] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
 
 Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: speed and subtitle font stay as they are on Windows; end-of-video gets a test-checklist line only. Release 0.1.10 as a `win-v0.1.10` pre-release; the user closes PR #11 (not done by the assistant).
+
+## 16. Universal Parity request — WinUI 3, 1000 MB cache, track-cycle fix, sync relay (Phase 1 audit, 2026-12-02)
+
+### 16.1 Audit vs request
+- Target detection: `build.gradle.kts` + `AndroidManifest.xml` (Android) and `src-tauri/Cargo.toml` (Windows, Tauri 2). No `.csproj` or `CMakeLists.txt` exists, so no WinUI/C++ target. [ESTABLISHED: `find`]
+- Already built: subtitle offset 0–250 px (Exo `setBottomPaddingFraction`, mpv `sub-margin-y`, `subtitle.rs`); AFR (Android `preferredDisplayModeId`, Windows `ChangeDisplaySettingsExW`, `win32/display.rs`); Windows speech chain 6.5–12 dB over 1–4 kHz + 20–250 Hz bass shelf + limiter (`speech_dsp.rs`); Android Clarity incl. de-esser > 5.5 kHz; 0–200 % volume both platforms (Windows `Volume ±5` hotkeys, `hotkeys.rs:41`); Android float output (`setEnableFloatOutput`); startup keymap fallback (`or_defaults`, Phase 29); Obsidian HUD; rules + `permissions.deny` + `opusplan`/haiku routing in `.claude/settings.json`; root `CLAUDE.md` is 18 lines. [ESTABLISHED: grep, FEATURE_PROGRESS]
+- Net-new: mpv `stream-lavf-o` reconnect, `demuxer-mkv-subtitle-preroll`, Windows de-esser, WASAPI exclusive, Windows SMTC, WinUI 3 shell. [ESTABLISHED: grep]
+- `ui-hud.md` = existing `tv-ui.md`; Space Grotesk → bundled Outfit/Inter/JetBrains Mono (`tv-ui.md`). No new rule file needed unless §16.3 S4 is chosen.
+
+### 16.2 Corrections / risks
+- Track-cycle freeze: Phase 29 repro (libmpv 0.42, 1 MB/s range server) with `cache-pause=no` + 1000 MiB cache removed `paused-for-cache` but position still stalled ≈ 2 s after an audio cycle. These options do not fix the freeze. [ESTABLISHED: FEATURE_PROGRESS Phase 29]
+- 1000 MiB / 250 MiB / 300 s conflicts with `media-engine.md` + `auto-tuner.md` (100–500 MB from available RAM). Android Exo allocator is Java heap, capped heap/2 → 1000 MB impossible on Exo; mpv path only. [ESTABLISHED: rules]
+- `hr-seek=yes` is exact (non-keyframe) seeking, the opposite of keyframe snap and slower; current mpv default stays. "Sub-10 ms" seek is unmeasured. [ESTABLISHED: mpv option semantics; latency UNCERTAIN]
+- `reconnect`/`reconnect_streamed` are FFmpeg HTTP protocol options, not mpv options; mpv passes them via `stream-lavf-o`. [ESTABLISHED: `ffmpeg -h protocol=http`; local libmpv accepts `stream-lavf-o`]
+- Local libmpv (client API 2.2, Linux) accepts `stream-lavf-o`, `demuxer-mkv-subtitle-preroll=yes`, `hr-seek`, `cache-pause`, `audio-exclusive`, `audio-format=floatp` and an `af` string with FFmpeg `deesser`. Not checked against the bundled Windows `libmpv-2.dll` or the Android AAR. [ESTABLISHED local / UNKNOWN bundled]
+- WASAPI exclusive (`audio-exclusive=yes`) locks the device: other apps go silent, Windows mixer volume and system effects (e.g. FxSound, Phase 29) are bypassed. [PLAUSIBLE]
+- `com.stremio.action.PROGRESS_UPDATE` etc.: no public receiver found (§13.2); a `nexusplayer://` scheme is inbound only and cannot report back to Stremio/Nuvio. ≥85 % "watched" is the caller's decision; we report position/duration (MX + VLC result). Excluded. [UNKNOWN / ESTABLISHED]
+- Android `MediaSessionCompat`: removed by you (§14, foreground only). Windows SMTC would be Windows-only. [ESTABLISHED]
+- WinUI 3 / C++/WinRT / MSIX replaces the voted Tauri 2 shell (§2, §10) and discards 0.1.x Windows work. [ESTABLISHED]
+- Browser launch: container is Linux; card shown in the app panel instead.
+
+### 16.3 Vote
+- [ ] **Option A [RECOMMENDED] — Corrected net-new suite**: mpv `stream-lavf-o=reconnect=1,reconnect_streamed=1` (Windows + Android libmpv) + `demuxer-mkv-subtitle-preroll=yes` (both mpv paths) + Windows de-esser 5–8 kHz before the speech boost (FFmpeg `deesser`; parity with Android Clarity) + test-checklist lines. Keeps Tauri 2, 100–500 MB governor, current seek mode; track-cycle stall stays open (needs a Windows log with Logging ON).
+- [ ] **Option B** — Basic video player view only (hold; no new code).
+- Sub-decisions (any, none recommended): [ ] **S1** Windows cache override 1000 MiB / 250 MiB / 300 s + `cache-pause=no` (amends `auto-tuner.md`; repro says it does not fix the stall) · [ ] **S2** WASAPI exclusive + `floatp` toggle, default Off · [ ] **S3** Windows SMTC media controls · [ ] **S4** WinUI 3 / C++/WinRT / MSIX rewrite (replaces Tauri 2).
+
+Status: **AWAITING VOTE.**
