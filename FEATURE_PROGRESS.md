@@ -261,3 +261,4 @@
 - [x] Evidence for the next report: once per run the log gets `window: mpv hwnd=… style=… thickframe=… maxbox=… elevated=… overlay=…` (Settings -> Diagnostics -> Logging ON)
 - [ ] Unverified on Windows: all of the above (see `WINDOWS_TEST.md` 0.1.11 lines)
 
+- [x] Packages: `Nexus-Player-Setup-0.1.11.exe` (42.1 MB) + `nexus-player-windows-0.1.11-portable.zip` (Linux cross-build, stripped exe 25.6 MB; libmpv-2.dll and WebView2Loader.dll unchanged from 0.1.10). `cargo test` 40/40, `cargo check --target x86_64-pc-windows-gnu` OK. Not code-signed
