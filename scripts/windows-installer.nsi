@@ -2,15 +2,15 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "Nexus Player"
-!define VER "0.1.9"
-!define SRC "..\nexus-player-windows-0.1.9"
+!define VER "0.1.10"
+!define SRC "..\nexus-player-windows-0.1.10"
 Name "${APP} ${VER}"
 OutFile "..\Nexus-Player-Setup-${VER}.exe"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "Software\NexusPlayer" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-VIProductVersion "0.1.9.0"
+VIProductVersion "0.1.10.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"

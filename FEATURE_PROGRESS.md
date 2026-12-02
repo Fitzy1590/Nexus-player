@@ -245,5 +245,5 @@
 ## Phase 26 — Windows 0.1.10 parity audit (2026-12-02)
 - [x] Audit of Windows vs Android 0.4.4–0.4.5 (SPEC §15.1): speed unclamped on Windows, no subtitle font, EOF/resume equivalent in effect, no Windows code since 0.1.9, no `win-v*` release yet
 - [x] SPEC §15 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
-- [ ] **User vote** — Q1–Q4 (SPEC §15.3); no app code until answered
+- [x] **User vote** — 1A + 2A + 3A + 4B (2026-12-02): Windows speed unclamped (not wanted: 1.30× lock stays Android-only), no Windows subtitle font (not wanted), end-of-video unchanged (checklist line added to `WINDOWS_TEST.md`), release 0.1.10, user closes PR #11
 - [ ] Unverified on Windows: everything above (static read only)

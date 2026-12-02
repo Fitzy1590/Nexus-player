@@ -292,9 +292,9 @@ Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
 - `parse_version` compares numerically, so 0.1.10 > 0.1.9. [ESTABLISHED: `update.rs`]
 
 ### 15.3 Vote (one per question)
-- Q1 Speed: [ ] **1A [RECOMMENDED]** leave Windows as is · [ ] **1B** clamp 1.00–1.30×, step 0.05, change hotkeys/rule
-- Q2 Subtitle font: [ ] **2A [RECOMMENDED]** skip · [ ] **2B** font path in Settings → `sub-fonts-dir` + `sub-font`
-- Q3 End of video: [ ] **3A [RECOMMENDED]** no code, add a test-checklist line · [ ] **3B** backend + on-exit resume save, boundary tests
-- Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [ ] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
+- Q1 Speed: [x] **1A [RECOMMENDED]** leave Windows as is · [ ] **1B** clamp 1.00–1.30×, step 0.05, change hotkeys/rule
+- Q2 Subtitle font: [x] **2A [RECOMMENDED]** skip · [ ] **2B** font path in Settings → `sub-fonts-dir` + `sub-font`
+- Q3 End of video: [x] **3A [RECOMMENDED]** no code, add a test-checklist line · [ ] **3B** backend + on-exit resume save, boundary tests
+- Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [x] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
 
-Status: **PENDING VOTE.** No app code until answered.
+Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: speed and subtitle font stay as they are on Windows; end-of-video gets a test-checklist line only. Release 0.1.10 as a `win-v0.1.10` pre-release; the user closes PR #11 (not done by the assistant).

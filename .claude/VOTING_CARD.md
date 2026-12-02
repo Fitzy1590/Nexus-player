@@ -7,4 +7,4 @@ One pick per question (recommended first):
 - **Q4 Release**: [ ] 4A 0.1.10, PR #11 open · [ ] 4B [REC] 0.1.10, you close PR #11 · [ ] 4C ship as 0.1.9
 
 Risk: release tooling (`makensis`, Windows build, asset upload) is missing in this session.
-Mockup: `VOTING_CARD.html`. Status: PENDING VOTE.
+Mockup: `VOTING_CARD.html`. Status: VOTED 1A + 2A + 3A + 4B (2026-12-02).
