@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ExplainersTest {
     @Test fun everyControlHasAnExplainer() {
-        listOf("preset", "voice", "clarity", "night", "eq", "volume", "seek", "buffer", "tunneled", "passthrough", "resume", "background", "diag")
+        listOf("preset", "voice", "clarity", "night", "eq", "volume", "seek", "buffer", "tunneled", "passthrough", "resume", "diag")
             .forEach { assertTrue(it, Explainers.text[it].orEmpty().length > 20) }
     }
 

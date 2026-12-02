@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        controller?.let { if (!it.keepPlayingInBackground) it.pause(); it.save() }
+        controller?.let { it.pause(); it.save() }
     }
 
     override fun onTrimMemory(level: Int) {

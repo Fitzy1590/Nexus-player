@@ -235,3 +235,9 @@
 - [ ] Unverified on device: mpv audio continuing with `vo=null`, video restore on return, notification controls on the mpv path. (EOF gap closed below.)
 - [x] mpv end-of-file → session: `keep-open=yes` (mpv pauses on the last frame at EOF instead of unloading to idle, per mpv manual: without it `eof-reached` clears immediately) and `MpvTransport.ended` = `eof-reached` → `STATE_ENDED`; seeking back returns to READY. Test `endOfFileIsReportedAsEnded` (failed to compile before, passes after); 88 tests, lint 0 errors.
 - [x] libmpv completion flow: `PlaybackController.onEnded()` shared by Exo `STATE_ENDED` and the adapter's `STATE_ENDED` (1 s poll) → short-clip notice, or `save(completed)` + `onCompleted` (external caller gets `end_by=playback_completion` and the player closes). Repro was static: `onCompleted` was reachable only from the Exo listener. Test `pollAloneEmitsEndedOnce` failed first (SimpleBasePlayer captured its first state lazily, so an EOF before any read emitted nothing); fixed by capturing state in `init`. 89 tests, lint 0 errors. Not device-tested.
+
+## Phase 25 — foreground only, speed lock, mpv EOF → progress (2026-12-02)
+- [x] Removed MediaSession (`PlaybackService`, `MpvSessionPlayer`, `media3-session`, FGS permissions + service entry), background-audio setting and D-pad click sound; `MainActivity.onStop` always pauses; mpv `attach`/`detach` back to the plain surface calls
+- [x] libmpv end-of-video: `keep-open=yes` + 500 ms `eof-reached` poll (`EofLatch`, one event per end, re-armed by seek back) → `onEnded()` → `save(completed)` + caller `end_by=playback_completion`
+- [x] Speed: `Prefs.snapSpeed` (nearest of 1.00…1.30 step 0.05, NaN → 1×) applied to prefs, saved per-item speed (was unclamped: a stored 2.0 would have played at 2×) and `setSpeed`. Test failed to compile before, passes after
+- [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL, 82 tests, lint 0 errors. Not device-tested
