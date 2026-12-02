@@ -1,0 +1,2 @@
+4148bb615a22e880c83eeb07e240292a5cbd440dafb8e0234a657e3722122a10  Nexus-Player-Setup-0.1.10.exe
+2ef466e1a4e2a184aee0dd449429bb6c24b5ad8b0382d46420c883036e2853c8  nexus-player-windows-0.1.10-portable.zip
