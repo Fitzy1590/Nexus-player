@@ -25,6 +25,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
             .takeIf { it.isNotEmpty() }
             ?.let { mpv.setOptionString("http-header-fields", it.entries.joinToString(",") { e -> "${e.key}: ${e.value}" }) }
         if (startMs > 0) mpv.setOptionString("start", "${startMs / 1000.0}")
+        mpv.setOptionString("keep-open", "yes") // at EOF pause on the last frame (like Exo) so `eof-reached` stays readable
         mpv.setOptionString("sub-fonts-dir", fontsDir) // libass loads user fonts from here; matched by family name
         mpv.init()
         attach(surface)
@@ -71,6 +72,8 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
 
     /** Absolute time the demuxer cache reaches; falls back to the playhead when mpv reports none. */
     override val bufferedMs: Long get() = ((mpv.getPropertyDouble("demuxer-cache-time") ?: mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong().coerceAtLeast(positionMs)
+
+    override val ended: Boolean get() = mpv.getPropertyBoolean("eof-reached") ?: false
 
     override fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
 

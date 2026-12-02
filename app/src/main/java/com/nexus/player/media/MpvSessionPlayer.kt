@@ -16,6 +16,8 @@ interface MpvTransport {
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long
+    /** End of file reached (mpv `eof-reached`; needs `keep-open`, else mpv unloads the file and it clears at once). */
+    val ended: Boolean
     fun seekTo(ms: Long)
 }
 
@@ -48,7 +50,7 @@ class MpvSessionPlayer(
         return State.Builder()
             .setAvailableCommands(COMMANDS)
             .setPlayWhenReady(e != null && !e.paused, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(if (e == null) Player.STATE_BUFFERING else Player.STATE_READY)
+            .setPlaybackState(when { e == null -> Player.STATE_BUFFERING; e.ended -> Player.STATE_ENDED; else -> Player.STATE_READY })
             .setPlaylist(listOf(
                 MediaItemData.Builder(UID).setMediaItem(item).setMediaMetadata(item.mediaMetadata)
                     .setDurationUs(dur?.let { it * 1000 } ?: C.TIME_UNSET).setIsSeekable(true).build(),

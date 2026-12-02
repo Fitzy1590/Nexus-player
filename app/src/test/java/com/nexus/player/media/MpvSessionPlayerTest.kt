@@ -21,6 +21,7 @@ class MpvSessionPlayerTest {
         override var positionMs = 0L
         override var durationMs = 600_000L
         override var bufferedMs = 0L
+        override var ended = false
         val seeks = mutableListOf<Long>()
         override fun seekTo(ms: Long) { seeks += ms; positionMs = ms }
     }
@@ -75,6 +76,21 @@ class MpvSessionPlayerTest {
         mpv.paused = true
         p.refresh(); idle()
         assertFalse(p.playWhenReady)
+        p.release()
+    }
+
+    @Test fun endOfFileIsReportedAsEnded() {
+        val mpv = FakeMpv().apply { paused = false; positionMs = 599_000 }
+        val p = MpvSessionPlayer({ mpv }, item, 0, { 10_000 })
+        assertEquals(Player.STATE_READY, p.playbackState)
+        mpv.apply { ended = true; paused = true; positionMs = 600_000 } // keep-open: mpv pauses on the last frame
+        p.refresh(); idle()
+        assertEquals(Player.STATE_ENDED, p.playbackState)
+        assertFalse(p.isPlaying)
+        assertEquals(600_000L, p.currentPosition)
+        mpv.apply { ended = false; positionMs = 0 } // seek back from the end
+        p.seekTo(0); idle()
+        assertEquals(Player.STATE_READY, p.playbackState)
         p.release()
     }
 
