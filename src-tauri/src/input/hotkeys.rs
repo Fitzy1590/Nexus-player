@@ -93,6 +93,14 @@ impl Action {
     }
 }
 
+/// mpv reports `speed` as "1.400000"; show "1.4", "1.25", "2.0" (max 2 decimals, trailing zeros trimmed, keeps one).
+fn speed_text(raw: &str) -> Option<String> {
+    let v: f64 = raw.parse().ok()?;
+    let s = format!("{v:.2}");
+    let t = s.trim_end_matches('0');
+    Some(if t.ends_with('.') { format!("{t}0") } else { t.to_string() })
+}
+
 /// On-screen text after `a` ran: (text, right-aligned). `get` reads an mpv property. Seeks show as "+2" on the right edge.
 pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(String, bool)> {
     let g = |k: &str| get(k).filter(|v| !v.is_empty());
@@ -110,7 +118,7 @@ pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(Stri
         Action::PlayPause => if g("pause").as_deref() == Some("yes") { "Paused".into() } else { "Play".into() },
         Action::Mute => if g("mute").as_deref() == Some("yes") { "Muted".into() } else { "Unmuted".into() },
         Action::Volume(_) => format!("Volume {}%", g("volume")?.split('.').next()?),
-        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", g("speed")?),
+        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", speed_text(&g("speed")?)?),
         Action::SubDelayMs(_) => format!("Sub delay {} s", g("sub-delay")?),
         _ => return None,
     };
@@ -291,6 +299,14 @@ mod tests {
         assert_eq!(osd_text(Action::AudioCycle, &props), Some(("Audio: jpn".into(), false)));
         assert_eq!(osd_text(Action::SubCycle, &props), Some(("Subtitles: Off".into(), false)));
         assert_eq!(osd_text(Action::Screenshot, &none), None);
+    }
+    #[test]
+    fn osd_speed_is_trimmed() {
+        let speed = |v: &'static str| move |k: &str| (k == "speed").then(|| v.to_string());
+        assert_eq!(osd_text(Action::SpeedSet(1.0), &speed("1.400000")), Some(("Speed 1.4x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedDelta(0.1), &speed("1.200000")), Some(("Speed 1.2x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedDelta(0.05), &speed("1.250000")), Some(("Speed 1.25x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedToggle(2.0), &speed("2.000000")), Some(("Speed 2.0x".into(), false)));
     }
     #[test]
     fn track_cycle_keys() {
