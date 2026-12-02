@@ -410,7 +410,13 @@ mod shell {
     async fn keys_get(app: tauri::State<'_, App>) -> Result<Keys, String> { Ok(keys_view(&app.keys.lock().unwrap().0)) }
     #[tauri::command]
     async fn keys_preset(app: tauri::State<'_, App>, name: String) -> Result<Keys, String> {
-        let p = Profile::by_name(&name).ok_or("unknown preset")?;
+        // Custom lives in hotkeys_custom.json; presets only replace hotkeys.json (the active choice).
+        let custom_path = app.cfg.with_file_name("hotkeys_custom.json");
+        let saved = std::fs::read_to_string(&custom_path).ok().and_then(|t| Profile::from_json(&t).ok());
+        let cur = app.keys.lock().unwrap().0.clone();
+        let (p, keep) = Profile::switch_preset(&cur, saved, &name).ok_or("unknown preset")?;
+        if let Some(d) = custom_path.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(&custom_path, keep.to_json());
         save_keys(&app, &p);
         let v = keys_view(&p); app.keys.lock().unwrap().0 = p;
         sync_keys(&app);

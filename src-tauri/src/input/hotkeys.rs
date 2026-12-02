@@ -226,6 +226,14 @@ impl Profile {
         Ok(())
     }
 
+    /// Preset switch → (active profile, Custom profile to keep on disk). Presets are read-only and must never
+    /// replace the saved Custom profile; `saved_custom` is what is on disk when `current` is a preset.
+    pub fn switch_preset(current: &Profile, saved_custom: Option<Profile>, name: &str) -> Option<(Profile, Profile)> {
+        let keep = if current.is_preset() { saved_custom.unwrap_or_else(Profile::custom) } else { current.clone() };
+        let active = if name == "Custom" { keep.clone() } else { Profile::by_name(name)? };
+        Some((active, keep))
+    }
+
     pub fn by_name(n: &str) -> Option<Self> {
         match n { "mpv" => Some(Self::mpv()), "PotPlayer" => Some(Self::potplayer()), "VLC" => Some(Self::vlc()), "Custom" => Some(Self::custom()), _ => None }
     }
@@ -332,6 +340,19 @@ mod tests {
         q.migrate();
         assert!(q.map().get("Space").is_none() && q.map()["C"] == Action::Mute && q.map().get("V") == Some(&Action::SubCycle));
         let before = p.clone(); p.migrate(); assert_eq!(p, before);
+    }
+    #[test]
+    fn preset_switch_keeps_custom() {
+        let mut c = Profile::mpv();
+        c.rebind("F12", Action::Screenshot).unwrap(); // editing a preset forks it to Custom
+        let (_, keep) = Profile::switch_preset(&c, None, "mpv").unwrap();
+        assert_eq!(keep, c);
+        let (p, keep2) = Profile::switch_preset(&Profile::mpv(), Some(keep), "PotPlayer").unwrap();
+        assert_eq!(p.name, "PotPlayer");
+        assert_eq!(keep2.map()["F12"], Action::Screenshot);
+        let (back, _) = Profile::switch_preset(&p, Some(keep2.clone()), "Custom").unwrap();
+        assert_eq!(back, keep2);
+        assert!(Profile::switch_preset(&p, None, "Nope").is_none());
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
