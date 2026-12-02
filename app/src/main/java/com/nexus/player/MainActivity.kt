@@ -26,6 +26,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Text
 import com.nexus.player.diag.CrashLog
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
         CrashLog.install(this)
         DiagLog.enabled = Prefs(this).diagnostics
         IntentParser.parse(intent)?.let(::play)
+        // Keep the caller's result current, so an exit that skips finish() (task removed, system finish) still reports progress.
+        lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }
         setContent {
             val c = controller
             if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) })
@@ -85,13 +90,17 @@ class MainActivity : ComponentActivity() {
 
     /** Every exit path (Back, completion) reports progress to the caller if it asked for a result. */
     override fun finish() {
-        controller?.takeIf { it.request.external }?.let { setResult(RESULT_OK, it.resultIntent(completed)) }
+        reportResult()
         super.finish()
+    }
+
+    private fun reportResult() {
+        controller?.takeIf { it.request.external }?.let { setResult(RESULT_OK, it.resultIntent(completed)) }
     }
 
     override fun onStop() {
         super.onStop()
-        controller?.let { it.pause(); it.save() }
+        controller?.let { if (!it.keepPlayingInBackground) it.pause(); it.save() }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -105,6 +114,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
+private const val RESULT_HEARTBEAT_MS = 5_000L
 
 @UnstableApi
 @Composable

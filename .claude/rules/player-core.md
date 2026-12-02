@@ -6,3 +6,4 @@
 - HTTP headers enter via `OkHttpDataSource.Factory.setDefaultRequestProperties` (Exo) / `http-header-fields` (mpv). Never log raw header values.
 - Intent schemes allowlist: http, https, content, file. Reject everything else.
 - AFR: `preferredDisplayModeId` for mode switch; `Surface.setFrameRate` for seamless.
+- MediaSession: Media3 session over the Exo player, hosted by `media/PlaybackService`; on libmpv fallback the session switches to `MpvSessionPlayer` (play/pause/seek). Background audio = `Prefs.backgroundAudio`.

@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "playback_state")
 data class PlaybackState(
@@ -22,6 +24,8 @@ data class PlaybackState(
     /** Per-item speed override; null = use global speed. */
     val speed: Float?,
     val updatedAt: Long,
+    /** Per-item video zoom (1.0–3.0); null = 100 %. Added in DB v2. */
+    val zoom: Float? = null,
 )
 
 @Dao
@@ -33,15 +37,20 @@ interface PlaybackStateDao {
     suspend fun upsert(state: PlaybackState)
 }
 
-@Database(entities = [PlaybackState::class], version = 1, exportSchema = false)
+@Database(entities = [PlaybackState::class], version = 2, exportSchema = false)
 abstract class NexusDb : RoomDatabase() {
     abstract fun playbackState(): PlaybackStateDao
 
     companion object {
         @Volatile private var instance: NexusDb? = null
         fun get(ctx: Context): NexusDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(ctx.applicationContext, NexusDb::class.java, "nexus.db").build()
+            instance ?: Room.databaseBuilder(ctx.applicationContext, NexusDb::class.java, "nexus.db")
+                .addMigrations(MIGRATION_1_2).build()
                 .also { instance = it }
+        }
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE playback_state ADD COLUMN zoom REAL")
         }
 
         private val VOLATILE = setOf("token", "access_token", "sig", "signature", "expires", "exp", "e", "st", "hdnts", "auth")

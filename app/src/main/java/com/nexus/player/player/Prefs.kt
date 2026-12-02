@@ -7,6 +7,7 @@ import com.nexus.player.audio.Preset
 /** Persisted user settings (SharedPreferences). */
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("nexus", Context.MODE_PRIVATE)
+    private val tv = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
 
     var seekStepSec: Int
         get() = sp.getInt("seek_step", 10)
@@ -32,6 +33,10 @@ class Prefs(ctx: Context) {
     var afr: Boolean
         get() = sp.getBoolean("afr", true)
         set(v) = sp.edit().putBoolean("afr", v).apply()
+    /** Keep audio playing (MediaSession notification) when the app leaves the screen. Default on for phones, off for TV. */
+    var backgroundAudio: Boolean
+        get() = sp.getBoolean("bg_audio", !tv)
+        set(v) = sp.edit().putBoolean("bg_audio", v).apply()
     var diagnostics: Boolean
         get() = sp.getBoolean("diag", false)
         set(v) = sp.edit().putBoolean("diag", v).apply()
@@ -41,9 +46,11 @@ class Prefs(ctx: Context) {
             offsetPx = sp.getInt("sub_offset", 48), sizePct = sp.getInt("sub_size", 100),
             outline = sp.getBoolean("sub_outline", true), shadow = sp.getBoolean("sub_shadow", false),
             bgOpacityPct = sp.getInt("sub_bg", 0),
+            fontFile = sp.getString("sub_font", null), fontFamily = sp.getString("sub_font_family", null),
         ).clamped()
         set(s) = sp.edit().putInt("sub_offset", s.offsetPx).putInt("sub_size", s.sizePct)
-            .putBoolean("sub_outline", s.outline).putBoolean("sub_shadow", s.shadow).putInt("sub_bg", s.bgOpacityPct).apply()
+            .putBoolean("sub_outline", s.outline).putBoolean("sub_shadow", s.shadow).putInt("sub_bg", s.bgOpacityPct)
+            .putString("sub_font", s.fontFile).putString("sub_font_family", s.fontFamily).apply()
 
     var dsp: DspParams
         get() = DspParams(
