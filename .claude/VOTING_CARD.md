@@ -1,10 +1,10 @@
-# Visual Voting Card: Nexus Player Universal Parity (2026-12-02) — SPEC §16.3
+# Visual Voting Card: Nexus Universal 4K Media Player Suite (2026-12-02) — SPEC §17.4
 
 Pick one:
-- [x] **Option A [RECOMMENDED]** — mpv reconnect (`stream-lavf-o`) + `demuxer-mkv-subtitle-preroll=yes` (Windows + Android libmpv) + Windows de-esser 5–8 kHz + test lines. Keeps Tauri 2, 100–500 MB, current seek.
+- [ ] **Option A [RECOMMENDED]** — No rebuild: build approved §16 A (mpv reconnect + subtitle preroll, Windows de-esser) + Android track-switch diagnostic line.
 - [ ] **Option B** — Basic video player view only (hold).
 
-Sub-decisions (any): [ ] S1 1000/250 MiB cache + `cache-pause=no` (Windows) · [ ] S2 WASAPI exclusive toggle · [ ] S3 Windows SMTC · [ ] S4 WinUI 3 rewrite
+Reversals (any, none recommended): [ ] R1 MediaSession + background audio · [ ] R2 D-pad click sound · [ ] R3 speed 0.5–3.0× · [ ] R4 Exo 60 s / 300 s buffer · [ ] R5 Stremio/Nuvio broadcasts + 85 %
 
-Already built: subtitle offset, AFR, speech DSP, 0–200 % volume, keymap fallback. Excluded: Stremio/Nuvio broadcasts (no known receiver), MediaSession (removed §14), `hr-seek=yes` (not keyframe snap).
-Mockup: `VOTING_CARD.html`. Status: VOTED Option A, no sub-decisions (2026-12-02).
+Already built: dual engine, governor, back-buffer, subtitle offset, AFR, float output, speech DSP, D-pad volume, resume, headers, HUD, LEANBACK.
+Mockup: `VOTING_CARD.html`. Status: AWAITING VOTE.

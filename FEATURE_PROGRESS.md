@@ -279,3 +279,8 @@
 - [x] Option names checked on local libmpv (API 2.2): `stream-lavf-o`, `demuxer-mkv-subtitle-preroll`, `hr-seek`, `cache-pause`, `audio-exclusive`, `audio-format=floatp`, `deesser` af accepted. Bundled Windows DLL / Android AAR unchecked
 - [x] SPEC §16 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged
 - [x] **User vote** — Option A [x] / Option B [ ]; S1 [ ] S2 [ ] S3 [ ] S4 [ ] (2026-12-02)
+
+## Phase 31 — Universal 4K Suite re-audit (2026-12-02)
+- [x] Audit (SPEC §17.1): every pillar already built or removed at user instruction (§14); rules/settings already present, not recreated
+- [x] SPEC §17 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
+- [ ] **User vote** — Option A [ ] / Option B [ ]; R1 [ ] R2 [ ] R3 [ ] R4 [ ] R5 [ ]

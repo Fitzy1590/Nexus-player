@@ -325,3 +325,30 @@ Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: spee
 - Sub-decisions (any, none recommended): [ ] **S1** Windows cache override 1000 MiB / 250 MiB / 300 s + `cache-pause=no` (amends `auto-tuner.md`; repro says it does not fix the stall) · [ ] **S2** WASAPI exclusive + `floatp` toggle, default Off · [ ] **S3** Windows SMTC media controls · [ ] **S4** WinUI 3 / C++/WinRT / MSIX rewrite (replaces Tauri 2).
 
 Status: **VOTED — Option A, no sub-decisions (2026-12-02).** Phase 2 build unlocked.
+
+## 17. Universal 4K Suite request (repeat of §13) — Android re-audit (Phase 1, 2026-12-02)
+
+### 17.1 Audit vs request
+- Already built (no work): Exo→libmpv fallback (`FallbackPolicy` + `MpvEngine`); `DemuxerMemoryGovernor` (100–500 MB from `getMemoryInfo`, `onTrimMemory`, `MainActivity.kt:106`); back-buffer 15 s `setBackBuffer(…, true)` (`PlayerFactory.kt:66`); subtitle offset 0–250 px + style (§9); `CLOSEST_SYNC` ≥15 s; caller result every 5 s (`MainActivity.kt:63`); SurfaceView (MediaCodec→Surface); AFR; `setEnableFloatOutput`; passthrough bypass; Voice Boost 0–12 dB, Clarity, 1–4 kHz dialogue band, DRC, low-shelf bass, 0–200 % + limiter; D-pad Up/Down ±5 % HUD, Left/Right seek 2/3/5/10 s; Room resume (position, tracks, zoom, speed); header relay; Cinema Glass HUD; `LEANBACK_LAUNCHER`. [ESTABLISHED: grep, SPEC §7–14]
+- Rules: `media-engine.md`, `audio-dsp.md`, `tv-ui.md` (= `ui-hud.md`) and `settings.json` deny list + `opusplan`/haiku routing already exist; not recreated. Paths `src/media/…` → `com.nexus.player.media.*`. Space Grotesk → bundled Outfit (`tv-ui.md`). [ESTABLISHED]
+- Already approved, not yet built: §16.3 Option A (mpv `stream-lavf-o` reconnect + `demuxer-mkv-subtitle-preroll=yes` on the Android libmpv path).
+
+### 17.2 Conflicts with your earlier decisions
+- MediaSession / background audio and D-pad click feedback: built in Phase 24, removed at your instruction (§14, foreground only, `player-core.md`). [ESTABLISHED]
+- Speed 0.5–3.0×: conflicts with the 1.00–1.30× lock (`Prefs.snapSpeed`, §14). [ESTABLISHED]
+- Exo `minBufferMs 60 s / maxBufferMs 300 s`: replaces the user setting 10/20/30 min (min = max, `player-core.md`); bytes stay capped by the governor either way. [ESTABLISHED]
+
+### 17.3 Corrections / risks
+- `cache-pause=no` is an mpv option; it does nothing on Exo. On mpv it did not remove the track-change stall in the Phase 29 repro (Windows engine, same mpv core). [ESTABLISHED]
+- Exo track-switch behaviour on our remote MKV (re-request vs reuse of loaded samples) is unmeasured. [UNKNOWN]
+- `com.stremio.action.*` / `nuvio.action.*`: no public receiver found (§13.2). An implicit broadcast is readable by any installed app (URL/position leak). ≥85 % is the caller's rule; we report position/duration via the MX + VLC result. [UNKNOWN / PLAUSIBLE]
+- "Sub-30 ms" backward scrub: unmeasured target (`media-engine.md`). [UNCERTAIN]
+- "48 kHz resampling": Android's audio stack resamples to the device rate; no app resampler is needed for correctness. [PLAUSIBLE]
+- Browser launch: Linux container; card shown in the app panel.
+
+### 17.4 Vote
+- [ ] **Option A [RECOMMENDED] — No rebuild; finish what is open**: build §16 Option A (mpv reconnect + subtitle preroll on Android libmpv; Windows de-esser) + a track-switch diagnostic line (time from track change to READY and whether a new HTTP range request was made, via the existing OkHttp interceptor; Logging OFF by default) so the freeze can be measured on your device.
+- [ ] **Option B** — Basic video player view only (hold).
+- Reversals of earlier decisions (any, none recommended): [ ] **R1** restore MediaSession + background audio (reverts §14) · [ ] **R2** restore D-pad click sound · [ ] **R3** speed 0.5–3.0× (drops the 1.30× lock) · [ ] **R4** Exo 60 s / 300 s buffer instead of the 10/20/30 min setting · [ ] **R5** Stremio/Nuvio broadcast actions + 85 % completion (unverified receivers).
+
+Status: **AWAITING VOTE.**

@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Parity Vote</title>
+<title>Nexus 4K Suite Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
@@ -27,37 +27,41 @@ button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);ba
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;16 &middot; Windows + Android</div>
-<h1>Universal <em>parity</em> suite</h1>
-<p>Audit of the request against the repo. Windows is Tauri 2 + libmpv (no WinUI/<code>.csproj</code> target exists). Nothing here was run on Windows or a device.</p></header>
+<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;17 &middot; Android re-audit</div>
+<h1>Universal <em>4K</em> suite</h1>
+<p>This request repeats &sect;13. Every pillar is already built, or was removed at your instruction in &sect;14. Nothing here was device-tested.</p></header>
 
 <div class="opt" style="cursor:default"><div class="eyebrow">Audit</div><div class="tw">
 <table><tr><th>Requested</th><th>State</th><th>Confidence</th></tr>
-<tr><td>Subtitle height 0&ndash;250 px</td><td>built both (<code>sub-margin-y</code> / Exo padding fraction)</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>AFR</td><td>built both (<code>ChangeDisplaySettingsExW</code> / <code>preferredDisplayModeId</code>)</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>Speech 1&ndash;4 kHz, bass shelf, 0&ndash;200 %</td><td>built both; Windows lacks a de-esser</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>Startup keymap fallback</td><td>built (Phase 29, <code>or_defaults</code>)</td><td class="low">ESTABLISHED</td></tr>
-<tr><td><code>cache-pause=no</code> + 1000 MiB</td><td>repro: stall still &asymp; 2 s after audio cycle &rarr; not a fix</td><td class="low">ESTABLISHED (repro)</td></tr>
-<tr><td><code>hr-seek=yes</code></td><td>exact seek, opposite of keyframe snap; &ldquo;sub-10 ms&rdquo; unmeasured</td><td class="mid">UNCERTAIN latency</td></tr>
-<tr><td>Stremio/Nuvio broadcasts, <code>nexusplayer://</code> relay</td><td>no known receiver; scheme is inbound only &rarr; excluded</td><td class="mid">UNKNOWN</td></tr>
-<tr><td>MediaSessionCompat</td><td>removed by you (&sect;14) &rarr; excluded</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Exo + libmpv fallback</td><td>built (<code>FallbackPolicy</code>, <code>MpvEngine</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Governor 100&ndash;500 MB, trim hook, 15 s back</td><td>built (<code>DemuxerMemoryGovernor</code>, <code>setBackBuffer(&hellip;, true)</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Subtitle offset 0&ndash;250 px</td><td>built (&sect;9)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>AFR, SurfaceView, float output, passthrough</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Speech DSP, bass shelf, 0&ndash;200 %, D-pad &plusmn;5 %</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Resume, headers, HUD, LEANBACK</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Caller progress</td><td>result refreshed every 5 s (MX + VLC extras)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>MediaSession, click sound, 0.5&ndash;3&times;</td><td>removed / locked by you (&sect;14)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td><code>cache-pause=no</code></td><td>mpv only; did not fix the stall in repro</td><td class="low">ESTABLISHED (repro)</td></tr>
+<tr><td>Stremio/Nuvio broadcasts</td><td>no known receiver; readable by any app</td><td class="mid">UNKNOWN</td></tr>
 </table></div></div>
 
 <div class="eyebrow">Main choice &middot; pick one</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="A"><span class="t">A &middot; Corrected net-new suite</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
-<p>mpv <code>stream-lavf-o=reconnect=1,reconnect_streamed=1</code> + <code>demuxer-mkv-subtitle-preroll=yes</code> (Windows + Android libmpv), Windows de-esser 5&ndash;8 kHz before the speech boost (FFmpeg <code>deesser</code>), test-checklist lines. Keeps Tauri 2, 100&ndash;500 MB governor, current seek mode. Track-cycle stall stays open until a Windows log exists.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="A"><span class="t">A &middot; No rebuild; finish what is open</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<p>Build the approved &sect;16 A (mpv <code>stream-lavf-o</code> reconnect + <code>demuxer-mkv-subtitle-preroll</code>, Windows de-esser) and add a track-switch diagnostic line: time to READY and whether a new HTTP range request was made. Logging stays Off by default.</p></label>
 <label class="opt"><div class="head"><input type="checkbox" data-g="main" value="B"><span class="t">B &middot; Basic video player view only</span><span class="risk low">RISK: NONE</span></div>
 <p>Hold. No new code.</p></label>
 
-<div class="eyebrow">Sub-decisions &middot; any, none recommended</div>
-<label class="opt"><div class="head"><input type="checkbox" value="S1"><span class="t">S1 &middot; 1000 / 250 MiB cache + <code>cache-pause=no</code></span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>Windows-only Settings override, readahead 300 s; amends <code>auto-tuner.md</code>. Repro shows it does not remove the stall. Impossible on Exo (heap/2).</p></label>
-<label class="opt"><div class="head"><input type="checkbox" value="S2"><span class="t">S2 &middot; WASAPI exclusive + float toggle</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>Default Off. Exclusive mode silences other apps and bypasses Windows volume and system effects (FxSound).</p></label>
-<label class="opt"><div class="head"><input type="checkbox" value="S3"><span class="t">S3 &middot; Windows SMTC media controls</span><span class="risk low">RISK: LOW</span></div>
-<p>Windows-only; Android equivalent was removed at your request (&sect;14).</p></label>
-<label class="opt"><div class="head"><input type="checkbox" value="S4"><span class="t">S4 &middot; WinUI 3 / C++/WinRT / MSIX rewrite</span><span class="risk mid">RISK: HIGH</span></div>
-<p>Replaces the voted Tauri 2 shell and discards 0.1.x Windows work; new rule file and toolchain.</p></label>
+<div class="eyebrow">Reversals of earlier decisions &middot; any, none recommended</div>
+<label class="opt"><div class="head"><input type="checkbox" value="R1"><span class="t">R1 &middot; Restore MediaSession + background audio</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Reverts &sect;14 foreground-only; Phase 24 code exists in git history.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R2"><span class="t">R2 &middot; Restore D-pad click sound</span><span class="risk low">RISK: LOW</span></div>
+<p>System sound effect on D-pad presses (honours the system setting).</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R3"><span class="t">R3 &middot; Speed 0.5&ndash;3.0&times;</span><span class="risk low">RISK: LOW</span></div>
+<p>Drops the 1.00&ndash;1.30&times; lock in <code>Prefs.snapSpeed</code>.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R4"><span class="t">R4 &middot; Exo 60 s / 300 s buffer</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Replaces the 10/20/30 min setting; bytes still capped by the governor.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R5"><span class="t">R5 &middot; Stremio/Nuvio broadcasts + 85 %</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Unverified action names; implicit broadcasts leak URL/position to any installed app.</p></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
