@@ -298,3 +298,36 @@ Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
 - Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [x] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
 
 Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: speed and subtitle font stay as they are on Windows; end-of-video gets a test-checklist line only. Release 0.1.10 as a `win-v0.1.10` pre-release; the user closes PR #11 (not done by the assistant).
+
+## 16. Universal 4K Suite re-request — delta audit (Phase 1, 2026-12-02)
+
+### 16.1 Audit vs request (static read, Android 0.4.5; nothing run on device)
+- Already shipped and voted (§1, §7.4, §8.2, §9.2, §13.3): Exo→libmpv fallback (`media/FallbackPolicy`, `media/MpvEngine`), `media/DemuxerMemoryGovernor` (100–500 MB, 15 s back, `MainActivity.onTrimMemory`), subtitle offset 0–250 px + style + custom font (`player/SubtitleStyle`, `SubtitleFonts`), AFR (`afr/FrameRateMatcher`), `audio/DspEngine` (Voice Boost 0–12 dB, Clarity, 5-band EQ, DRC, 0–200 % + limiter), `setEnableFloatOutput` (`PlayerFactory.kt:90`), D-pad volume HUD, Room resume, header relay (`intent/StreamRequest`), result intent + 5 s heartbeat (`MainActivity.kt:98,118`), seek `CLOSEST_SYNC` ≥15 s (`PlaybackController.kt:351`), Cinema Glass HUD. [ESTABLISHED: grep]
+- Net-new vs current code: only the track-cycle re-seek fix. No `cache-pause` anywhere (grep empty); `MpvEngine.kt:86` switches tracks with `aid`/`sid`; Exo uses `TrackSelectionOverride` (`PlaybackController.kt:378`). Whether either causes an HTTP range re-seek is unmeasured. [ESTABLISHED: grep; behaviour UNKNOWN]
+- mpv `cache-pause` controls pausing when the cache runs low, not track switching. [PLAUSIBLE: mpv manual from memory; not re-read this session — verify before acting]
+
+### 16.2 Conflicts with existing rules / earlier decisions
+- MediaSession, `MediaSessionCompat`, background audio: removed by user instruction (§14); `player-core.md` = foreground only, pause in `onStop`. Re-adding reverses §14. [ESTABLISHED]
+- Speed 0.5–3.0×: §14 and `Prefs.SPEEDS` (1.00–1.30×, 0.05) — `snapSpeed` would clamp it. [ESTABLISHED]
+- `minBufferMs=60000`/`maxBufferMs=300000`: `player-core.md` = min=max=10 min default (10/20/30 setting), capped heap/2. [ESTABLISHED]
+- Completion ≥85 %: code uses ≥95 % (`PlaybackController.kt:406`, `PlaybackState.kt:70`). Stremio's own threshold is unverified (§13.2: one secondary source says 70 %). [ESTABLISHED code; UNCERTAIN caller]
+- Broadcast actions `com.stremio.action.*` / `nuvio.action.*`: no public source found (§13.2). Callers read the returned result intent. [UNKNOWN — verify before acting]
+- "Native C++ libmpv JNI": §7.5 voted prebuilt AAR (`dev.jdtech.mpv:libmpv:1.0.0`); no `app/src/main/cpp`. "SQLite" = Room. Paths `src/media/…` → `com.nexus.player.media.*`; Space Grotesk → bundled Outfit/Inter/JetBrains Mono (`tv-ui.md`); `ui-hud.md` = `tv-ui.md`. [ESTABLISHED]
+- Voting-card Option A as worded is therefore already shipped except the track-cycle item; it is not offered unchanged.
+
+### 16.3 Vote (pick one of A/B/C; add-ons optional)
+- [x] **Option A [RECOMMENDED] — Delta only**: failing repro first (HTTP-request counter on track cycle, Exo + mpv); fix only what the repro proves (mpv option/property, async dispatch); no other code.
+- [ ] **Option B — Full request as written**: A + re-add background `MediaSession` (§14 reversed), speed 0.5–3.0× (§14 / `player-core.md` rewritten), 60 s/300 s buffer (`player-core.md` rewritten), unverified Stremio/Nuvio broadcasts.
+- [ ] **Option C** — Hold; device-test 0.4.5 first.
+- Add-ons: [ ] **D** completion threshold ≥85 % (was ≥95 %) · [ ] **E** re-add background MediaSession only (reverses §14).
+
+Status: **VOTED — Option A (2026-12-02).** User note: playback speed stays 1.00–1.30× only (§14, unchanged). Phase 2 limited to the track-cycle repro and a proven fix.
+
+### 16.4 Track-cycle repro result (2026-12-02)
+- Repro (`.claude/scratch/repro.py`, gitignored): libmpv 0.37 (Linux, not the Android AAR), 19 MB two-audio MKV over a Range-logging local HTTP server, `MpvEngine` demuxer options, seek to 30 s, then `aid=2`, `sid=no`, `aid=1`. [ESTABLISHED: run in this session]
+- Each audio switch issued one new Range GET (at byte 4 969 091, the playhead) although the file was fully cached; `sid=no` issued none. With a 0.8 s server delay the playhead lost ≈1.5 s over two switches. [ESTABLISHED for this setup]
+- `cache-pause=no` gave an identical request pattern (3 GETs, same offsets) → it does not fix the re-seek. [ESTABLISHED]
+- Property set (≤7 ms) and the `track-list` refresh (≤1 ms) did not block even with the 0.8 s delay, so no UI-thread freeze was reproduced; async dispatch is unproven. [ESTABLISHED for libmpv 0.37; Android AAR version UNKNOWN]
+- Likely cause: mpv's demuxer keeps packets only for selected streams, so a newly selected audio track has none cached. [PLAUSIBLE; mpv source not read]
+- Exo path not reproduced (no device; Robolectric jar blocked, Phase 4). [UNKNOWN]
+- Outcome: Option A permits fixes only to what the repro proves; it proves none. No app code changed.
