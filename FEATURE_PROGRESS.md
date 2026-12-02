@@ -296,3 +296,8 @@
 - [x] Checklists: `WINDOWS_TEST.md` (de-esser, reconnect, subtitle preroll), `DEVICE_TEST.md` §5
 - [ ] Not done / unchanged: `cache-pause=no` + 1000 MiB (repro: stall remains; conflicts with 100–500 MB rule), `hr-seek=yes`, Stremio/Nuvio broadcasts, MediaSession, WinUI 3, WASAPI exclusive (all unvoted or excluded). Track-switch stall on Windows still open
 - [ ] Unverified: de-esser on real dialogue, reconnect behaviour on a real network drop (mpv `reconnect_streamed` applies to non-seekable streams), Android probe on a device
+
+## Phase 33 — Windows 0.1.12 packages (2026-12-02)
+- [x] Version 0.1.11 → 0.1.12 (`Cargo.toml`, `tauri.conf.json`, `windows-installer.nsi`): code changed since 0.1.11 (de-esser, mpv reconnect/preroll; Phase 32). `cargo test` 46/46, `cargo build --release --target x86_64-pc-windows-gnu` OK (Linux cross-build, stripped exe 25.6 MB)
+- [x] `Nexus-Player-Setup-0.1.12.exe` (makensis, 42.1 MB, sha256 `5754b2dd…4eb6`) + `nexus-player-windows-0.1.12-portable.zip` (57.7 MB, sha256 `debb2345…7542`); libmpv-2.dll and WebView2Loader.dll byte-identical to 0.1.10/0.1.11 (provenance in `THIRD_PARTY_LICENSES.md`). Built in the session scratchpad, not committed
+- [ ] Not published: no `win-v0.1.12` release created (RELEASING_WINDOWS.md: in-session tools cannot create releases). Unsigned. Unverified on Windows: installer, exe, everything in `WINDOWS_TEST.md` incl. the de-esser/reconnect line
