@@ -1,10 +1,6 @@
 package com.nexus.player.player
 
 import android.app.Activity
-import android.app.PendingIntent
-import android.content.Intent
-import androidx.media3.session.MediaSession
-import com.nexus.player.media.PlaybackService
 import android.os.Build
 import android.view.Display
 import androidx.compose.runtime.getValue
@@ -21,7 +17,7 @@ import androidx.media3.common.PlaybackException
 import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.MpvEngine
-import com.nexus.player.media.MpvSessionPlayer
+import com.nexus.player.media.EofLatch
 import com.nexus.player.media.MpvTrack
 import com.nexus.player.media.RetryPolicy
 import com.nexus.player.media.seek.TrickplaySprites
@@ -95,9 +91,6 @@ class PlaybackController(
     var tracks by mutableStateOf(Tracks.EMPTY); private set
     /** Video zoom 1.0–3.0 (PlayerScreen pinch / reset); restored and saved per item. */
     var zoom by mutableFloatStateOf(1f)
-    private val session: MediaSession = MediaSession.Builder(activity, player)
-        .setSessionActivity(PendingIntent.getActivity(activity, 0, Intent(activity, activity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
-        .build()
     var trackParams by mutableStateOf(player.trackSelectionParameters); private set
 
     private val listener = object : Player.Listener {
@@ -147,7 +140,7 @@ class PlaybackController(
         }
     }
 
-    /** Both engines: Exo STATE_ENDED, or libmpv EOF as published by [MpvSessionPlayer]. */
+    /** Both engines: Exo STATE_ENDED, or libmpv EOF from [eofWatch]. */
     private fun onEnded() {
         // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
         // stay on the last frame instead of bouncing straight back to the caller.
@@ -188,7 +181,6 @@ class PlaybackController(
     /** libmpv fallback: set on an Exo decoder/format error; the UI then swaps PlayerView for a SurfaceView. */
     var useMpv by mutableStateOf(false); private set
     private var mpv: MpvEngine? = null
-    private var mpvSession: MpvSessionPlayer? = null
     private var mpvStartMs = 0L
     private var dvP5 = false
 
@@ -196,8 +188,8 @@ class PlaybackController(
     /** Absolute end of the buffered range: Exo `bufferedPosition`, or mpv's real demuxer cache end. */
     val bufferedMs: Long get() = mpv?.bufferedMs ?: player.bufferedPosition
     val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
-    fun play() { val m = mpv; if (m != null) { m.paused = false; mpvSession?.refresh() } else player.play() }
-    fun pause() { val m = mpv; if (m != null) { m.paused = true; mpvSession?.refresh() } else player.pause() }
+    fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
+    fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
 
     private var sprites: TrickplaySprites? = null
     private var spritesTried = false
@@ -223,10 +215,6 @@ class PlaybackController(
         DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
         mpvStartMs = player.currentPosition
         dvP5 = isDvProfile5(player.videoFormat?.codecs)
-        // Keep notification / lock-screen controls: the session now drives libmpv through the adapter.
-        mpvSession = MpvSessionPlayer({ mpv }, player.currentMediaItem ?: MediaItem.fromUri(request.uri), mpvStartMs, { stepMs })
-            .also { if (!sessionReleased) session.player = it }
-            .apply { addListener(object : Player.Listener { override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) onEnded() } }) }
         player.stop()
         passthrough = true // Exo DSP does not apply to mpv
         error = null
@@ -256,6 +244,16 @@ class PlaybackController(
         }
     }
 
+    // libmpv has no end-of-playback callback here: poll `eof-reached` and run the shared completion flow once per end.
+    private val eofLatch = EofLatch()
+    private val eofWatch = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+        while (true) {
+            delay(EOF_POLL_MS)
+            val m = mpv ?: continue
+            if (eofLatch.update(m.ended)) onEnded()
+        }
+    }
+
     fun start() {
         DiagLog.log("intent") { "uri=${request.uri} mime=${request.mimeType} headers=${request.headers.keys}" }
         player.addListener(listener)
@@ -268,15 +266,12 @@ class PlaybackController(
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(request.title).build()).build(),
         )
         applyVolume()
-        PlaybackService.current = session
-        runCatching { activity.startService(Intent(activity, PlaybackService::class.java)) }
-            .onFailure { DiagLog.log("session") { "service start failed: $it" } }
         displayHz = currentDisplay()?.mode?.refreshRate ?: 0f
         ioScope.launch {
             val s = dao.get(key)
             withContext(Dispatchers.Main) {
                 saved = s
-                s?.speed?.let { speed = it; perItemSpeed = true }
+                s?.speed?.let { speed = Prefs.snapSpeed(it); perItemSpeed = true }
                 s?.zoom?.let { zoom = it.coerceIn(1f, 3f) }
                 player.setPlaybackSpeed(speed)
                 val resume = NexusDb.shouldResume(s)
@@ -319,9 +314,6 @@ class PlaybackController(
         updateSubtitle(subtitleStyle.copy(fontFile = null, fontFamily = null))
     }
 
-    /** Both engines keep playing: Exo directly, libmpv via `vo=null` + [MpvSessionPlayer]. */
-    val keepPlayingInBackground: Boolean get() = prefs.backgroundAudio
-
     fun updateDsp(p: DspParams) {
         dspParams = p
         dsp.params = p // atomic swap; audio thread rebuilds coefficients on next buffer
@@ -354,7 +346,7 @@ class PlaybackController(
     fun seekTo(targetMs: Long) {
         val max = durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val t = targetMs.coerceIn(0L, max)
-        mpv?.let { it.seekTo(t); mpvSession?.refresh(); return }
+        mpv?.let { it.seekTo(t); return }
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
@@ -362,7 +354,8 @@ class PlaybackController(
         player.seekTo(t)
     }
 
-    fun setSpeed(s: Float, thisItemOnly: Boolean) {
+    fun setSpeed(requested: Float, thisItemOnly: Boolean) {
+        val s = Prefs.snapSpeed(requested)
         speed = s
         perItemSpeed = thisItemOnly
         if (s != 1f && !useMpv) {
@@ -453,18 +446,6 @@ class PlaybackController(
         governor.onTrimMemory(level)
     }
 
-    private var sessionReleased = false
-
-    private fun stopSession() {
-        if (sessionReleased) return
-        sessionReleased = true
-        if (PlaybackService.current === session) {
-            PlaybackService.current = null
-            activity.stopService(Intent(activity, PlaybackService::class.java))
-        }
-        session.release()
-    }
-
     private var seekStartedAt = 0L
 
     /** Device-test aid: ms from a seek request to the player reporting READY / the first rendered frame. */
@@ -482,14 +463,14 @@ class PlaybackController(
         mpv?.release()
         mpv = null
         sprites?.release()
-        stopSession()
-        mpvSession?.release()
+        eofWatch.cancel()
         player.release()
     }
 
     companion object {
         const val LONG_JUMP_MS = 15_000L
         const val AUTOSAVE_MS = 10_000L
+        const val EOF_POLL_MS = 500L
         const val SHORT_CLIP_MS = 60_000L
 
         fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true

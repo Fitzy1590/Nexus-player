@@ -7,7 +7,6 @@ import com.nexus.player.audio.Preset
 /** Persisted user settings (SharedPreferences). */
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("nexus", Context.MODE_PRIVATE)
-    private val tv = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
 
     var seekStepSec: Int
         get() = sp.getInt("seek_step", 10)
@@ -16,7 +15,7 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("auto_resume", true)
         set(v) = sp.edit().putBoolean("auto_resume", v).apply()
     var globalSpeed: Float
-        get() = sp.getFloat("speed", 1f).coerceIn(1f, 1.3f)
+        get() = snapSpeed(sp.getFloat("speed", 1f))
         set(v) = sp.edit().putFloat("speed", v).apply()
     /** Forward buffer ceiling in minutes; the heap/2 byte cap still bounds memory. Applies to the next playback. */
     var bufferMin: Int
@@ -33,10 +32,6 @@ class Prefs(ctx: Context) {
     var afr: Boolean
         get() = sp.getBoolean("afr", true)
         set(v) = sp.edit().putBoolean("afr", v).apply()
-    /** Keep audio playing (MediaSession notification) when the app leaves the screen. Default on for phones, off for TV. */
-    var backgroundAudio: Boolean
-        get() = sp.getBoolean("bg_audio", !tv)
-        set(v) = sp.edit().putBoolean("bg_audio", v).apply()
     var diagnostics: Boolean
         get() = sp.getBoolean("diag", false)
         set(v) = sp.edit().putBoolean("diag", v).apply()
@@ -71,6 +66,8 @@ class Prefs(ctx: Context) {
         val SEEK_STEPS = listOf(2, 3, 5, 10)
         /** 1.00×–1.30× in 0.05 steps. */
         val SPEEDS = (20..26).map { it / 20f }
+        /** Any value (stored, saved per-item, requested) → nearest of [SPEEDS]; NaN → 1×. */
+        fun snapSpeed(v: Float): Float = if (v.isNaN()) 1f else SPEEDS.minBy { kotlin.math.abs(it - v) }
         val BUFFER_MINUTES = listOf(3, 10, 20, 30)
     }
 }

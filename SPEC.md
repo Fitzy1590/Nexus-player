@@ -270,3 +270,8 @@ Status: **VOTED — Option A (2026-11-30).** Items 1 + 2 unlocked.
 - [ ] **Option B** — Hold; no new code (basic player already exceeded).
 
 Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
+
+## 14. Scope reduction (user instruction, 2026-12-02)
+- Removed from §13 Option A: MediaSession / `PlaybackService` / `MpvSessionPlayer`, background audio, D-pad click sound. Video plays in the foreground only; `onStop` always pauses. Kept: result heartbeat, zoom resume, subtitle font. [ESTABLISHED: user request]
+- Speed range fixed at 1.00–1.30× in 0.05 steps; every source (prefs, per-item DB, requests) snaps into it. [ESTABLISHED: `Prefs.snapSpeed`]
+- libmpv end-of-video now reaches saved progress and the caller result via an `eof-reached` poll in `PlaybackController`.
