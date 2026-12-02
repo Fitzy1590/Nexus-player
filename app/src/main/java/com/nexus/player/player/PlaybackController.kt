@@ -21,6 +21,7 @@ import androidx.media3.common.PlaybackException
 import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.MpvEngine
+import com.nexus.player.media.MpvSessionPlayer
 import com.nexus.player.media.MpvTrack
 import com.nexus.player.media.RetryPolicy
 import com.nexus.player.media.seek.TrickplaySprites
@@ -184,6 +185,7 @@ class PlaybackController(
     /** libmpv fallback: set on an Exo decoder/format error; the UI then swaps PlayerView for a SurfaceView. */
     var useMpv by mutableStateOf(false); private set
     private var mpv: MpvEngine? = null
+    private var mpvSession: MpvSessionPlayer? = null
     private var mpvStartMs = 0L
     private var dvP5 = false
 
@@ -191,8 +193,8 @@ class PlaybackController(
     /** Absolute end of the buffered range: Exo `bufferedPosition`, or mpv's real demuxer cache end. */
     val bufferedMs: Long get() = mpv?.bufferedMs ?: player.bufferedPosition
     val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
-    fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
-    fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
+    fun play() { val m = mpv; if (m != null) { m.paused = false; mpvSession?.refresh() } else player.play() }
+    fun pause() { val m = mpv; if (m != null) { m.paused = true; mpvSession?.refresh() } else player.pause() }
 
     private var sprites: TrickplaySprites? = null
     private var spritesTried = false
@@ -218,9 +220,10 @@ class PlaybackController(
         DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
         mpvStartMs = player.currentPosition
         dvP5 = isDvProfile5(player.videoFormat?.codecs)
+        // Keep notification / lock-screen controls: the session now drives libmpv through the adapter.
+        mpvSession = MpvSessionPlayer({ mpv }, player.currentMediaItem ?: MediaItem.fromUri(request.uri), mpvStartMs, { stepMs })
+            .also { if (!sessionReleased) session.player = it }
         player.stop()
-        // The session wraps the Exo player only (mpv adapter not built yet): drop it so no stale controls remain.
-        stopSession()
         passthrough = true // Exo DSP does not apply to mpv
         error = null
         useMpv = true
@@ -312,8 +315,8 @@ class PlaybackController(
         updateSubtitle(subtitleStyle.copy(fontFile = null, fontFamily = null))
     }
 
-    /** Background audio only on the Exo path: the session (notification/lock screen) does not cover libmpv yet. */
-    val keepPlayingInBackground: Boolean get() = prefs.backgroundAudio && !useMpv
+    /** Both engines keep playing: Exo directly, libmpv via `vo=null` + [MpvSessionPlayer]. */
+    val keepPlayingInBackground: Boolean get() = prefs.backgroundAudio
 
     fun updateDsp(p: DspParams) {
         dspParams = p
@@ -347,7 +350,7 @@ class PlaybackController(
     fun seekTo(targetMs: Long) {
         val max = durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val t = targetMs.coerceIn(0L, max)
-        mpv?.let { it.seekTo(t); return }
+        mpv?.let { it.seekTo(t); mpvSession?.refresh(); return }
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
@@ -476,6 +479,7 @@ class PlaybackController(
         mpv = null
         sprites?.release()
         stopSession()
+        mpvSession?.release()
         player.release()
     }
 

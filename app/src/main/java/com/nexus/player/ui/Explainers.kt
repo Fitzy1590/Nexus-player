@@ -20,7 +20,7 @@ object Explainers {
         "tunneled" to "Hands decoding and audio sync to the TV hardware. Can reduce stutter on some boxes, but it bypasses all sound processing, so it stays off while any DSP is on. Applies next playback.",
         "passthrough" to "Auto sends Dolby/DTS bitstreams untouched to your receiver (no DSP). Off decodes to PCM so Voice Boost, Clarity and EQ work. Applies next playback.",
         "resume" to "Auto continues from where you stopped; Ask shows a prompt. AFR switches the TV to the video's frame rate for smoother motion.",
-        "background" to "Keep playing: audio continues when you leave the app, with play/pause on the lock screen and in notifications (Media3 engine only; libmpv pauses). Pause: stops when the app leaves the screen.",
+        "background" to "Keep playing: audio continues when you leave the app, with play/pause on the lock screen and in notifications. Pause: stops when the app leaves the screen.",
         "diag" to "Logs seeks, buffering and errors on demand (secrets are redacted). Export Diagnostic Package saves one .txt to share for troubleshooting.",
     )
 }

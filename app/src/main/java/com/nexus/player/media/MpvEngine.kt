@@ -8,13 +8,13 @@ import dev.jdtech.mpv.MPVLib
  * Fallback engine over the libmpv AAR. Not yet wired into the UI (needs a SurfaceView swap in PlayerScreen);
  * untested on device. Cache options mirror [DemuxerMemoryGovernor]. Header values are never logged.
  */
-class MpvEngine(ctx: Context, private val headers: Map<String, String>, private val cacheBytes: Int, private val dolbyVision: Boolean = false) {
+class MpvEngine(ctx: Context, private val headers: Map<String, String>, private val cacheBytes: Int, private val dolbyVision: Boolean = false) : MpvTransport {
     private val mpv: MPVLib = MPVLib.create(ctx) ?: error("libmpv native init failed")
     private val fontsDir = com.nexus.player.player.SubtitleFonts.dir(ctx).path
 
     fun start(surface: Surface, uri: String, startMs: Long = 0) {
         // DV profile 5: MediaCodec drops the RPU, so decode in software and let gpu-next reshape (IPTPQc2 → BT.2020).
-        mpv.setOptionString("vo", if (dolbyVision) "gpu-next" else "gpu")
+        mpv.setOptionString("vo", vo)
         mpv.setOptionString("gpu-context", "android")
         mpv.setOptionString("hwdec", if (dolbyVision) "no" else "mediacodec,mediacodec-copy")
         mpv.setOptionString("demuxer-max-bytes", cacheBytes.toString())
@@ -32,6 +32,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
     }
 
     private var attached = false
+    private val vo = if (dolbyVision) "gpu-next" else "gpu"
 
     /** Live subtitle look; properties are valid after [start] has called `init`. */
     fun applySubtitle(s: com.nexus.player.player.SubtitleStyle) {
@@ -43,23 +44,35 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
         mpv.setPropertyString("sub-font", s.fontFamily ?: "sans-serif") // mpv's default
     }
 
-    fun attach(surface: Surface) { mpv.attachSurface(surface); attached = true }
-    fun detach() { if (attached) mpv.detachSurface(); attached = false }
+    /** Surface back (foreground): restore the video output. Same sequence as mpv-android's MPVView. */
+    fun attach(surface: Surface) {
+        mpv.attachSurface(surface); attached = true
+        mpv.setOptionString("force-window", "yes")
+        mpv.setOptionString("vo", vo)
+    }
+
+    /** Surface gone (background): `vo=null` so audio keeps playing without a window. */
+    fun detach() {
+        if (!attached) return
+        mpv.setPropertyString("vo", "null")
+        mpv.setOptionString("force-window", "no")
+        mpv.detachSurface(); attached = false
+    }
     fun setSpeed(s: Float) = mpv.setPropertyDouble("speed", s.toDouble())
     /** 0–100 (mpv scale); >100 % software gain is not available on this engine. */
     fun setVolume(percent: Int) = mpv.setPropertyInt("volume", percent)
 
-    var paused: Boolean
+    override var paused: Boolean
         get() = mpv.getPropertyBoolean("pause") ?: false
         set(v) = mpv.setPropertyBoolean("pause", v)
 
-    val positionMs: Long get() = ((mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()
-    val durationMs: Long get() = ((mpv.getPropertyDouble("duration") ?: 0.0) * 1000).toLong()
+    override val positionMs: Long get() = ((mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()
+    override val durationMs: Long get() = ((mpv.getPropertyDouble("duration") ?: 0.0) * 1000).toLong()
 
     /** Absolute time the demuxer cache reaches; falls back to the playhead when mpv reports none. */
-    val bufferedMs: Long get() = ((mpv.getPropertyDouble("demuxer-cache-time") ?: mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong().coerceAtLeast(positionMs)
+    override val bufferedMs: Long get() = ((mpv.getPropertyDouble("demuxer-cache-time") ?: mpv.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong().coerceAtLeast(positionMs)
 
-    fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
+    override fun seekTo(ms: Long) = mpv.command(arrayOf("seek", "${ms / 1000.0}", "absolute"))
 
     fun tracks(): List<MpvTrack> {
         val n = mpv.getPropertyInt("track-list/count") ?: return emptyList()
