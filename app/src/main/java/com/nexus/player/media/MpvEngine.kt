@@ -20,6 +20,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
         mpv.setOptionString("demuxer-max-bytes", cacheBytes.toString())
         mpv.setOptionString("demuxer-max-back-bytes", (cacheBytes / 8).toString())
         mpv.setOptionString("demuxer-readahead-secs", "120")
+        NETWORK_OPTIONS.forEach { (k, v) -> mpv.setOptionString(k, v) }
         // mpv splits this list on ','; a header value containing one is skipped rather than corrupting the list.
         headers.filter { ',' !in it.key && ',' !in it.value }
             .takeIf { it.isNotEmpty() }
@@ -33,6 +34,11 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
     }
 
     private var attached = false
+
+    companion object {
+        /** FFmpeg HTTP reconnect (passed to the protocol via `stream-lavf-o`) and subtitle preroll after seeks (MKV). */
+        val NETWORK_OPTIONS = listOf("stream-lavf-o" to "reconnect=1,reconnect_streamed=1", "demuxer-mkv-subtitle-preroll" to "yes")
+    }
 
     /** Live subtitle look; properties are valid after [start] has called `init`. */
     fun applySubtitle(s: com.nexus.player.player.SubtitleStyle) {

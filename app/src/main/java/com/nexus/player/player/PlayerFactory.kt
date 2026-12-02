@@ -33,12 +33,16 @@ object PlayerFactory {
     fun targetBufferBytes(heapMb: Int): Int =
         minOf(MAX_TARGET_BYTES, heapMb.toLong() * 1024 * 1024 / 2).toInt().coerceAtLeast(32 * 1024 * 1024)
 
+    /** Requests issued so far; [com.nexus.player.media.TrackSwitchProbe] diffs it around a track change. */
+    val httpRequests = java.util.concurrent.atomic.AtomicInteger()
+
     private val okHttp by lazy {
         OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .followSslRedirects(true)
             .addInterceptor { chain ->
+                httpRequests.incrementAndGet()
                 val req = chain.request()
                 val res = chain.proceed(req)
                 DiagLog.log("http") {

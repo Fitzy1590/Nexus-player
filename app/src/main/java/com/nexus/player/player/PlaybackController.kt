@@ -97,6 +97,8 @@ class PlaybackController(
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) save() }
         override fun onPlaybackStateChanged(state: Int) {
             DiagLog.log("player") { "state=$state" }
+            if (state == Player.STATE_BUFFERING) trackProbe.onBuffering()
+            if (state == Player.STATE_READY) trackProbe.onReady(android.os.SystemClock.elapsedRealtime(), PlayerFactory.httpRequests.get())?.let { m -> DiagLog.log("track") { m } }
             if (state == Player.STATE_READY && retryAttempt > 0) { retryAttempt = 0; notice = null }
             if (state == Player.STATE_READY) logSeekLatency("ready")
             if (state == Player.STATE_ENDED) onEnded()
@@ -376,9 +378,18 @@ class PlaybackController(
         val b = player.trackSelectionParameters.buildUpon()
         if (group == null) b.setTrackTypeDisabled(type, true)
         else b.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+        if (DiagLog.enabled) {
+            trackProbe.start(if (type == C.TRACK_TYPE_AUDIO) "audio" else "subtitle", android.os.SystemClock.elapsedRealtime(), PlayerFactory.httpRequests.get())
+            CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+                delay(TRACK_PROBE_FLUSH_MS)
+                trackProbe.flush(android.os.SystemClock.elapsedRealtime(), PlayerFactory.httpRequests.get())?.let { m -> DiagLog.log("track") { m } }
+            }
+        }
         player.trackSelectionParameters = b.build()
         save()
     }
+
+    private val trackProbe = com.nexus.player.media.TrackSwitchProbe()
 
     private fun selectedId(type: Int): String? = player.currentTracks.groups
         .firstOrNull { it.type == type && it.isSelected }
@@ -494,3 +505,6 @@ class PlaybackController(
         }
     }
 }
+
+/** Report a track switch that never buffered after this long. */
+private const val TRACK_PROBE_FLUSH_MS = 4_000L

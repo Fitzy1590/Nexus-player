@@ -284,3 +284,15 @@
 - [x] Audit (SPEC §17.1): every pillar already built or removed at user instruction (§14); rules/settings already present, not recreated
 - [x] SPEC §17 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
 - [x] **User vote** — Option A [x] / Option B [ ]; R1 [ ] R2 [ ] R3 [ ] R4 [ ] R5 [ ] (2026-12-02)
+
+## Phase 32 — Universal 4K Suite, approved scope (SPEC §16 A + §17 A, 2026-12-02)
+- [x] Scope: only the voted net-new items; everything else in the request is already built (SPEC §17.1) or removed by you (§14: MediaSession, click sound, speed lock) — not rebuilt
+- [x] Windows de-esser: `speech_dsp::af_chain` gets a split-band 5–8 kHz stage before the boost. `deesser` (the voted filter) cannot target a band (`f` is 0–1, measured), so `acrossover`+`acompressor`+`amix` is used. Test `deesser_is_5_to_8_khz_split_band_before_the_boost` failed first
+- [x] Measured through libmpv 0.37 (Linux, `ao=pcm`; synthetic 220 Hz tone + 3 kHz tone + 5–8 kHz noise bursts, full chain with vs without the stage): 5–8 kHz peak −3.1 dB, RMS −2.3 dB; 220 Hz unchanged (±0.001 dB); 3 kHz band −0.6 dB. Crossover alone is transparent (−33.63 vs −33.64 dB RMS). Synthetic signal, not real speech; threshold/ratio untuned on real dialogue
+- [x] Windows mpv options: `stream-lavf-o=reconnect=1,reconnect_streamed=1`, `demuxer-mkv-subtitle-preroll=yes` in `auto_tuner::pairs` (test failed first). Option names accepted by local libmpv; not run against the bundled `libmpv-2.dll`. `cargo test` 46/46, `cargo check` OK
+- [x] Android libmpv: same two options (`MpvEngine.NETWORK_OPTIONS`, test `MpvNetworkOptionsTest`, failed first)
+- [x] Android track-switch diagnostic: `TrackSwitchProbe` (tests failed first) + `PlayerFactory.httpRequests` counter; `PlaybackController.selectTrack` logs `[track] track-switch <audio|subtitle> ms=… buffered=… newHttpRequests=…` (Exo only; logging OFF = no probe, no timer)
+- [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL (built online: `--offline` failed, empty Gradle cache). Test count not read (build outputs are deny-listed)
+- [x] Checklists: `WINDOWS_TEST.md` (de-esser, reconnect, subtitle preroll), `DEVICE_TEST.md` §5
+- [ ] Not done / unchanged: `cache-pause=no` + 1000 MiB (repro: stall remains; conflicts with 100–500 MB rule), `hr-seek=yes`, Stremio/Nuvio broadcasts, MediaSession, WinUI 3, WASAPI exclusive (all unvoted or excluded). Track-switch stall on Windows still open
+- [ ] Unverified: de-esser on real dialogue, reconnect behaviour on a real network drop (mpv `reconnect_streamed` applies to non-seekable streams), Android probe on a device

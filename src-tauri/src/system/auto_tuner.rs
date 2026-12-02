@@ -54,6 +54,9 @@ impl MpvOptions {
             ("demuxer-max-bytes", self.demuxer_max_bytes.to_string()),
             ("demuxer-max-back-bytes", self.demuxer_max_back_bytes.to_string()),
             ("demuxer-readahead-secs", self.demuxer_readahead_secs.to_string()),
+            // FFmpeg HTTP reconnect (mpv passes protocol options via stream-lavf-o); mkv subtitle preroll keeps subs after a seek.
+            ("stream-lavf-o", "reconnect=1,reconnect_streamed=1".into()),
+            ("demuxer-mkv-subtitle-preroll", "yes".into()),
             // HDR/DV: pass display metadata and let libplacebo tone-map (gpu-next). Real DV P5/P7/P8 support is build-dependent.
             ("target-colorspace-hint", "yes".into()),
             ("hdr-compute-peak", "auto".into()),
@@ -66,6 +69,13 @@ impl MpvOptions {
 mod tests {
     use super::*;
     fn p(avail: u64, vk: Option<bool>) -> Profile { Profile { ram_avail_mb: avail, vulkan: vk, ..Default::default() } }
+    #[test]
+    fn network_reconnect_and_mkv_subtitle_preroll() {
+        let pairs = tune(&p(8_000, None), None).pairs();
+        let get = |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("stream-lavf-o"), Some("reconnect=1,reconnect_streamed=1"));
+        assert_eq!(get("demuxer-mkv-subtitle-preroll"), Some("yes"));
+    }
     #[test]
     fn cache_bounds() {
         assert_eq!(tune(&p(100, None), None).demuxer_max_bytes, 100 * MB);

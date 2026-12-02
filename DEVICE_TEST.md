@@ -22,3 +22,8 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 ## 4. Scrub thumbnails (local files only)
 1. Open a local video via the file picker; wait ~10 s. Look for `[sprites] frames=60/60 ms=…`.
 2. Hold seek or drag the bar: a 160×90 preview should appear above the timecode.
+
+## 5. Track-switch measurement (SPEC §16/§17)
+1. Settings → Diagnostics ON. Play a remote MKV with ≥2 audio tracks, then switch audio, then subtitles, 3 times each.
+2. Export the diagnostic package. Look for `[track] track-switch audio ms=… buffered=… newHttpRequests=…` (and `subtitle`). `newHttpRequests` > 0 means the switch re-requested the source; `ms` is the stall until READY (a line with `buffered=false` printed after ~4 s means no stall).
+3. libmpv path (force by opening an unsupported codec): drop Wi-Fi for ~3 s and restore; playback should resume (`reconnect` is set on the mpv engine; untested on device). Report the lines.
