@@ -241,3 +241,9 @@
 - [x] libmpv end-of-video: `keep-open=yes` + 500 ms `eof-reached` poll (`EofLatch`, one event per end, re-armed by seek back) → `onEnded()` → `save(completed)` + caller `end_by=playback_completion`
 - [x] Speed: `Prefs.snapSpeed` (nearest of 1.00…1.30 step 0.05, NaN → 1×) applied to prefs, saved per-item speed (was unclamped: a stored 2.0 would have played at 2×) and `setSpeed`. Test failed to compile before, passes after
 - [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL, 82 tests, lint 0 errors. Not device-tested
+
+## Phase 26 — Windows 0.1.10 parity audit (2026-12-02)
+- [x] Audit of Windows vs Android 0.4.4–0.4.5 (SPEC §15.1): speed unclamped on Windows, no subtitle font, EOF/resume equivalent in effect, no Windows code since 0.1.9, no `win-v*` release yet
+- [x] SPEC §15 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
+- [ ] **User vote** — Q1–Q4 (SPEC §15.3); no app code until answered
+- [ ] Unverified on Windows: everything above (static read only)
