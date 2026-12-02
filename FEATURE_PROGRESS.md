@@ -247,3 +247,9 @@
 - [x] SPEC §15 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
 - [x] **User vote** — 1A + 2A + 3A + 4B (2026-12-02): Windows speed unclamped (not wanted: 1.30× lock stays Android-only), no Windows subtitle font (not wanted), end-of-video unchanged (checklist line added to `WINDOWS_TEST.md`), release 0.1.10, user closes PR #11
 - [ ] Unverified on Windows: everything above (static read only)
+
+## Phase 27 — Windows 0.1.10 packages (2026-12-02)
+- [x] Code identical to 0.1.9; version bumped, SPEC §15 vote recorded. `cargo check` OK, `cargo test` 39/39, `cargo build --release --target x86_64-pc-windows-gnu` OK (Linux cross-build, stripped exe 25.5 MB)
+- [x] `Nexus-Player-Setup-0.1.10.exe` (makensis 3.09, 42.1 MB) + `nexus-player-windows-0.1.10-portable.zip`; libmpv-2.dll = the build from the 0.1.8 test package (mpv v0.42.0-5-g55d3feb45, user-supplied via a draft release), provenance in `THIRD_PARTY_LICENSES.md`
+- [x] `WebView2Loader.dll` is now 1.0.3800.47 (from the `webview2-com-sys` 0.39.1 crate), not the 1.0.4370.26 of earlier test packages
+- [ ] Unverified on Windows: installer, exe, the 3800.47 loader with the Edge runtime, in-app update check/download against this release, everything listed in `WINDOWS_TEST.md` (incl. the new end-of-video/resume line). Not code-signed.
