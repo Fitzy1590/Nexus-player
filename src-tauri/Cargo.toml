@@ -1,6 +1,6 @@
 [package]
 name = "nexus-player"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2021"
 license = "GPL-3.0-or-later"
 
@@ -31,5 +31,5 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "macro
 tauri = "2"
 windows = { version = "0.58", features = [
   "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Media",
-  "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation",
+  "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Win32_UI_Shell",
 ] }

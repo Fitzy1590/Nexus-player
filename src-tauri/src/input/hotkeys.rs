@@ -163,6 +163,9 @@ fn mods_prefix(mods: &[&str], letter: bool) -> String {
     s
 }
 
+/// Profile schema version. 2 = saved Custom profiles were back-filled with the mpv preset's defaults (Space, c, v, ...).
+pub const VERSION: u32 = 2;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Profile { pub version: u32, pub name: String, pub bindings: Vec<(String, Action)> }
 
@@ -170,12 +173,12 @@ pub struct Profile { pub version: u32, pub name: String, pub bindings: Vec<(Stri
 pub struct Conflict(pub Action);
 
 impl Profile {
-    pub fn custom() -> Self { Self { version: 1, name: "Custom".into(), bindings: vec![] } }
+    pub fn custom() -> Self { Self { version: VERSION, name: "Custom".into(), bindings: vec![] } }
 
     /// mpv defaults I can vouch for; actions with no verified default key stay unbound.
     pub fn mpv() -> Self {
         let b = |k: &str, a| (chord(k), a);
-        Self { version: 1, name: "mpv".into(), bindings: vec![
+        Self { version: VERSION, name: "mpv".into(), bindings: vec![
             b(",", Action::FrameBackStep), b(".", Action::FrameStep),
             b("s", Action::Screenshot), b("Backspace", Action::SpeedSet(1.0)),
             // mpv's documented default keys for the actions we have
@@ -187,6 +190,19 @@ impl Profile {
     // PotPlayer / VLC default tables: UNKNOWN (SPEC §10.2) → empty until sourced from their docs.
     pub fn potplayer() -> Self { Self { name: "PotPlayer".into(), ..Self::custom() } }
     pub fn vlc() -> Self { Self { name: "VLC".into(), ..Self::custom() } }
+
+    /// v1 → v2: a Custom profile forked from an older mpv preset never received keys added later (Space, c, v, ...).
+    /// Adds each mpv default whose action and chord are both still unbound; returns true if anything changed.
+    pub fn migrate(&mut self) -> bool {
+        if self.version >= VERSION { return false; }
+        if !self.is_preset() {
+            for (k, a) in Self::mpv().bindings {
+                if !self.bindings.iter().any(|(x, y)| *x == k || *y == a) { self.bindings.push((k, a)); }
+            }
+        }
+        self.version = VERSION;
+        true
+    }
 
     pub fn is_preset(&self) -> bool { self.name != "Custom" }
 
@@ -283,6 +299,23 @@ mod tests {
         let mut st = State::default();
         assert_eq!(Action::AudioCycle.commands(&mut st)[0], ["cycle", "audio"]);
         assert_eq!(Action::SubCycle.commands(&mut st)[0], ["cycle", "sub"]);
+    }
+    #[test]
+    fn old_custom_profile_gains_missing_defaults() {
+        // 0.1.8 saved a Custom fork of the then-empty-ish mpv preset: only `,` `.` `S` Backspace + one user binding.
+        let old = r#"{"version":1,"name":"Custom","bindings":[[",","FrameBackStep"],[".","FrameStep"],["S","Screenshot"],["Ctrl+ArrowRight",{"Seek":10}]]}"#;
+        let mut p = Profile::from_json(old).unwrap();
+        p.migrate();
+        let m = p.map();
+        assert_eq!((m["Space"], m["C"], m["V"]), (Action::PlayPause, Action::AudioCycle, Action::SubCycle));
+        assert_eq!(m["Ctrl+ArrowRight"], Action::Seek(10));
+        assert_eq!(p.version, VERSION);
+        // a user who moved an action keeps it moved; a taken chord is not stolen
+        let mut q = Profile::custom(); q.version = 1;
+        q.bind("P", Action::PlayPause).unwrap(); q.bind("C", Action::Mute).unwrap();
+        q.migrate();
+        assert!(q.map().get("Space").is_none() && q.map()["C"] == Action::Mute && q.map().get("V") == Some(&Action::SubCycle));
+        let before = p.clone(); p.migrate(); assert_eq!(p, before);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
