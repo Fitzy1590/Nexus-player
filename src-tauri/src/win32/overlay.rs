@@ -44,9 +44,19 @@ mod imp {
         // SAFETY: query only.
         unsafe { IsIconic(h(hwnd)).as_bool() }
     }
+    /// (GWL_STYLE, GWL_EXSTYLE) of `hwnd`; (0, 0) if the window is gone. Diagnostics only.
+    pub fn style_bits(hwnd: isize) -> (u32, u32) {
+        // SAFETY: query only; an invalid handle returns 0.
+        unsafe { (GetWindowLongPtrW(h(hwnd), GWL_STYLE) as u32, GetWindowLongPtrW(h(hwnd), GWL_EXSTYLE) as u32) }
+    }
+    /// True when this process runs elevated (FancyZones cannot move elevated windows from a normal PowerToys). Diagnostics only.
+    pub fn is_elevated() -> bool {
+        // SAFETY: no arguments.
+        unsafe { windows::Win32::UI::Shell::IsUserAnAdmin().as_bool() }
+    }
 }
 #[cfg(windows)]
-pub use imp::{client_rect, cursor_pos, is_iconic, place, set_owner};
+pub use imp::{client_rect, cursor_pos, is_elevated, is_iconic, place, set_owner, style_bits};
 
 #[cfg(test)]
 mod tests {

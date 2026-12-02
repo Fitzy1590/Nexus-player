@@ -28,6 +28,10 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] **Survives mpv restart**: close mpv's window (or trigger a fallback): new instance keeps volume, subtitle offset, speech, speed, zoom and aspect, and the same keys work.
 - [ ] Embedded mode is gone (old saved "embedded" setting is ignored).
 
+## 1c. 0.1.11 fixes
+- [ ] **Space / c / v with an old hotkeys.json**: keep your existing `hotkeys.json` (%APPDATA%\com.fitzy.nexusplayer, "Custom"), start 0.1.11, focus mpv's window: Space pauses, `c` cycles audio, `v` cycles subtitles (text shows top-left). Settings -> Hotkeys lists them.
+- [ ] **Snapping**: mpv's window drags to a screen edge / Win+Left / a PowerToys FancyZones zone (Shift while dragging) and fills it. Started from the installer's "Run" checkbox: Task Manager -> Details -> Elevated column = No. If it still fails: Logging ON, play a file, export diagnostics, send the `window:` line (`elevated=`, `thickframe=`, `maxbox=`, `overlay=`).
+
 ## 2. Playback + hotkeys
 - [ ] Space/seek keys do nothing until bound: confirm default **mpv** preset binds only `,` `.` `S` `Backspace`.
 - [ ] Settings → Hotkeys → rebind "Seek +10 s" to `Ctrl+ArrowRight`; press it: video jumps 10 s.

@@ -2,20 +2,21 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "Nexus Player"
-!define VER "0.1.10"
-!define SRC "..\nexus-player-windows-0.1.10"
+!define VER "0.1.11"
+!define SRC "..\nexus-player-windows-0.1.11"
 Name "${APP} ${VER}"
 OutFile "..\Nexus-Player-Setup-${VER}.exe"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "Software\NexusPlayer" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-VIProductVersion "0.1.10.0"
+VIProductVersion "0.1.11.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
 VIAddVersionKey "FileDescription" "${APP} installer"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\nexus-player.exe"
+!define MUI_FINISHPAGE_RUN ""
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchUnelevated
 !insertmacro MUI_PAGE_LICENSE "${SRC}\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -23,6 +24,11 @@ VIAddVersionKey "FileDescription" "${APP} installer"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+; The installer runs elevated; start the app through explorer so it runs as the normal user (an elevated window cannot be moved by FancyZones).
+Function LaunchUnelevated
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\nexus-player.exe"'
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}

@@ -213,8 +213,19 @@ mod shell {
     async fn play(app: &App, i: usize) -> Result<(), String> {
         app.retries.store(0, Ordering::Relaxed);
         let r = play_inner(app, i).await;
-        if let Err(e) = &r { diag::error("play", e); }
+        if let Err(e) = &r { diag::error("play", e); } else if let Some(h) = HANDLE.get() { audit_window(h.clone()); }
         r
+    }
+    /// Once per run: log mpv's window style bits and our elevation, as evidence for window-snapping reports (diagnostics only).
+    fn audit_window(h: tauri::AppHandle) {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| { tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            let app = h.state::<App>();
+            let hw = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("window-id")).and_then(|s| s.parse::<isize>().ok()).unwrap_or(0);
+            let (st, ex) = nexus_core::win32::overlay::style_bits(hw);
+            diag::log("window", || format!("mpv hwnd={hw} style={st:#x} exstyle={ex:#x} thickframe={} maxbox={} elevated={} overlay={}", st & 0x4_0000 != 0, st & 0x1_0000 != 0, nexus_core::win32::overlay::is_elevated(), app.overlay));
+        }); });
     }
     async fn play_inner(app: &App, i: usize) -> Result<(), String> {
         let it = {
@@ -788,6 +799,8 @@ mod shell {
                     Ok(t) => Profile::from_json(&t).map(|p| if p.is_preset() { Profile::by_name(&p.name).unwrap_or(p) } else { p }).unwrap_or_else(|e| { diag::error("hotkeys.json", &format!("hotkeys.json parse error: {e}")); Profile::mpv() }),
                     Err(_) => Profile::mpv(),
                 };
+                let mut keys = keys;
+                if keys.migrate() { diag::log("keys", || "hotkeys.json migrated: missing mpv defaults added".into()); let _ = std::fs::write(&cfg, keys.to_json()); }
                 app.manage(App {
                     settings_path: cfgdir.join("settings.json"), pl_path, positions: Mutex::new(positions), mpv_keys: Mutex::new(vec![]), last_pos_save: Mutex::new(std::time::Instant::now()),
                     afr: AtomicBool::new(settings.afr), cfg, engine: Default::default(), cache: app.path().app_cache_dir()?.join("torrents"), mpv: Mutex::new(mpv),
