@@ -61,6 +61,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    implementation("androidx.media3:media3-session:$media3") // SPEC §13: background MediaSession
     implementation("dev.jdtech.mpv:libmpv:1.0.0") // SPEC §7.5 (Option A); wrapper pom says MIT, bundled natives: verify licence
 
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))

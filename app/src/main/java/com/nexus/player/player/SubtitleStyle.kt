@@ -12,6 +12,9 @@ data class SubtitleStyle(
     val outline: Boolean = true,
     val shadow: Boolean = false,
     val bgOpacityPct: Int = 0,
+    /** Imported TTF/OTF ([SubtitleFonts]); null = system default. [fontFamily] is its name-table family for mpv `sub-font`. */
+    val fontFile: String? = null,
+    val fontFamily: String? = null,
 ) {
     fun clamped() = copy(
         offsetPx = offsetPx.coerceIn(0, MAX_OFFSET_PX), sizePct = sizePct.coerceIn(50, 200), bgOpacityPct = bgOpacityPct.coerceIn(0, 100),

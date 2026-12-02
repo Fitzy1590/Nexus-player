@@ -223,4 +223,11 @@
 ## Phase 24 — Universal 4K Suite audit (2026-12-02)
 - [x] Audit: dual engine, governor, subtitle offset/style, DSP, D-pad volume, resume, AFR, HUD already shipped (SPEC §13.1)
 - [x] SPEC §13 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged (already present)
-- [ ] **User vote** — Option A [ ] / Option B [ ]
+- [x] **User vote** — Option A [x] / Option B [ ] (2026-12-02)
+- [x] MediaSession: `media3-session` 1.11.1; `media/PlaybackService` (`MediaSessionService`, `mediaPlayback` FGS type) hosts a session built by `PlaybackController` around the Exo player (tap → back to the player). libmpv fallback drops the session (adapter not built). Settings → Background: Keep playing (default phones) / Pause (default TV); `MainActivity.onStop` pauses only when off or on libmpv.
+- [x] Caller result: `setResult` refreshed every 5 s (`RESULT_HEARTBEAT_MS`) as well as in `finish()`. No Stremio/Nuvio broadcast actions (unverified, SPEC §13.2).
+- [x] Zoom resume: `PlaybackState.zoom` (Room v2, `MIGRATION_1_2` adds a nullable column); restored on open, saved with progress. No separate aspect-ratio control exists on Android, so zoom is the persisted "aspect".
+- [x] Subtitle font: Sub font → Choose TTF/OTF (SAF, ≤20 MB, copied to `files/subfonts/`); family read from the sfnt `name` table (ID 16 > 1, Windows > Mac). Exo `CaptionStyleCompat` typeface; mpv `sub-fonts-dir` + `sub-font`. Pickerless TVs show a message.
+- [x] D-pad click: `navSound` → `View.playSoundEffect` (directions only, first press, honours the system sound-effects setting).
+- [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL; 82 tests pass (new: SubtitleFontsTest 5, NavSoundTest 2, DbMigrationTest 2); lint 0 errors. Built with a local Google-hosted Maven Central mirror init script (Maven Central 429).
+- [ ] Unverified on device: notification / lock-screen controls, background audio and FGS start on Android 12–15, result delivered after task swipe, libass `sub-font` match, font picker on TV, nav sounds.

@@ -55,6 +55,10 @@ import androidx.media3.ui.SubtitleView
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.SoundEffectConstants
+import androidx.compose.ui.platform.LocalView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.key
 import androidx.tv.material3.Text
 import com.nexus.player.audio.DspParams
@@ -117,13 +121,14 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
     val seeker = remember { SeekAccumulator() }
     var pending by remember { mutableStateOf<Long?>(null) }
     var seekJob by remember { mutableStateOf<Job?>(null) }
-    var zoom by remember { mutableFloatStateOf(1f) }
+    var zoom by c::zoom
     var zoomHudAt by remember { mutableLongStateOf(0L) }
     var lastEdgeTapAt by remember { mutableLongStateOf(0L) }
     var lastEdgeZone by remember { mutableIntStateOf(0) }
     var brightness by remember { mutableFloatStateOf(0.5f) }
     var brightnessHudAt by remember { mutableLongStateOf(0L) }
     val window = LocalActivity.current?.window
+    val view = LocalView.current
 
     // Seeks are coalesced: inputs move a pending target; one real seek fires once input settles.
     fun commitSeek(afterMs: Long) {
@@ -178,6 +183,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                 if (e.type == KeyEventType.KeyUp && swallowCenterUp &&
                     (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) { swallowCenterUp = false; return@onPreviewKeyEvent true }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (e.nativeKeyEvent.repeatCount == 0) navSound(e.key)?.let(view::playSoundEffect)
                 if (c.resumePrompt != null) return@onPreviewKeyEvent false
                 if (overlay) {
                     if (e.key == Key.Back) { if (panel != Panel.NONE) panel = Panel.NONE else overlay = false; true } else false
@@ -199,6 +205,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
             }
             .focusable(),
     ) {
+        val subTypeface = remember(c.subtitleStyle.fontFile) {
+            c.subtitleStyle.fontFile?.let { runCatching { android.graphics.Typeface.createFromFile(it) }.getOrNull() }
+        }
         key(c.useMpv) { AndroidView<View>(
             factory = { ctx ->
                 if (c.useMpv) SurfaceView(ctx).apply {
@@ -226,7 +235,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                 val s = c.subtitleStyle
                 (v as? PlayerView)?.subtitleView?.apply {
                     val edge = if (s.outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else if (s.shadow) CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW else CaptionStyleCompat.EDGE_TYPE_NONE
-                    setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), s.bgArgb, 0, edge, 0xFF000000.toInt(), null))
+                    setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), s.bgArgb, 0, edge, 0xFF000000.toInt(), subTypeface))
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f * s.sizeScale)
                     setBottomPaddingFraction(s.bottomFraction)
                 }
@@ -642,6 +651,31 @@ internal fun SubtitleStylePanel(c: PlaybackController) {
         HudButton({ c.updateSubtitle(s.copy(outline = !s.outline)) }, selected = s.outline) { Text("Outline") }
         HudButton({ c.updateSubtitle(s.copy(shadow = !s.shadow)) }, selected = s.shadow) { Text("Shadow") }
     }
+    val scope = rememberCoroutineScope()
+    var fontMsg by remember { mutableStateOf<String?>(null) }
+    val pickFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { fontMsg = if (c.importSubtitleFont(uri)) null else "Not a readable TTF/OTF font (max 20 MB)" }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Sub font", style = Hud.Ui, modifier = Modifier.width(112.dp))
+        HudButton({ c.clearSubtitleFont(); fontMsg = null }, selected = s.fontFile == null) { Text("Default") }
+        HudButton({ runCatching { pickFont.launch(FONT_MIME_TYPES) }.onFailure { fontMsg = "No file picker on this device" } }, selected = s.fontFile != null) {
+            Text(s.fontFamily ?: "Choose TTF/OTF")
+        }
+    }
+    fontMsg?.let { Text(it, style = Hud.Ui.copy(color = Hud.Amber)) }
+}
+
+/** Font MIME types vary by file manager; octet-stream catches pickers that do not type fonts. */
+private val FONT_MIME_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream")
+
+/** D-pad direction → system navigation sound; `playSoundEffect` honours the system sound-effects setting. */
+internal fun navSound(key: Key): Int? = when (key) {
+    Key.DirectionUp -> SoundEffectConstants.NAVIGATION_UP
+    Key.DirectionDown -> SoundEffectConstants.NAVIGATION_DOWN
+    Key.DirectionLeft -> SoundEffectConstants.NAVIGATION_LEFT
+    Key.DirectionRight -> SoundEffectConstants.NAVIGATION_RIGHT
+    else -> null
 }
 
 @UnstableApi
@@ -653,6 +687,7 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
     var pass by remember { mutableStateOf(prefs.passthroughAuto) }
     var auto by remember { mutableStateOf(prefs.autoResume) }
     var afr by remember { mutableStateOf(prefs.afr) }
+    var bg by remember { mutableStateOf(prefs.backgroundAudio) }
     var diag by remember { mutableStateOf(DiagLog.enabled) }
     var explain by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -687,6 +722,12 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
             HudButton({ afr = !afr; prefs.afr = afr }, selected = afr) { Text(if (afr) "AFR on" else "AFR off") }
         }
         Hint("resume", explain)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Background", style = Hud.Ui, modifier = Modifier.width(112.dp))
+            HudButton({ bg = true; prefs.backgroundAudio = true }, selected = bg) { Text("Keep playing") }
+            HudButton({ bg = false; prefs.backgroundAudio = false }, selected = !bg) { Text("Pause") }
+        }
+        Hint("background", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Diagnostics", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ diag = !diag; DiagLog.enabled = diag; prefs.diagnostics = diag }, selected = diag) {

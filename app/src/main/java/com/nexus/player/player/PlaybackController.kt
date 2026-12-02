@@ -1,6 +1,10 @@
 package com.nexus.player.player
 
 import android.app.Activity
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.session.MediaSession
+import com.nexus.player.media.PlaybackService
 import android.os.Build
 import android.view.Display
 import androidx.compose.runtime.getValue
@@ -88,6 +92,11 @@ class PlaybackController(
     private var resumeChecked = false
     /** Observable copies so the track panel recomposes when tracks or selection change. */
     var tracks by mutableStateOf(Tracks.EMPTY); private set
+    /** Video zoom 1.0–3.0 (PlayerScreen pinch / reset); restored and saved per item. */
+    var zoom by mutableFloatStateOf(1f)
+    private val session: MediaSession = MediaSession.Builder(activity, player)
+        .setSessionActivity(PendingIntent.getActivity(activity, 0, Intent(activity, activity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
+        .build()
     var trackParams by mutableStateOf(player.trackSelectionParameters); private set
 
     private val listener = object : Player.Listener {
@@ -210,6 +219,8 @@ class PlaybackController(
         mpvStartMs = player.currentPosition
         dvP5 = isDvProfile5(player.videoFormat?.codecs)
         player.stop()
+        // The session wraps the Exo player only (mpv adapter not built yet): drop it so no stale controls remain.
+        stopSession()
         passthrough = true // Exo DSP does not apply to mpv
         error = null
         useMpv = true
@@ -250,12 +261,16 @@ class PlaybackController(
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(request.title).build()).build(),
         )
         applyVolume()
+        PlaybackService.current = session
+        runCatching { activity.startService(Intent(activity, PlaybackService::class.java)) }
+            .onFailure { DiagLog.log("session") { "service start failed: $it" } }
         displayHz = currentDisplay()?.mode?.refreshRate ?: 0f
         ioScope.launch {
             val s = dao.get(key)
             withContext(Dispatchers.Main) {
                 saved = s
                 s?.speed?.let { speed = it; perItemSpeed = true }
+                s?.zoom?.let { zoom = it.coerceIn(1f, 3f) }
                 player.setPlaybackSpeed(speed)
                 val resume = NexusDb.shouldResume(s)
                 if (request.startPositionMs > 0) player.seekTo(request.startPositionMs) // caller's progress wins
@@ -284,6 +299,21 @@ class PlaybackController(
     fun updateSubtitle(s: SubtitleStyle) {
         subtitleStyle = s.clamped(); prefs.subtitle = subtitleStyle; mpv?.applySubtitle(subtitleStyle)
     }
+
+    /** Copies a user TTF/OTF into app storage and applies it; false if the file is not a readable font. */
+    suspend fun importSubtitleFont(uri: android.net.Uri): Boolean {
+        val (path, family) = withContext(Dispatchers.IO) { runCatching { SubtitleFonts.import(activity, uri) }.getOrNull() } ?: return false
+        updateSubtitle(subtitleStyle.copy(fontFile = path, fontFamily = family))
+        return true
+    }
+
+    fun clearSubtitleFont() {
+        SubtitleFonts.clear(activity)
+        updateSubtitle(subtitleStyle.copy(fontFile = null, fontFamily = null))
+    }
+
+    /** Background audio only on the Exo path: the session (notification/lock screen) does not cover libmpv yet. */
+    val keepPlayingInBackground: Boolean get() = prefs.backgroundAudio && !useMpv
 
     fun updateDsp(p: DspParams) {
         dspParams = p
@@ -376,6 +406,7 @@ class PlaybackController(
             completed = completed || (dur > 0 && pos >= dur * 0.95),
             audioTrackId = selectedId(C.TRACK_TYPE_AUDIO), subtitleTrackId = selectedId(C.TRACK_TYPE_TEXT),
             speed = if (perItemSpeed) speed else null, updatedAt = System.currentTimeMillis(),
+            zoom = zoom.takeIf { it != 1f },
         )
         ioScope.launch { dao.upsert(state) }
     }
@@ -415,6 +446,18 @@ class PlaybackController(
         governor.onTrimMemory(level)
     }
 
+    private var sessionReleased = false
+
+    private fun stopSession() {
+        if (sessionReleased) return
+        sessionReleased = true
+        if (PlaybackService.current === session) {
+            PlaybackService.current = null
+            activity.stopService(Intent(activity, PlaybackService::class.java))
+        }
+        session.release()
+    }
+
     private var seekStartedAt = 0L
 
     /** Device-test aid: ms from a seek request to the player reporting READY / the first rendered frame. */
@@ -432,6 +475,7 @@ class PlaybackController(
         mpv?.release()
         mpv = null
         sprites?.release()
+        stopSession()
         player.release()
     }
 

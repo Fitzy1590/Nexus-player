@@ -266,7 +266,7 @@ Status: **VOTED — Option A (2026-11-30).** Items 1 + 2 unlocked.
 - 32-bit float output = `setEnableFloatOutput`, device-dependent; already noted §7.2. [PLAUSIBLE]
 
 ### 13.3 Vote
-- [ ] **Option A [RECOMMENDED] — Remaining net-new suite**: Media3 `MediaSession` + `MediaSessionService` (lock-screen/notification controls, background audio on mobile; Exo first, mpv adapter second) + caller result kept current via `setResult` every 5 s + per-item aspect/zoom resume + custom TTF/OTF subtitle font (SAF pick; Exo `CaptionStyleCompat` typeface, mpv `sub-font`/`sub-fonts-dir`) + D-pad click sound (`playSoundEffect`). No unverified broadcast actions.
+- [x] **Option A [RECOMMENDED] — Remaining net-new suite**: Media3 `MediaSession` + `MediaSessionService` (lock-screen/notification controls, background audio on mobile; Exo first, mpv adapter second) + caller result kept current via `setResult` every 5 s + per-item aspect/zoom resume + custom TTF/OTF subtitle font (SAF pick; Exo `CaptionStyleCompat` typeface, mpv `sub-font`/`sub-fonts-dir`) + D-pad click sound (`playSoundEffect`). No unverified broadcast actions.
 - [ ] **Option B** — Hold; no new code (basic player already exceeded).
 
-Status: **PENDING VOTE (2026-12-02).**
+Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.

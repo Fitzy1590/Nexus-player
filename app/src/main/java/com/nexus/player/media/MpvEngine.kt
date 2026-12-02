@@ -10,6 +10,7 @@ import dev.jdtech.mpv.MPVLib
  */
 class MpvEngine(ctx: Context, private val headers: Map<String, String>, private val cacheBytes: Int, private val dolbyVision: Boolean = false) {
     private val mpv: MPVLib = MPVLib.create(ctx) ?: error("libmpv native init failed")
+    private val fontsDir = com.nexus.player.player.SubtitleFonts.dir(ctx).path
 
     fun start(surface: Surface, uri: String, startMs: Long = 0) {
         // DV profile 5: MediaCodec drops the RPU, so decode in software and let gpu-next reshape (IPTPQc2 → BT.2020).
@@ -24,6 +25,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
             .takeIf { it.isNotEmpty() }
             ?.let { mpv.setOptionString("http-header-fields", it.entries.joinToString(",") { e -> "${e.key}: ${e.value}" }) }
         if (startMs > 0) mpv.setOptionString("start", "${startMs / 1000.0}")
+        mpv.setOptionString("sub-fonts-dir", fontsDir) // libass loads user fonts from here; matched by family name
         mpv.init()
         attach(surface)
         mpv.command(arrayOf("loadfile", uri))
@@ -38,6 +40,7 @@ class MpvEngine(ctx: Context, private val headers: Map<String, String>, private 
         mpv.setPropertyDouble("sub-border-size", if (s.outline) 3.0 else 0.0)
         mpv.setPropertyDouble("sub-shadow-offset", if (s.shadow) 2.0 else 0.0)
         mpv.setPropertyString("sub-back-color", s.mpvBackColor)
+        mpv.setPropertyString("sub-font", s.fontFamily ?: "sans-serif") // mpv's default
     }
 
     fun attach(surface: Surface) { mpv.attachSurface(surface); attached = true }
