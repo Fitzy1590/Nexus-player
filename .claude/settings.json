@@ -8,7 +8,6 @@
     "deny": [
       "Read(node_modules/**)",
       "Read(dist/**)",
-      "Read(src-tauri/target/**)",
       "Read(build/**)",
       "Read(**/build/intermediates/**)",
       "Read(**/build/tmp/**)",
