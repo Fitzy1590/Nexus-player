@@ -410,3 +410,7 @@ Generated from `cargo metadata` (crate-declared SPDX expressions, not licence te
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zlib-rs | 0.6.9 | Zlib |
 | zmij | 1.0.23 | MIT |
+
+## Windows 0.1.10 bundled binaries (recorded 2026-12-02)
+- `libmpv-2.dll` (121,627,648 bytes, sha256 `cd99c0f06abd0090a4d216f24755aefa2d7cc594b623959dce961dc52333cd46`): mpv v0.42.0-5-g55d3feb45 / FFmpeg N-128607-g1ddef7d76, from `mpv-dev-x86_64-20261108-git-55d3feb45c` (SourceForge mpv-player-windows; archive sha256 `7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994`). GPL-3.0-or-later build per the maintainers; build recipe https://github.com/shinchiro/mpv-winbuild-cmake. Provenance not independently verified.
+- `WebView2Loader.dll` (sha256 `86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5`): file version 1.0.3800.47, taken from the `webview2-com-sys` 0.39.1 crate (`x64/`) during the `x86_64-pc-windows-gnu` build; licence `WEBVIEW2_LICENSE.txt`. (Earlier test packages shipped 1.0.4370.26.)
