@@ -60,10 +60,22 @@ export function initSettings({ inv, listen }) {
   listen?.('nexus:update-progress', (e) => { const [d, t] = e.payload; updNote.textContent = 'Downloading ' + (d / 1048576).toFixed(1) + ' / ' + (t / 1048576).toFixed(1) + ' MB'; });
   const preset = el('select', { ariaLabel: 'Hotkey preset' }, ...['mpv', 'PotPlayer', 'VLC', 'Custom'].map((n) => el('option', { value: n, textContent: n })));
   const keys = el('div');
+  // Backup: export the active preset + saved Custom profile as JSON; import validates before replacing anything.
+  const expKeys = el('button', { className: 't', textContent: 'Export hotkeys', onclick: () => inv('keys_export').then((t) => {
+    const a = el('a', { href: URL.createObjectURL(new Blob([t], { type: 'application/json' })), download: 'nexus-hotkeys-' + new Date().toISOString().slice(0, 10) + '.json' });
+    a.click(); URL.revokeObjectURL(a.href); say('Hotkeys exported.');
+  }, say) });
+  const impFile = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, ariaLabel: 'Hotkey backup file' });
+  impFile.onchange = async () => {
+    const f = impFile.files[0]; impFile.value = '';
+    if (!f) return;
+    try { renderKeys(await inv('keys_import', { json: await f.text() })); say('Hotkeys imported.'); } catch (e) { say(e); }
+  };
+  const impKeys = el('button', { className: 't', textContent: 'Import hotkeys', onclick: () => impFile.click() });
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
     el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, modeSel,
-    el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
+    el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, expKeys, impKeys, impFile, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
     el('h2', { textContent: 'Updates' }), updInfo, chkBtn, instBtn, autoBtn, updNote,
     el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, testBtn, testOut, expNote, diagInfo);

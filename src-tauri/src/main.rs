@@ -422,6 +422,29 @@ mod shell {
         sync_keys(&app);
         Ok(v)
     }
+    /// Backup of the hotkeys: active preset name plus the Custom profile (saved Custom is kept even while a preset is active).
+    #[tauri::command]
+    async fn keys_export(app: tauri::State<'_, App>) -> Result<String, String> {
+        let cur = app.keys.lock().unwrap().0.clone();
+        let custom = if cur.is_preset() {
+            std::fs::read_to_string(app.cfg.with_file_name("hotkeys_custom.json")).ok().and_then(|t| Profile::from_json(&t).ok()).unwrap_or_else(Profile::custom)
+        } else { cur.clone() };
+        let b = hotkeys::Backup { format: hotkeys::BACKUP_FORMAT.into(), active: cur.name.clone(), custom };
+        serde_json::to_string_pretty(&b).map_err(|e| e.to_string())
+    }
+    /// Restore a backup made by `keys_export`. Validated first; replaces the saved Custom profile and the active choice.
+    #[tauri::command]
+    async fn keys_import(app: tauri::State<'_, App>, json: String) -> Result<Keys, String> {
+        let b = hotkeys::Backup::parse(&json)?;
+        let custom_path = app.cfg.with_file_name("hotkeys_custom.json");
+        if let Some(d) = custom_path.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(&custom_path, b.custom.to_json());
+        let p = if b.active == "Custom" { b.custom.clone() } else { Profile::by_name(&b.active).ok_or("unknown preset")? };
+        save_keys(&app, &p);
+        let v = keys_view(&p); app.keys.lock().unwrap().0 = p;
+        sync_keys(&app);
+        Ok(v)
+    }
     /// `chord` empty = unbind. Err names the action that already owns the chord.
     #[tauri::command]
     async fn keys_bind(app: tauri::State<'_, App>, label: String, chord: String) -> Result<Keys, String> {
@@ -762,7 +785,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, keys_export, keys_import, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }

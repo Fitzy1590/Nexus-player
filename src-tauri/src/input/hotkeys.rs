@@ -180,6 +180,23 @@ pub struct Profile { pub version: u32, pub name: String, pub bindings: Vec<(Stri
 #[derive(Debug, PartialEq)]
 pub struct Conflict(pub Action);
 
+pub const BACKUP_FORMAT: &str = "nexus-hotkeys";
+
+/// Exported hotkey backup: the active preset name plus the Custom profile (kept even while a preset is active).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Backup { pub format: String, pub active: String, pub custom: Profile }
+
+impl Backup {
+    /// Parse and validate an imported backup. Rejects other formats, a non-Custom profile in the Custom slot, and unknown presets.
+    pub fn parse(s: &str) -> Result<Self, String> {
+        let b: Backup = serde_json::from_str(s).map_err(|e| format!("not a hotkey backup: {e}"))?;
+        if b.format != BACKUP_FORMAT { return Err("not a Nexus Player hotkey backup".into()); }
+        if b.custom.is_preset() { return Err("backup's Custom profile is not named Custom".into()); }
+        if Profile::by_name(&b.active).is_none() { return Err(format!("unknown preset '{}' in backup", b.active)); }
+        Ok(b)
+    }
+}
+
 impl Profile {
     pub fn custom() -> Self { Self { version: VERSION, name: "Custom".into(), bindings: vec![] } }
 
@@ -353,6 +370,18 @@ mod tests {
         let (back, _) = Profile::switch_preset(&p, Some(keep2.clone()), "Custom").unwrap();
         assert_eq!(back, keep2);
         assert!(Profile::switch_preset(&p, None, "Nope").is_none());
+    }
+    #[test]
+    fn backup_round_trip_and_validation() {
+        let mut c = Profile::custom();
+        c.bind("F12", Action::Screenshot).unwrap();
+        let b = Backup { format: BACKUP_FORMAT.into(), active: "Custom".into(), custom: c.clone() };
+        let back = Backup::parse(&serde_json::to_string(&b).unwrap()).unwrap();
+        assert_eq!((back.active.as_str(), back.custom), ("Custom", c));
+        assert!(Backup::parse(r#"{"format":"other","active":"Custom","custom":{"version":2,"name":"Custom","bindings":[]}}"#).is_err());
+        assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"Nope","custom":{"version":2,"name":"Custom","bindings":[]}}"#).is_err());
+        assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"mpv","custom":{"version":2,"name":"mpv","bindings":[]}}"#).is_err());
+        assert!(Backup::parse("not json").is_err());
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }
