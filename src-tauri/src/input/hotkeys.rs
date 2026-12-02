@@ -93,6 +93,14 @@ impl Action {
     }
 }
 
+/// mpv reports `speed` as "1.400000"; show "1.4", "1.25", "2.0" (max 2 decimals, trailing zeros trimmed, keeps one).
+fn speed_text(raw: &str) -> Option<String> {
+    let v: f64 = raw.parse().ok()?;
+    let s = format!("{v:.2}");
+    let t = s.trim_end_matches('0');
+    Some(if t.ends_with('.') { format!("{t}0") } else { t.to_string() })
+}
+
 /// On-screen text after `a` ran: (text, right-aligned). `get` reads an mpv property. Seeks show as "+2" on the right edge.
 pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(String, bool)> {
     let g = |k: &str| get(k).filter(|v| !v.is_empty());
@@ -110,7 +118,7 @@ pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(Stri
         Action::PlayPause => if g("pause").as_deref() == Some("yes") { "Paused".into() } else { "Play".into() },
         Action::Mute => if g("mute").as_deref() == Some("yes") { "Muted".into() } else { "Unmuted".into() },
         Action::Volume(_) => format!("Volume {}%", g("volume")?.split('.').next()?),
-        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", g("speed")?),
+        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", speed_text(&g("speed")?)?),
         Action::SubDelayMs(_) => format!("Sub delay {} s", g("sub-delay")?),
         _ => return None,
     };
@@ -172,6 +180,23 @@ pub struct Profile { pub version: u32, pub name: String, pub bindings: Vec<(Stri
 #[derive(Debug, PartialEq)]
 pub struct Conflict(pub Action);
 
+pub const BACKUP_FORMAT: &str = "nexus-hotkeys";
+
+/// Exported hotkey backup: the active preset name plus the Custom profile (kept even while a preset is active).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Backup { pub format: String, pub active: String, pub custom: Profile }
+
+impl Backup {
+    /// Parse and validate an imported backup. Rejects other formats, a non-Custom profile in the Custom slot, and unknown presets.
+    pub fn parse(s: &str) -> Result<Self, String> {
+        let b: Backup = serde_json::from_str(s).map_err(|e| format!("not a hotkey backup: {e}"))?;
+        if b.format != BACKUP_FORMAT { return Err("not a Nexus Player hotkey backup".into()); }
+        if b.custom.is_preset() { return Err("backup's Custom profile is not named Custom".into()); }
+        if Profile::by_name(&b.active).is_none() { return Err(format!("unknown preset '{}' in backup", b.active)); }
+        Ok(b)
+    }
+}
+
 impl Profile {
     pub fn custom() -> Self { Self { version: VERSION, name: "Custom".into(), bindings: vec![] } }
 
@@ -216,6 +241,19 @@ impl Profile {
         if self.is_preset() { self.name = "Custom".into(); }
         self.bindings.push((k, a));
         Ok(())
+    }
+
+    /// Preset switch → (active profile, Custom profile to keep on disk). Presets are read-only and must never
+    /// replace the saved Custom profile; `saved_custom` is what is on disk when `current` is a preset.
+    pub fn switch_preset(current: &Profile, saved_custom: Option<Profile>, name: &str) -> Option<(Profile, Profile)> {
+        let keep = if current.is_preset() { saved_custom.unwrap_or_else(Profile::custom) } else { current.clone() };
+        let active = if name == "Custom" { keep.clone() } else { Profile::by_name(name)? };
+        Some((active, keep))
+    }
+
+    /// A profile with no bindings (e.g. a Custom file emptied by an old bug) gets the mpv defaults. Returns (profile, was_empty).
+    pub fn or_defaults(self) -> (Self, bool) {
+        if self.bindings.is_empty() { (Self::mpv(), true) } else { (self, false) }
     }
 
     pub fn by_name(n: &str) -> Option<Self> {
@@ -293,6 +331,14 @@ mod tests {
         assert_eq!(osd_text(Action::Screenshot, &none), None);
     }
     #[test]
+    fn osd_speed_is_trimmed() {
+        let speed = |v: &'static str| move |k: &str| (k == "speed").then(|| v.to_string());
+        assert_eq!(osd_text(Action::SpeedSet(1.0), &speed("1.400000")), Some(("Speed 1.4x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedDelta(0.1), &speed("1.200000")), Some(("Speed 1.2x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedDelta(0.05), &speed("1.250000")), Some(("Speed 1.25x".into(), false)));
+        assert_eq!(osd_text(Action::SpeedToggle(2.0), &speed("2.000000")), Some(("Speed 2.0x".into(), false)));
+    }
+    #[test]
     fn track_cycle_keys() {
         let m = Profile::mpv().map();
         assert_eq!((m[&chord("c")], m[&chord("v")]), (Action::AudioCycle, Action::SubCycle));
@@ -316,6 +362,41 @@ mod tests {
         q.migrate();
         assert!(q.map().get("Space").is_none() && q.map()["C"] == Action::Mute && q.map().get("V") == Some(&Action::SubCycle));
         let before = p.clone(); p.migrate(); assert_eq!(p, before);
+    }
+    #[test]
+    fn preset_switch_keeps_custom() {
+        let mut c = Profile::mpv();
+        c.rebind("F12", Action::Screenshot).unwrap(); // editing a preset forks it to Custom
+        let (_, keep) = Profile::switch_preset(&c, None, "mpv").unwrap();
+        assert_eq!(keep, c);
+        let (p, keep2) = Profile::switch_preset(&Profile::mpv(), Some(keep), "PotPlayer").unwrap();
+        assert_eq!(p.name, "PotPlayer");
+        assert_eq!(keep2.map()["F12"], Action::Screenshot);
+        let (back, _) = Profile::switch_preset(&p, Some(keep2.clone()), "Custom").unwrap();
+        assert_eq!(back, keep2);
+        assert!(Profile::switch_preset(&p, None, "Nope").is_none());
+    }
+    #[test]
+    fn backup_round_trip_and_validation() {
+        let mut c = Profile::custom();
+        c.bind("F12", Action::Screenshot).unwrap();
+        let b = Backup { format: BACKUP_FORMAT.into(), active: "Custom".into(), custom: c.clone() };
+        let back = Backup::parse(&serde_json::to_string(&b).unwrap()).unwrap();
+        assert_eq!((back.active.as_str(), back.custom), ("Custom", c));
+        assert!(Backup::parse(r#"{"format":"other","active":"Custom","custom":{"version":2,"name":"Custom","bindings":[]}}"#).is_err());
+        assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"Nope","custom":{"version":2,"name":"Custom","bindings":[]}}"#).is_err());
+        assert!(Backup::parse(r#"{"format":"nexus-hotkeys","active":"mpv","custom":{"version":2,"name":"mpv","bindings":[]}}"#).is_err());
+        assert!(Backup::parse("not json").is_err());
+    }
+    #[test]
+    fn empty_custom_falls_back_to_mpv_defaults() {
+        let empty = Profile::custom();
+        let (p, was_empty) = empty.clone().or_defaults();
+        assert!(was_empty && p.map() == Profile::mpv().map());
+        let mut c = Profile::custom();
+        c.bind("F12", Action::Screenshot).unwrap();
+        let (kept, was_empty) = c.clone().or_defaults();
+        assert!(!was_empty && kept == c);
     }
     #[test]
     fn json_round_trip() { let p = Profile::mpv(); assert_eq!(Profile::from_json(&p.to_json()).unwrap(), p); }

@@ -1,17 +1,18 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Windows Release Vote</title>
+<title>Nexus 4K Suite Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
 --display:'Outfit','Inter',system-ui,sans-serif;--ui:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
-*{box-sizing:border-box}
+*{box-sizing:border-box;transition:none;animation:none}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);padding:32px max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
 .wrap{max-width:860px;margin:0 auto;display:grid;gap:24px}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0}h1 em{font-style:normal;color:var(--cyan)}
 p{margin:0;color:var(--muted);max-width:70ch}
+code{font:12px var(--mono);overflow-wrap:anywhere}
 .opt{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
 .opt:has(input:checked){border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
@@ -19,61 +20,53 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
 .rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
 .risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
 .t{font:600 18px var(--display)}.low{color:var(--mint)}.mid{color:var(--amber)}
-.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
-.pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
-table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
-.k{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--cyan);text-align:center}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.bar code{font:12px var(--mono)}
 button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;15 &middot; one pick per question</div>
-<h1>Windows <em>0.1.10</em> release</h1>
-<p>Audit of Windows against Android 0.4.4&ndash;0.4.5. No Windows code has merged since the 0.1.9 bump (<code>347ac9a</code>). Nothing below was run on Windows.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div>
-<table><tr><th>Item</th><th>Windows state</th><th>Confidence</th></tr>
-<tr><td>a) Speed</td><td>mpv <code>speed</code> unclamped (mpv range); hotkeys &plusmn;0.1 / 1.0 / 1.5&times; / 2.0&times;; mpv preset binds only Backspace&rarr;1.0; no speed control in the UI; not persisted</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>b) Subtitle font</td><td>none; only <code>sub-margin-y</code> is set; no file-dialog dependency</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>c) End of video</td><td>EOF &rarr; resume dropped, next item or last frame held (<code>keep-open</code>); no persisted &ldquo;completed&rdquo; flag; finished = last 30 s (Android: EOF or &ge;95 %)</td><td class="low">ESTABLISHED (code)</td></tr>
-<tr><td>c) Resume save</td><td>runs inside <code>player_status</code> (UI poll, every 5 s); no save on exit</td><td class="mid">UNCERTAIN impact</td></tr>
-<tr><td>d) Unreleased work</td><td>no code since 0.1.9; 0.1.2&ndash;0.1.9 never published; no <code>win-v*</code> release exists</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>PR #11</td><td>Android-only (4 <code>app/</code> files), 1.00&ndash;1.50&times;; conflicts with the 1.00&ndash;1.30&times; lock (&sect;14); GitHub reports it unmergeable</td><td class="low">ESTABLISHED</td></tr>
-</table></div>
+<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;17 &middot; Android re-audit</div>
+<h1>Universal <em>4K</em> suite</h1>
+<p>This request repeats &sect;13. Every pillar is already built, or was removed at your instruction in &sect;14. Nothing here was device-tested.</p></header>
 
-<div class="eyebrow">1 &middot; Windows speed range</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1A"><span class="t">1A &middot; Leave Windows as is</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Keep mpv's free speed and the voted &sect;10 hotkeys (&plusmn;0.1, 1.5&times;, 2.0&times;). The 1.30&times; lock stays Android-only.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1B"><span class="t">1B &middot; Apply 1.00&ndash;1.30&times;, step 0.05</span><span class="risk mid">RISK: LOW</span></div>
-<p>Clamp every speed path, change hotkey steps to &plusmn;0.05, drop the 1.5&times;/2.0&times; toggles, update <code>hotkey-engine.md</code>. Failing test first.</p></label>
+<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div><div class="tw">
+<table><tr><th>Requested</th><th>State</th><th>Confidence</th></tr>
+<tr><td>Exo + libmpv fallback</td><td>built (<code>FallbackPolicy</code>, <code>MpvEngine</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Governor 100&ndash;500 MB, trim hook, 15 s back</td><td>built (<code>DemuxerMemoryGovernor</code>, <code>setBackBuffer(&hellip;, true)</code>)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Subtitle offset 0&ndash;250 px</td><td>built (&sect;9)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>AFR, SurfaceView, float output, passthrough</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Speech DSP, bass shelf, 0&ndash;200 %, D-pad &plusmn;5 %</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Resume, headers, HUD, LEANBACK</td><td>built</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>Caller progress</td><td>result refreshed every 5 s (MX + VLC extras)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td>MediaSession, click sound, 0.5&ndash;3&times;</td><td>removed / locked by you (&sect;14)</td><td class="low">ESTABLISHED</td></tr>
+<tr><td><code>cache-pause=no</code></td><td>mpv only; did not fix the stall in repro</td><td class="low">ESTABLISHED (repro)</td></tr>
+<tr><td>Stremio/Nuvio broadcasts</td><td>no known receiver; readable by any app</td><td class="mid">UNKNOWN</td></tr>
+</table></div></div>
 
-<div class="eyebrow">2 &middot; Subtitle font on Windows</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2A"><span class="t">2A &middot; Skip</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Fonts installed in Windows are available to mpv's libass; ASS-styled subtitles ship their own. Recorded in FEATURE_PROGRESS as not wanted.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2B"><span class="t">2B &middot; Font file path in Settings</span><span class="risk mid">RISK: LOW</span></div>
-<p>Paste a TTF/OTF path (no new dependency), copy to the app config dir, set <code>sub-fonts-dir</code> + <code>sub-font</code> (family read from the font's name table). Unverified that libass in the bundled libmpv honours it.</p></label>
+<div class="eyebrow">Main choice &middot; pick one</div>
+<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="A"><span class="t">A &middot; No rebuild; finish what is open</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: LOW</span></div>
+<p>Build the approved &sect;16 A (mpv <code>stream-lavf-o</code> reconnect + <code>demuxer-mkv-subtitle-preroll</code>, Windows de-esser) and add a track-switch diagnostic line: time to READY and whether a new HTTP range request was made. Logging stays Off by default.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" data-g="main" value="B"><span class="t">B &middot; Basic video player view only</span><span class="risk low">RISK: NONE</span></div>
+<p>Hold. No new code.</p></label>
 
-<div class="eyebrow">3 &middot; End of video / resume</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3A"><span class="t">3A &middot; No code</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Behaviour matches Android's &ldquo;completed&rdquo; for resume and auto-next; differences listed in &sect;15.1. Add a WINDOWS_TEST.md check.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3B"><span class="t">3B &middot; Save resume in the backend and on exit</span><span class="risk low">RISK: LOW</span></div>
-<p>Move the 5 s save out of the UI poll, save on close, test the finished-threshold boundaries first.</p></label>
-
-<div class="eyebrow">4 &middot; Version and PR #11</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4A"><span class="t">4A &middot; Release 0.1.10, leave PR #11 open</span><span class="risk low">RISK: NONE</span></div>
-<p>0.1.9 test builds already exist; the updater only offers a strictly higher version.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4B"><span class="t">4B &middot; Release 0.1.10, close PR #11</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>PR #11 contradicts the Android 1.30&times; lock and cannot merge cleanly. You close it; I will not.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4C"><span class="t">4C &middot; Release as 0.1.9</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>No bump; machines already on a 0.1.9 test build would not be offered it.</p></label>
-<p>Release risk: this session has no <code>makensis</code> or Windows build toolchain, and cannot upload release assets; Step 3 may need your machine. Packages stay unverified on Windows.</p>
+<div class="eyebrow">Reversals of earlier decisions &middot; any, none recommended</div>
+<label class="opt"><div class="head"><input type="checkbox" value="R1"><span class="t">R1 &middot; Restore MediaSession + background audio</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Reverts &sect;14 foreground-only; Phase 24 code exists in git history.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R2"><span class="t">R2 &middot; Restore D-pad click sound</span><span class="risk low">RISK: LOW</span></div>
+<p>System sound effect on D-pad presses (honours the system setting).</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R3"><span class="t">R3 &middot; Speed 0.5&ndash;3.0&times;</span><span class="risk low">RISK: LOW</span></div>
+<p>Drops the 1.00&ndash;1.30&times; lock in <code>Prefs.snapSpeed</code>.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R4"><span class="t">R4 &middot; Exo 60 s / 300 s buffer</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Replaces the 10/20/30 min setting; bytes still capped by the governor.</p></label>
+<label class="opt"><div class="head"><input type="checkbox" value="R5"><span class="t">R5 &middot; Stremio/Nuvio broadcasts + 85 %</span><span class="risk mid">RISK: MEDIUM</span></div>
+<p>Unverified action names; implicit broadcasts leak URL/position to any installed app.</p></label>
 </div>
 <div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
 const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out');
 const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
-boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)boxes.forEach(o=>{if(o!==b&&o.dataset.g===b.dataset.g)o.checked=false});out.textContent=text()}));
+boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked&&b.dataset.g)boxes.forEach(o=>{if(o!==b&&o.dataset.g===b.dataset.g)o.checked=false});out.textContent=text()}));
 document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>

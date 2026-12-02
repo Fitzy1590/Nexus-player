@@ -262,3 +262,42 @@
 - [ ] Unverified on Windows: all of the above (see `WINDOWS_TEST.md` 0.1.11 lines)
 
 - [x] Packages: `Nexus-Player-Setup-0.1.11.exe` (42.1 MB) + `nexus-player-windows-0.1.11-portable.zip` (Linux cross-build, stripped exe 25.6 MB; libmpv-2.dll and WebView2Loader.dll unchanged from 0.1.10). `cargo test` 40/40, `cargo check --target x86_64-pc-windows-gnu` OK. Not code-signed
+
+## Phase 29 — Windows: track-cycle stall investigation, preset-wipe fix, hotkey backup (2026-12-02)
+- [x] Preset wipe: `keys_preset` wrote the preset over `hotkeys.json`, erasing the saved Custom profile. Custom now lives in `hotkeys_custom.json`; `Profile::switch_preset` decides what stays on disk. Test `preset_switch_keeps_custom`. Already-erased bindings are not recoverable.
+- [x] Hotkey backup: Settings → Hotkeys → Export / Import (`nexus-hotkeys` JSON: active preset + Custom). Import validates format, Custom slot and preset name before replacing anything. Test `backup_round_trip_and_validation`.
+- [x] Startup fallback: a saved profile with zero bindings loads the mpv defaults (`or_defaults`, logged under `keys`). Test `empty_custom_falls_back_to_mpv_defaults`.
+- [x] Track-cycle stall, diagnosis from diagnostic exports 06:40 and 07:25 (2026-12-02): each audio/subtitle change makes mpv re-seek the remote MKV and refill its cache; the 07:25 session shows "Enter buffering" (100% → 0%) and three stalls of 6.3, 8.0 and 6.7 s. The 06:40 session had no buffering events, so it may be a different cause (audio-device reopen on FxSound).
+- [x] Repro (headless libmpv 0.42 via ctypes, throttled HTTP range server at 1 MB/s, 150 s MKV): after an audio cycle the current settings paused for cache 2.4 s. With the proposed `cache-pause=no` + 1000 MiB cache, `paused-for-cache` never fired, but playback position stalled for about 2 s anyway (20 of 80 samples). So the stall is not removed by these settings. Not changed in the app.
+- [x] Option names checked against libmpv 0.42: `cache-pause`, `cache`, `demuxer-max-bytes`, `demuxer-max-back-bytes`, `demuxer-readahead-secs`, `demuxer-mkv-probe-start-time`, `demuxer-mkv-subtitle-preroll`, `demuxer-mkv-subtitle-preroll-secs` are accepted. `demuxer-mkv-subtitle-preroll-secs-max` is not. Unverified: that a preserved cache prevents the re-seek.
+- [ ] Open: the track-change stall itself (position stops while not paused). Next step: find the mpv audio/video timing cause; then decide on `cache-pause`. Requires Windows repro with Logging ON from launch.
+- [ ] Not done (directive items): async `mpv_command_async` dispatch (not the cause: the stall is inside mpv's core, not our mutex); 1000 MiB cache conflicts with the 100–500 MB rule in `.claude/rules/auto-tuner.md`.
+- [ ] Unverified on Windows: the export/import buttons, the startup fallback, the preset fix.
+
+## Phase 30 — Universal parity request audit (2026-12-02)
+- [x] Audit (SPEC §16.1): subtitle offset, AFR, speech DSP, 0–200 % volume, keymap fallback, rules/settings already present; no WinUI/`.csproj` target exists
+- [x] Option names checked on local libmpv (API 2.2): `stream-lavf-o`, `demuxer-mkv-subtitle-preroll`, `hr-seek`, `cache-pause`, `audio-exclusive`, `audio-format=floatp`, `deesser` af accepted. Bundled Windows DLL / Android AAR unchecked
+- [x] SPEC §16 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged
+- [x] **User vote** — Option A [x] / Option B [ ]; S1 [ ] S2 [ ] S3 [ ] S4 [ ] (2026-12-02)
+
+## Phase 31 — Universal 4K Suite re-audit (2026-12-02)
+- [x] Audit (SPEC §17.1): every pillar already built or removed at user instruction (§14); rules/settings already present, not recreated
+- [x] SPEC §17 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
+- [x] **User vote** — Option A [x] / Option B [ ]; R1 [ ] R2 [ ] R3 [ ] R4 [ ] R5 [ ] (2026-12-02)
+
+## Phase 32 — Universal 4K Suite, approved scope (SPEC §16 A + §17 A, 2026-12-02)
+- [x] Scope: only the voted net-new items; everything else in the request is already built (SPEC §17.1) or removed by you (§14: MediaSession, click sound, speed lock) — not rebuilt
+- [x] Windows de-esser: `speech_dsp::af_chain` gets a split-band 5–8 kHz stage before the boost. `deesser` (the voted filter) cannot target a band (`f` is 0–1, measured), so `acrossover`+`acompressor`+`amix` is used. Test `deesser_is_5_to_8_khz_split_band_before_the_boost` failed first
+- [x] Measured through libmpv 0.37 (Linux, `ao=pcm`; synthetic 220 Hz tone + 3 kHz tone + 5–8 kHz noise bursts, full chain with vs without the stage): 5–8 kHz peak −3.1 dB, RMS −2.3 dB; 220 Hz unchanged (±0.001 dB); 3 kHz band −0.6 dB. Crossover alone is transparent (−33.63 vs −33.64 dB RMS). Synthetic signal, not real speech; threshold/ratio untuned on real dialogue
+- [x] Windows mpv options: `stream-lavf-o=reconnect=1,reconnect_streamed=1`, `demuxer-mkv-subtitle-preroll=yes` in `auto_tuner::pairs` (test failed first). Option names accepted by local libmpv; not run against the bundled `libmpv-2.dll`. `cargo test` 46/46, `cargo check` OK
+- [x] Android libmpv: same two options (`MpvEngine.NETWORK_OPTIONS`, test `MpvNetworkOptionsTest`, failed first)
+- [x] Android track-switch diagnostic: `TrackSwitchProbe` (tests failed first) + `PlayerFactory.httpRequests` counter; `PlaybackController.selectTrack` logs `[track] track-switch <audio|subtitle> ms=… buffered=… newHttpRequests=…` (Exo only; logging OFF = no probe, no timer)
+- [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL (built online: `--offline` failed, empty Gradle cache). Test count not read (build outputs are deny-listed)
+- [x] Checklists: `WINDOWS_TEST.md` (de-esser, reconnect, subtitle preroll), `DEVICE_TEST.md` §5
+- [ ] Not done / unchanged: `cache-pause=no` + 1000 MiB (repro: stall remains; conflicts with 100–500 MB rule), `hr-seek=yes`, Stremio/Nuvio broadcasts, MediaSession, WinUI 3, WASAPI exclusive (all unvoted or excluded). Track-switch stall on Windows still open
+- [ ] Unverified: de-esser on real dialogue, reconnect behaviour on a real network drop (mpv `reconnect_streamed` applies to non-seekable streams), Android probe on a device
+
+## Phase 33 — Windows 0.1.12 packages (2026-12-02)
+- [x] Version 0.1.11 → 0.1.12 (`Cargo.toml`, `tauri.conf.json`, `windows-installer.nsi`): code changed since 0.1.11 (de-esser, mpv reconnect/preroll; Phase 32). `cargo test` 46/46, `cargo build --release --target x86_64-pc-windows-gnu` OK (Linux cross-build, stripped exe 25.6 MB)
+- [x] `Nexus-Player-Setup-0.1.12.exe` (makensis, 42.1 MB, sha256 `5754b2dd…4eb6`) + `nexus-player-windows-0.1.12-portable.zip` (57.7 MB, sha256 `debb2345…7542`); libmpv-2.dll and WebView2Loader.dll byte-identical to 0.1.10/0.1.11 (provenance in `THIRD_PARTY_LICENSES.md`). Built in the session scratchpad, not committed
+- [ ] Not published: no `win-v0.1.12` release created (RELEASING_WINDOWS.md: in-session tools cannot create releases). Unsigned. Unverified on Windows: installer, exe, everything in `WINDOWS_TEST.md` incl. the de-esser/reconnect line

@@ -1,10 +1,10 @@
-# Visual Voting Card: Windows 0.1.10 release (2026-12-02) — SPEC §15.3
+# Visual Voting Card: Nexus Universal 4K Media Player Suite (2026-12-02) — SPEC §17.4
 
-One pick per question (recommended first):
-- **Q1 Speed**: [ ] 1A [REC] leave Windows as is · [ ] 1B clamp 1.00–1.30×, step 0.05
-- **Q2 Subtitle font**: [ ] 2A [REC] skip · [ ] 2B font path in Settings (`sub-fonts-dir` + `sub-font`)
-- **Q3 End of video**: [ ] 3A [REC] no code · [ ] 3B backend + on-exit resume save
-- **Q4 Release**: [ ] 4A 0.1.10, PR #11 open · [ ] 4B [REC] 0.1.10, you close PR #11 · [ ] 4C ship as 0.1.9
+Pick one:
+- [x] **Option A [RECOMMENDED]** — No rebuild: build approved §16 A (mpv reconnect + subtitle preroll, Windows de-esser) + Android track-switch diagnostic line.
+- [ ] **Option B** — Basic video player view only (hold).
 
-Risk: release tooling (`makensis`, Windows build, asset upload) is missing in this session.
-Mockup: `VOTING_CARD.html`. Status: VOTED 1A + 2A + 3A + 4B (2026-12-02).
+Reversals (any, none recommended): [ ] R1 MediaSession + background audio · [ ] R2 D-pad click sound · [ ] R3 speed 0.5–3.0× · [ ] R4 Exo 60 s / 300 s buffer · [ ] R5 Stremio/Nuvio broadcasts + 85 %
+
+Already built: dual engine, governor, back-buffer, subtitle offset, AFR, float output, speech DSP, D-pad volume, resume, headers, HUD, LEANBACK.
+Mockup: `VOTING_CARD.html`. Status: VOTED Option A, no reversals (2026-12-02).
