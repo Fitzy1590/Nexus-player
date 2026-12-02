@@ -320,8 +320,8 @@ Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: spee
 - Browser launch: container is Linux; card shown in the app panel instead.
 
 ### 16.3 Vote
-- [ ] **Option A [RECOMMENDED] — Corrected net-new suite**: mpv `stream-lavf-o=reconnect=1,reconnect_streamed=1` (Windows + Android libmpv) + `demuxer-mkv-subtitle-preroll=yes` (both mpv paths) + Windows de-esser 5–8 kHz before the speech boost (FFmpeg `deesser`; parity with Android Clarity) + test-checklist lines. Keeps Tauri 2, 100–500 MB governor, current seek mode; track-cycle stall stays open (needs a Windows log with Logging ON).
+- [x] **Option A [RECOMMENDED] — Corrected net-new suite**: mpv `stream-lavf-o=reconnect=1,reconnect_streamed=1` (Windows + Android libmpv) + `demuxer-mkv-subtitle-preroll=yes` (both mpv paths) + Windows de-esser 5–8 kHz before the speech boost (FFmpeg `deesser`; parity with Android Clarity) + test-checklist lines. Keeps Tauri 2, 100–500 MB governor, current seek mode; track-cycle stall stays open (needs a Windows log with Logging ON).
 - [ ] **Option B** — Basic video player view only (hold; no new code).
 - Sub-decisions (any, none recommended): [ ] **S1** Windows cache override 1000 MiB / 250 MiB / 300 s + `cache-pause=no` (amends `auto-tuner.md`; repro says it does not fix the stall) · [ ] **S2** WASAPI exclusive + `floatp` toggle, default Off · [ ] **S3** Windows SMTC media controls · [ ] **S4** WinUI 3 / C++/WinRT / MSIX rewrite (replaces Tauri 2).
 
-Status: **AWAITING VOTE.**
+Status: **VOTED — Option A, no sub-decisions (2026-12-02).** Phase 2 build unlocked.

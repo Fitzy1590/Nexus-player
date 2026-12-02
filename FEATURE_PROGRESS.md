@@ -278,4 +278,4 @@
 - [x] Audit (SPEC §16.1): subtitle offset, AFR, speech DSP, 0–200 % volume, keymap fallback, rules/settings already present; no WinUI/`.csproj` target exists
 - [x] Option names checked on local libmpv (API 2.2): `stream-lavf-o`, `demuxer-mkv-subtitle-preroll`, `hr-seek`, `cache-pause`, `audio-exclusive`, `audio-format=floatp`, `deesser` af accepted. Bundled Windows DLL / Android AAR unchecked
 - [x] SPEC §16 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; rules/settings unchanged
-- [ ] **User vote** — Option A [ ] / Option B [ ]; S1 [ ] S2 [ ] S3 [ ] S4 [ ]
+- [x] **User vote** — Option A [x] / Option B [ ]; S1 [ ] S2 [ ] S3 [ ] S4 [ ] (2026-12-02)
