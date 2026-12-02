@@ -106,14 +106,7 @@ class PlaybackController(
             DiagLog.log("player") { "state=$state" }
             if (state == Player.STATE_READY && retryAttempt > 0) { retryAttempt = 0; notice = null }
             if (state == Player.STATE_READY) logSeekLatency("ready")
-            if (state == Player.STATE_ENDED) {
-                // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
-                // stay on the last frame instead of bouncing straight back to the caller.
-                if (durationMs in 1 until SHORT_CLIP_MS) {
-                    notice = "Clip ended (${durationMs / 1000}s). If this is an addon message, press Back to return."
-                    DiagLog.log("player") { "short clip ended dur=$durationMs" }
-                } else { save(completed = true); onCompleted() }
-            }
+            if (state == Player.STATE_ENDED) onEnded()
         }
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             val d = player.duration
@@ -152,6 +145,16 @@ class PlaybackController(
             }
             error = "${e.errorCodeName}\n${detail ?: e.message ?: ""}"
         }
+    }
+
+    /** Both engines: Exo STATE_ENDED, or libmpv EOF as published by [MpvSessionPlayer]. */
+    private fun onEnded() {
+        // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
+        // stay on the last frame instead of bouncing straight back to the caller.
+        if (durationMs in 1 until SHORT_CLIP_MS) {
+            notice = "Clip ended (${durationMs / 1000}s). If this is an addon message, press Back to return."
+            DiagLog.log("player") { "short clip ended dur=$durationMs engine=${if (useMpv) "mpv" else "exo"}" }
+        } else { save(completed = true); onCompleted() }
     }
 
     private val analytics = object : AnalyticsListener {
@@ -223,6 +226,7 @@ class PlaybackController(
         // Keep notification / lock-screen controls: the session now drives libmpv through the adapter.
         mpvSession = MpvSessionPlayer({ mpv }, player.currentMediaItem ?: MediaItem.fromUri(request.uri), mpvStartMs, { stepMs })
             .also { if (!sessionReleased) session.player = it }
+            .apply { addListener(object : Player.Listener { override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) onEnded() } }) }
         player.stop()
         passthrough = true // Exo DSP does not apply to mpv
         error = null

@@ -39,7 +39,11 @@ class MpvSessionPlayer(
         override fun run() { invalidateState(); handler.postDelayed(this, REFRESH_MS) }
     }
 
-    init { handler.postDelayed(tick, REFRESH_MS) }
+    init {
+        // SimpleBasePlayer captures its first state lazily; capture it now so a later EOF is a change listeners see.
+        invalidateState()
+        handler.postDelayed(tick, REFRESH_MS)
+    }
 
     /** Re-publish now (e.g. after the in-app UI paused or seeked mpv directly). */
     fun refresh() = invalidateState()

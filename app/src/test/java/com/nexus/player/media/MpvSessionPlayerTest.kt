@@ -94,6 +94,17 @@ class MpvSessionPlayerTest {
         p.release()
     }
 
+    @Test fun pollAloneEmitsEndedOnce() {
+        val mpv = FakeMpv().apply { paused = false }
+        val p = MpvSessionPlayer({ mpv }, item, 0, { 10_000 })
+        val states = mutableListOf<Int>()
+        p.addListener(object : Player.Listener { override fun onPlaybackStateChanged(state: Int) { states += state } })
+        mpv.apply { ended = true; paused = true }
+        repeat(3) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(MpvSessionPlayer.REFRESH_MS)) }
+        assertEquals(states.toString(), listOf(Player.STATE_ENDED), states)
+        p.release()
+    }
+
     @Test fun advertisesTransportCommands() {
         val p = MpvSessionPlayer({ FakeMpv() }, item, 0, { 10_000 })
         listOf(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD)
