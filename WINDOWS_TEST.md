@@ -108,3 +108,4 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 | 11 HDR/DV | | |
 | 12 Stability | | |
 - [ ] OSD/keys 0.1.9: in mpv's window press → / ← (shows `+5`/`-5` right edge, vanishes ~1 s), `c`/`v` (Audio/Subtitles text), Space (pause both in mpv's window and after clicking a UI button). Drag-resize mpv's window freely: video scales, black bars, no stretch.
+- [ ] End of video / resume (0.1.10, SPEC §15): play a file >60 s, seek into its last 30 s, close the app, reopen and play it (must start from 0, not resume); play to the end with a next item queued (next item starts within ~1 s) and with none queued (last frame held); quit 3 s after a resume point was reached with the UI window minimised and note whether the position was kept. Record: `____`

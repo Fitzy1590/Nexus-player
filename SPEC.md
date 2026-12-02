@@ -275,3 +275,26 @@ Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
 - Removed from §13 Option A: MediaSession / `PlaybackService` / `MpvSessionPlayer`, background audio, D-pad click sound. Video plays in the foreground only; `onStop` always pauses. Kept: result heartbeat, zoom resume, subtitle font. [ESTABLISHED: user request]
 - Speed range fixed at 1.00–1.30× in 0.05 steps; every source (prefs, per-item DB, requests) snaps into it. [ESTABLISHED: `Prefs.snapSpeed`]
 - libmpv end-of-video now reaches saved progress and the caller result via an `eof-reached` poll in `PlaybackController`.
+
+## 15. Windows release 0.1.10 — Android parity audit (Phase 1, 2026-12-02)
+
+### 15.1 Audit vs Android 0.4.4–0.4.5 (static read; nothing run on Windows)
+- Not applicable (Android-only, per request): MediaSession / background audio, D-pad click sound, Room zoom migration, 5 s caller-result heartbeat. [ESTABLISHED: user request]
+- a) Speed: Windows sets mpv `speed` with no clamp (mpv's own range); hotkeys `add speed ±0.1`, `set speed 1.0`, `cycle-values speed 1.5|2.0 1` (`hotkeys.rs:37-38,64-66`, `hotkey-engine.md`); the mpv preset binds only `Backspace`→1.0 (`hotkeys.rs:180`); no speed control in `src/`; speed is not in `settings.json` (restored only across an in-session libmpv rebuild, `main.rs:136`). Android lock 1.00–1.30× (§14) is therefore not enforced on Windows. [ESTABLISHED: grep]
+- a) Open PR #11 (Android, 4 `app/` files) sets 1.00–1.50×, contradicting §14; `mergeable_state: dirty`. [ESTABLISHED: GitHub API]
+- b) Subtitle font: Windows sets only `sub-margin-y` (`main.rs:107`); no `sub-font`/`sub-fonts-dir`, no file dialog dependency (`Cargo.toml`, `capabilities/default.json`). mpv documents `sub-fonts-dir`/`sub-font`; whether the bundled libmpv's libass honours them, and ASS-styled subtitles overriding `sub-font`, are unverified. System-installed fonts already work in libass. [PLAUSIBLE]
+- c) End of video: EOF = `eof-reached` with `keep-open=yes` (`main.rs:33,328`); backend `autoplay_loop` polls every 500 ms, drops the resume position, plays the next item or holds the last frame; a seek back re-arms it. Matches Android's `EofLatch` flow for resume and auto-next. Differences: no persisted `completed` flag; "finished" = last 30 s (Android: EOF or ≥95 %); resume ≥30 s, saved ≥10 s; no caller result (not applicable). Resume saving runs inside the `player_status` command, driven by the UI's 500 ms poll (5 s throttle, `main.rs:583-593`), and nothing saves on exit (`main.rs:810`); impact when the UI window is hidden/minimised: [UNCERTAIN].
+- d) Windows work merged since 0.1.9: none (`git diff 347ac9a HEAD -- src src-tauri scripts WINDOWS*.md RELEASING_WINDOWS.md` is empty). No `win-v*` release exists, so 0.1.2–0.1.9 are all unpublished; FEATURE_PROGRESS records no Windows run of 0.1.5–0.1.9. [ESTABLISHED: git, GitHub API]
+
+### 15.2 Risks
+- Release tooling: this session has no `makensis`, no Windows Rust target and no `libmpv-2.dll`; `RELEASING_WINDOWS.md` states in-session tools cannot create releases. Step 3 may need your machine. [ESTABLISHED: `which`, rustup]
+- Installer is unsigned and the whole update path is untested against a real release (FEATURE_PROGRESS Phase 19). [ESTABLISHED]
+- `parse_version` compares numerically, so 0.1.10 > 0.1.9. [ESTABLISHED: `update.rs`]
+
+### 15.3 Vote (one per question)
+- Q1 Speed: [x] **1A [RECOMMENDED]** leave Windows as is · [ ] **1B** clamp 1.00–1.30×, step 0.05, change hotkeys/rule
+- Q2 Subtitle font: [x] **2A [RECOMMENDED]** skip · [ ] **2B** font path in Settings → `sub-fonts-dir` + `sub-font`
+- Q3 End of video: [x] **3A [RECOMMENDED]** no code, add a test-checklist line · [ ] **3B** backend + on-exit resume save, boundary tests
+- Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [x] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
+
+Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: speed and subtitle font stay as they are on Windows; end-of-video gets a test-checklist line only. Release 0.1.10 as a `win-v0.1.10` pre-release; the user closes PR #11 (not done by the assistant).
