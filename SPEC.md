@@ -316,9 +316,18 @@ Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: spee
 - Voting-card Option A as worded is therefore already shipped except the track-cycle item; it is not offered unchanged.
 
 ### 16.3 Vote (pick one of A/B/C; add-ons optional)
-- [ ] **Option A [RECOMMENDED] — Delta only**: failing repro first (HTTP-request counter on track cycle, Exo + mpv); fix only what the repro proves (mpv option/property, async dispatch); no other code.
+- [x] **Option A [RECOMMENDED] — Delta only**: failing repro first (HTTP-request counter on track cycle, Exo + mpv); fix only what the repro proves (mpv option/property, async dispatch); no other code.
 - [ ] **Option B — Full request as written**: A + re-add background `MediaSession` (§14 reversed), speed 0.5–3.0× (§14 / `player-core.md` rewritten), 60 s/300 s buffer (`player-core.md` rewritten), unverified Stremio/Nuvio broadcasts.
 - [ ] **Option C** — Hold; device-test 0.4.5 first.
 - Add-ons: [ ] **D** completion threshold ≥85 % (was ≥95 %) · [ ] **E** re-add background MediaSession only (reverses §14).
 
-Status: **AWAITING VOTE (2026-12-02).** No app code until a box above is `[x]`.
+Status: **VOTED — Option A (2026-12-02).** User note: playback speed stays 1.00–1.30× only (§14, unchanged). Phase 2 limited to the track-cycle repro and a proven fix.
+
+### 16.4 Track-cycle repro result (2026-12-02)
+- Repro (`.claude/scratch/repro.py`, gitignored): libmpv 0.37 (Linux, not the Android AAR), 19 MB two-audio MKV over a Range-logging local HTTP server, `MpvEngine` demuxer options, seek to 30 s, then `aid=2`, `sid=no`, `aid=1`. [ESTABLISHED: run in this session]
+- Each audio switch issued one new Range GET (at byte 4 969 091, the playhead) although the file was fully cached; `sid=no` issued none. With a 0.8 s server delay the playhead lost ≈1.5 s over two switches. [ESTABLISHED for this setup]
+- `cache-pause=no` gave an identical request pattern (3 GETs, same offsets) → it does not fix the re-seek. [ESTABLISHED]
+- Property set (≤7 ms) and the `track-list` refresh (≤1 ms) did not block even with the 0.8 s delay, so no UI-thread freeze was reproduced; async dispatch is unproven. [ESTABLISHED for libmpv 0.37; Android AAR version UNKNOWN]
+- Likely cause: mpv's demuxer keeps packets only for selected streams, so a newly selected audio track has none cached. [PLAUSIBLE; mpv source not read]
+- Exo path not reproduced (no device; Robolectric jar blocked, Phase 4). [UNKNOWN]
+- Outcome: Option A permits fixes only to what the repro proves; it proves none. No app code changed.

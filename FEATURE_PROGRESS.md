@@ -266,4 +266,5 @@
 ## Phase 29 — Universal 4K Suite re-request: audit (2026-12-02)
 - [x] Delta audit (SPEC §16.1–16.2): all requested features already ship except the track-cycle re-seek fix; MediaSession, speed 0.5–3.0×, 60/300 s buffer conflict with §14 / `player-core.md`; Stremio/Nuvio broadcast actions unverified
 - [x] SPEC §16 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written; no app code changed
-- [ ] **User vote** — A / B / C + add-ons D, E (awaiting)
+- [x] **User vote** — Option A (2026-12-02); speed stays 1.00–1.30× only (§14)
+- [x] Track-cycle repro (SPEC §16.4): audio switch re-requests the playhead range even when cached; `cache-pause=no` has no effect; no UI blocking seen (libmpv 0.37 Linux). No code change (nothing proven fixable). Exo path and Android AAR unmeasured.
