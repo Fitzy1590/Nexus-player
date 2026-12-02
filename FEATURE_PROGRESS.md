@@ -283,4 +283,4 @@
 ## Phase 31 — Universal 4K Suite re-audit (2026-12-02)
 - [x] Audit (SPEC §17.1): every pillar already built or removed at user instruction (§14); rules/settings already present, not recreated
 - [x] SPEC §17 + `VOTING_CARD.html` + `.claude/VOTING_CARD.md` written
-- [ ] **User vote** — Option A [ ] / Option B [ ]; R1 [ ] R2 [ ] R3 [ ] R4 [ ] R5 [ ]
+- [x] **User vote** — Option A [x] / Option B [ ]; R1 [ ] R2 [ ] R3 [ ] R4 [ ] R5 [ ] (2026-12-02)

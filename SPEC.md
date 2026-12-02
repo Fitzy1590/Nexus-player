@@ -347,8 +347,8 @@ Status: **VOTED — Option A, no sub-decisions (2026-12-02).** Phase 2 build unl
 - Browser launch: Linux container; card shown in the app panel.
 
 ### 17.4 Vote
-- [ ] **Option A [RECOMMENDED] — No rebuild; finish what is open**: build §16 Option A (mpv reconnect + subtitle preroll on Android libmpv; Windows de-esser) + a track-switch diagnostic line (time from track change to READY and whether a new HTTP range request was made, via the existing OkHttp interceptor; Logging OFF by default) so the freeze can be measured on your device.
+- [x] **Option A [RECOMMENDED] — No rebuild; finish what is open**: build §16 Option A (mpv reconnect + subtitle preroll on Android libmpv; Windows de-esser) + a track-switch diagnostic line (time from track change to READY and whether a new HTTP range request was made, via the existing OkHttp interceptor; Logging OFF by default) so the freeze can be measured on your device.
 - [ ] **Option B** — Basic video player view only (hold).
 - Reversals of earlier decisions (any, none recommended): [ ] **R1** restore MediaSession + background audio (reverts §14) · [ ] **R2** restore D-pad click sound · [ ] **R3** speed 0.5–3.0× (drops the 1.30× lock) · [ ] **R4** Exo 60 s / 300 s buffer instead of the 10/20/30 min setting · [ ] **R5** Stremio/Nuvio broadcast actions + 85 % completion (unverified receivers).
 
-Status: **AWAITING VOTE.**
+Status: **VOTED — Option A, no reversals (2026-12-02).** Phase 2 build unlocked.
