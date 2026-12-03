@@ -29,7 +29,7 @@ export function initPlaylist({ inv, onDrop, listen }) {
       const it = s.items[i];
       return el('li', { className: i === s.cur ? 'cur' : '' },
         el('button', { className: 'go', onclick: () => inv('pl_play', { index: i }).then(render, say) },
-          el('span', { className: 'badge', textContent: it.badge }), el('span', { className: 'txt', title: it.uri }, el('span', { className: 'ttl', textContent: it.title }), it.info ? el('span', { className: 'info', textContent: it.info }) : '')),
+          it.badge ? el('span', { className: 'badge', textContent: it.badge }) : '', el('span', { className: 'txt', title: it.uri }, el('span', { className: 'ttl', textContent: it.title }), it.info ? el('span', { className: 'info', textContent: it.info }) : '')),
         el('button', { className: 'rm', ariaLabel: 'Remove', textContent: '×', onclick: () => inv('pl_remove', { index: i }).then(render) }));
     }));
   }

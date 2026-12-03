@@ -31,7 +31,7 @@ mod shell {
         let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
         // overlay: mpv shows its window immediately (we need its handle) without its OSC; our transparent UI sits on top.
         let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", "no".into()), ("keepaspect", "yes".into()), ("keepaspect-window", "no".into()),
-             ("input-vo-keyboard", on(separate)), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
+             ("input-vo-keyboard", on(separate)), ("alang", "eng,en,english".into()), ("slang", "eng,en,english".into()), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
         if separate { v.push(("title", "Nexus Player - ${media-title}".into())); }
         v
     }
@@ -342,13 +342,29 @@ mod shell {
         if !on { display::restore(); }
         Ok(())
     }
+    /// Once mpv has opened a plain stream, adopt its `media-title` (e.g. from Content-Disposition) when the URL itself carried no usable name.
+    fn spawn_title(h: tauri::AppHandle, i: usize) {
+        tauri::async_runtime::spawn(async move {
+            let app = h.state::<App>();
+            let Some((uri, auto)) = app.pl.lock().unwrap().items.get(i).filter(|it| it.source == Source::Stream).map(|it| (it.uri.clone(), nexus_core::playlist::classify(&it.uri).map(|c| c.title).ok())) else { return };
+            for _ in 0..40 {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                let t = { let g = app.mpv.lock().unwrap(); g.as_ref().filter(|m| m.get("path").as_deref() == Some(uri.as_str()) && m.get("time-pos").is_some()).and_then(|m| m.get("media-title")) };
+                let Some(t) = t else { continue };
+                let mut pl = app.pl.lock().unwrap();
+                let Some(it) = pl.items.iter_mut().find(|it| it.uri == uri) else { return };
+                if !t.is_empty() && t != uri && Some(&it.title) == auto.as_ref() && it.title != t { it.title = t; drop(pl); save_pl(&app); let _ = h.emit("nexus:playlist", ()); }
+                return;
+            }
+        });
+    }
     #[tauri::command]
-    async fn pl_play(h: tauri::AppHandle, app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index).await?; spawn_afr(h); Ok(()) }
+    async fn pl_play(h: tauri::AppHandle, app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index).await?; spawn_afr(h.clone()); spawn_title(h, index); Ok(()) }
     /// Auto-advance; returns false when the list ended.
     #[tauri::command]
     async fn pl_next(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<bool, String> {
         let n = app.pl.lock().unwrap().next();
-        match n { Some(i) => { play(&app, i).await?; spawn_afr(h); Ok(true) }, None => Ok(false) }
+        match n { Some(i) => { play(&app, i).await?; spawn_afr(h.clone()); spawn_title(h, i); Ok(true) }, None => Ok(false) }
     }
     #[tauri::command]
     async fn pl_opts(app: tauri::State<'_, App>, looping: String, shuffle: bool) -> Result<(), String> {

@@ -6,7 +6,7 @@ pub enum Source { Local, Magnet, Stream, Stremio }
 
 impl Source {
     pub fn badge(self) -> &'static str {
-        match self { Source::Local => "[Local]", Source::Magnet => "[Magnet]", Source::Stream => "[Stream]", Source::Stremio => "[Stremio]" }
+        match self { Source::Local => "[Local]", Source::Magnet => "[Magnet]", Source::Stream => "", Source::Stremio => "[Stremio]" }
     }
 }
 
@@ -81,12 +81,33 @@ fn label(w: &str) -> Option<String> {
     }.into())
 }
 
+/// Path segments of a URL (percent-decoded, query dropped, host skipped).
+fn segs(uri: &str) -> Vec<String> {
+    uri.split("://").nth(1).unwrap_or("").split('?').next().unwrap_or("").split('/').skip(1).filter(|s| !s.is_empty()).map(unpct).collect()
+}
+
 /// Plain-English `(title, details)` for display, parsed from release-style names such as
 /// `Movie.2001.2160p.BluRay.x265.DTS-HD.MA.5.1-GRP.mkv` (title ends at the first year/resolution/episode tag).
 pub fn describe(it: &Item) -> (String, String) {
-    let raw = if it.source == Source::Magnet && it.title == "Magnet" {
+    let first = if it.source == Source::Magnet && it.title == "Magnet" {
         it.uri.split('&').find_map(|kv| kv.strip_prefix("dn=")).map(|d| unpct(&d.replace('+', " "))).unwrap_or_default()
     } else { unpct(&it.title) };
+    let sg = if it.source == Source::Stream { segs(&it.uri) } else { vec![] };
+    // Addon/debrid URLs often end in ids ("…/n/1/2"): the release name may sit in any segment, so take the most informative one (ties: earliest).
+    let cands: Vec<String> = std::iter::once(first.clone()).chain(sg.iter().rev().cloned()).collect();
+    let (mut title, mut info) = cands.iter().enumerate().map(|(i, c)| (i, parse(c))).max_by_key(|(i, (_, inf))| (inf.len(), usize::MAX - i)).map(|(_, r)| r).unwrap_or_default();
+    if title.chars().count() < 2 {
+        let host = it.uri.split("://").nth(1).and_then(|r| r.split(['/', ':', '?']).next()).unwrap_or_default();
+        match it.source {
+            Source::Stream if !host.is_empty() => { title = format!("Stream from {host}"); info = vec![format!("…/{}", sg[sg.len().saturating_sub(3)..].join("/"))]; }
+            Source::Magnet => title = "Magnet".into(),
+            _ => title = first,
+        }
+    }
+    (title, info.join(" · "))
+}
+
+fn parse(raw: &str) -> (String, Vec<String>) {
     let raw = raw.replace("H.26", "H26").replace("h.26", "h26");
     let stem = match raw.rsplit_once('.') { Some((s, e)) if VIDEO_EXT.contains(&e.to_ascii_lowercase().as_str()) => s, _ => raw.as_str() };
     // '.', '_', brackets separate words; a dot between two single digits (5.1) stays.
@@ -124,15 +145,8 @@ pub fn describe(it: &Item) -> (String, String) {
     let mut title = words[..end].join(" ").trim_matches(|c| c == ' ' || c == '-').to_string();
     let mut info: Vec<String> = ep.into_iter().chain(tags).collect();
     if let Some(g) = grp { info.push(format!("Group: {g}")); }
-    if title.chars().count() < 2 {
-        let host = it.uri.split("://").nth(1).and_then(|r| r.split(['/', ':', '?']).next()).unwrap_or_default();
-        match it.source {
-            Source::Stream if !host.is_empty() => { title = format!("Stream from {host}"); if !raw.is_empty() { info.insert(0, format!("File: {raw}")); } }
-            Source::Magnet => title = "Magnet".into(),
-            _ => title = raw.clone(),
-        }
-    } else if let Some(y) = year { title += &format!(" ({y})"); }
-    (title, info.join(" · "))
+    if title.chars().count() >= 2 { if let Some(y) = year { title += &format!(" ({y})"); } }
+    (title, info)
 }
 
 #[derive(Serialize)]
@@ -242,7 +256,7 @@ mod tests {
         assert_eq!(classify("https://a/b/index.m3u8?t=1").unwrap().title, "index.m3u8");
         assert_eq!(classify(r"C:\v\a.mkv").unwrap().source, Source::Local);
         assert!(classify("javascript:alert(1)").is_err() && classify("ftp://x/a").is_err());
-        assert_eq!(Source::Magnet.badge(), "[Magnet]");
+        assert_eq!((Source::Magnet.badge(), Source::Stream.badge()), ("[Magnet]", "")); // plain streams carry no badge
     }
     #[test]
     fn describe_release_names_in_plain_english() {
@@ -255,7 +269,9 @@ mod tests {
         assert_eq!(d("/v/Blade.Runner.2049.2017.1080p.mkv").0, "Blade Runner 2049 (2017)");
         assert_eq!(d("/v/Charlotte's%20Web%202006%201080p.BluRay.mp4").0, "Charlotte's Web (2006)");
         assert_eq!(d("/v/2012.2009.1080p.mkv").0, "2012 (2009)");
-        assert_eq!(d("https://example.com/n"), ("Stream from example.com".into(), "File: n".into()));
+        assert_eq!(d("https://example.com/n"), ("Stream from example.com".into(), "…/n".into()));
+        assert_eq!(d("https://h.example/play/abc/Movie.Name.2010.1080p.WEB-DL.x264-GRP/n/1").0, "Movie Name (2010)");
+        assert_eq!(d("https://h.example/play/abc/n/1/2"), ("Stream from h.example".into(), "…/n/1/2".into()));
         assert_eq!(describe(&classify(&H.replace("dn=x", "dn=Big+Buck+Bunny.2008.1080p.mkv")).unwrap()).0, "Big Buck Bunny (2008)");
         assert_eq!(d("/v/holiday video.mkv"), ("holiday video".into(), String::new()));
     }
