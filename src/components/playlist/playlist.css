@@ -9,6 +9,8 @@
 #pl li{display:flex;gap:8px;align-items:center;border:1px solid transparent;border-radius:8px}
 #pl li.cur{border-color:#7C3AED}
 #pl li .go{flex:1;min-width:0;display:flex;gap:8px;align-items:center;text-align:left;background:transparent;color:#E6EDF3;font-weight:500}
+#pl li .go .txt{min-width:0;display:grid;gap:2px}
+#pl li .go span.info{font:11px 'JetBrains Mono',ui-monospace,monospace;color:#9AA7B5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pl li .go span.ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pl .badge{font:600 11px 'JetBrains Mono',ui-monospace,monospace;color:#10B981}
 #pl li .rm{min-width:44px;background:transparent;color:#9AA7B5}

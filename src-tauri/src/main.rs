@@ -31,7 +31,7 @@ mod shell {
         let on = |b: bool| if b { "yes".to_string() } else { "no".to_string() };
         // overlay: mpv shows its window immediately (we need its handle) without its OSC; our transparent UI sits on top.
         let mut v = vec![("keep-open", "yes".into()), ("volume-max", "200".into()), ("osc", on(separate && !overlay)), ("input-default-bindings", "no".into()), ("keepaspect", "yes".into()), ("keepaspect-window", "no".into()),
-             ("input-vo-keyboard", on(separate)), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
+             ("input-vo-keyboard", on(separate)), ("alang", "eng,en,english".into()), ("slang", "eng,en,english".into()), ("force-window", if overlay { "immediate".into() } else { "no".into() })];
         if separate { v.push(("title", "Nexus Player - ${media-title}".into())); }
         v
     }
@@ -56,6 +56,9 @@ mod shell {
                     let (h, chord) = (h.clone(), a[1].clone());
                     tauri::async_runtime::spawn(async move { if let Err(e) = run_chord(&h, &chord).await { diag::log("keys", || format!("{chord}: {e}")); } });
                 }
+            }
+            Event::Message(a) if a.first().map_or(false, |m| m == "nexus-border") => {
+                if let Some(h) = HANDLE.get() { let h = h.clone(); tauri::async_runtime::spawn(async move { toggle_border(&h).await }); }
             }
             Event::Message(_) => {}
             // The user closed mpv's own window (or mpv quit): start a fresh idle instance so the app keeps working.
@@ -120,10 +123,33 @@ mod shell {
         for old in reg.iter() { if !binds.iter().any(|(k, _)| k == old) { let _ = m.command(&["keybind", old, "ignore"]); } }
         for (mk, chord) in &binds { let _ = m.command(&["keybind", mk, &format!("script-message nexus-key \"{chord}\"")]); }
         *reg = binds.iter().map(|(k, _)| k.clone()).collect();
-        for (k, c) in [("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
+        // Click toggles the title bar (hidden while playing; window-dragging on the video moves the window when it is hidden).
+        for (k, c) in [("MBTN_LEFT", "script-message nexus-border"), ("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
             if !reg.iter().any(|r| r == k) { let _ = m.command(&["keybind", k, c]); }
         }
         diag::log("keys", || format!("registered {} keys in mpv", binds.len()));
+    }
+
+    /// Click on the video: toggle mpv's title bar but keep the video (client) area exactly where and as big as it was.
+    async fn toggle_border(h: &tauri::AppHandle) {
+        use nexus_core::win32::overlay as ov;
+        let app = h.state::<App>();
+        let (hwnd, before) = {
+            let g = app.mpv.lock().unwrap();
+            let Some(m) = g.as_ref() else { return };
+            let hwnd = m.get("window-id").and_then(|v| v.parse::<isize>().ok()).filter(|v| *v != 0).or_else(|| ov::find_own_window("mpv"));
+            let before = hwnd.and_then(ov::client_rect);
+            let _ = m.command(&["no-osd", "cycle", "border"]);
+            (hwnd, before)
+        };
+        let fullscreen = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("fullscreen")).as_deref() == Some("yes");
+        let (Some(hwnd), Some(r), false) = (hwnd, before, fullscreen) else { diag::log("window", || format!("border toggled, size not restored (hwnd={hwnd:?} before={before:?} fullscreen={fullscreen})")); return };
+        // mpv applies the style change on its VO thread and may re-fit the window afterwards: correct twice.
+        for ms in [120u64, 400] {
+            tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+            ov::set_client_rect(hwnd, r);
+        }
+        diag::log("window", || format!("border toggled, hwnd={hwnd} client before={r:?} after={:?}", ov::client_rect(hwnd)));
     }
 
     /// Recreate libmpv at ladder `step`, restoring file, position, settings (volume, subtitle offset, speech, mute) and view state (speed, zoom, aspect).
@@ -145,6 +171,7 @@ mod shell {
         if let Some(p) = path {
             let r = match pos { Some(t) => m.command(&["loadfile", &p, "replace", "-1", &format!("start={t}")]), None => Err(String::new()) };
             if r.is_err() { let _ = m.command(&["loadfile", &p]); }
+            let _ = m.set("border", "no");
         }
         *app.lib.lock().unwrap() = lib;
         *app.mpv.lock().unwrap() = Some(m);
@@ -243,11 +270,13 @@ mod shell {
         } else { it.uri };
         let g = app.mpv.lock().unwrap();
         let m = g.as_ref().ok_or("libmpv not loaded")?;
-        match resume {
+        let r = match resume {
             // resume where this item was left (falls back to a plain load if the options syntax is rejected)
             Some(t) => m.command(&["loadfile", &uri, "replace", "-1", &format!("start={t:.1}")]).or_else(|_| m.command(&["loadfile", &uri])),
             None => m.command(&["loadfile", &uri]),
-        }
+        };
+        if r.is_ok() { let _ = m.set("border", "no"); } // hide the title bar while playing; click the video to show it
+        r
     }
     fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
 
@@ -317,13 +346,41 @@ mod shell {
         if !on { display::restore(); }
         Ok(())
     }
+    /// Once mpv has opened the file, store what it reports (resolution, codecs, channels, length) on the item, and for streams/magnets adopt
+    /// mpv's `media-title` when the URL itself carried no usable name; then refresh the list.
+    fn spawn_meta(h: tauri::AppHandle, i: usize) {
+        tauri::async_runtime::spawn(async move {
+            let app = h.state::<App>();
+            let Some((uri, src, auto)) = app.pl.lock().unwrap().items.get(i).map(|it| (it.uri.clone(), it.source, nexus_core::playlist::classify(&it.uri).map(|c| c.title).ok())) else { return };
+            for _ in 0..120 {
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                let got = { let g = app.mpv.lock().unwrap(); g.as_ref().and_then(|m| {
+                    let n = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok());
+                    let (vc, ac) = (m.get("current-tracks/video/codec").unwrap_or_default(), m.get("current-tracks/audio/codec").unwrap_or_default());
+                    let dur = n("duration")?;
+                    if vc.is_empty() && ac.is_empty() { return None; }
+                    Some((m.get("media-title").unwrap_or_default(), nexus_core::playlist::media_meta(n("video-params/h").map(|v| v as u32), &vc, &ac, n("current-tracks/audio/demux-channel-count").map(|v| v as u32), Some(dur))))
+                }) };
+                let Some((t, meta)) = got else { continue };
+                let mut pl = app.pl.lock().unwrap();
+                let Some(c) = pl.cur.filter(|c| pl.items.get(*c).is_some_and(|it| it.uri == uri)) else { return };
+                let it = &mut pl.items[c];
+                let mut changed = it.meta != meta;
+                it.meta = meta;
+                if matches!(src, Source::Stream | Source::Magnet) && !t.is_empty() && t != uri && Some(&it.title) == auto.as_ref() && it.title != t { it.title = t; changed = true; }
+                drop(pl);
+                if changed { save_pl(&app); let _ = h.emit("nexus:playlist", ()); }
+                return;
+            }
+        });
+    }
     #[tauri::command]
-    async fn pl_play(h: tauri::AppHandle, app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index).await?; spawn_afr(h); Ok(()) }
+    async fn pl_play(h: tauri::AppHandle, app: tauri::State<'_, App>, index: usize) -> Result<(), String> { play(&app, index).await?; spawn_afr(h.clone()); spawn_meta(h, index); Ok(()) }
     /// Auto-advance; returns false when the list ended.
     #[tauri::command]
     async fn pl_next(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<bool, String> {
         let n = app.pl.lock().unwrap().next();
-        match n { Some(i) => { play(&app, i).await?; spawn_afr(h); Ok(true) }, None => Ok(false) }
+        match n { Some(i) => { play(&app, i).await?; spawn_afr(h.clone()); spawn_meta(h, i); Ok(true) }, None => Ok(false) }
     }
     #[tauri::command]
     async fn pl_opts(app: tauri::State<'_, App>, looping: String, shuffle: bool) -> Result<(), String> {

@@ -25,6 +25,36 @@ mod imp {
         let (w, hh) = (r.right - r.left, r.bottom - r.top);
         (w > 0 && hh > 0).then_some((p.x, p.y, w, hh))
     }
+    /// First visible top-level window of this process with window class `class` (mpv's is "mpv"); fallback when `window-id` is unavailable.
+    pub fn find_own_window(class: &str) -> Option<isize> {
+        struct Q<'a> { class: &'a str, pid: u32, hit: Option<isize> }
+        unsafe extern "system" fn cb(hwnd: HWND, lp: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::BOOL {
+            // SAFETY: `lp` is the `&mut Q` passed by `find_own_window`, alive for the whole EnumWindows call.
+            let q = unsafe { &mut *(lp.0 as *mut Q) };
+            let mut pid = 0u32;
+            let mut name = [0u16; 64];
+            // SAFETY: valid out-pointers; failure leaves pid 0 / empty name.
+            let n = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)); GetClassNameW(hwnd, &mut name) } as usize;
+            if pid == q.pid && String::from_utf16_lossy(&name[..n.min(64)]) == q.class && unsafe { IsWindowVisible(hwnd) }.as_bool() { q.hit = Some(hwnd.0 as isize); return false.into(); }
+            true.into()
+        }
+        let mut q = Q { class, pid: std::process::id(), hit: None };
+        // SAFETY: the callback only dereferences `&mut q`, which outlives the call; a stopped enumeration returns Err, ignored.
+        unsafe { let _ = EnumWindows(Some(cb), windows::Win32::Foundation::LPARAM(&mut q as *mut Q as isize)); }
+        q.hit
+    }
+    /// Resize/move the top-level `hwnd` so its client area is exactly `r` (screen px) under its *current* style: keeps the video
+    /// area fixed when the title bar is toggled.
+    pub fn set_client_rect(hwnd: isize, r: Rect) {
+        let mut w = RECT { left: r.0, top: r.1, right: r.0 + r.2, bottom: r.1 + r.3 };
+        // SAFETY: valid out-pointer; style bits are read from the live window; SetWindowPos only touches that window.
+        unsafe {
+            let st = WINDOW_STYLE(GetWindowLongPtrW(h(hwnd), GWL_STYLE) as u32);
+            let ex = WINDOW_EX_STYLE(GetWindowLongPtrW(h(hwnd), GWL_EXSTYLE) as u32);
+            if AdjustWindowRectEx(&mut w, st, false, ex).is_err() { return; }
+            let _ = SetWindowPos(h(hwnd), None, w.left, w.top, w.right - w.left, w.bottom - w.top, SWP_NOACTIVATE | SWP_NOZORDER);
+        }
+    }
     /// Make `overlay` an owned window of `owner`: it stays above it and minimises with it.
     pub fn set_owner(overlay: isize, owner: isize) {
         // SAFETY: both handles are live top-level windows of this desktop; GWLP_HWNDPARENT sets the owner.
@@ -56,7 +86,7 @@ mod imp {
     }
 }
 #[cfg(windows)]
-pub use imp::{client_rect, cursor_pos, is_elevated, is_iconic, place, set_owner, style_bits};
+pub use imp::{client_rect, cursor_pos, is_elevated, is_iconic, find_own_window, place, set_client_rect, set_owner, style_bits};
 
 #[cfg(test)]
 mod tests {
