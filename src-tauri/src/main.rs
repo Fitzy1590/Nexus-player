@@ -57,6 +57,9 @@ mod shell {
                     tauri::async_runtime::spawn(async move { if let Err(e) = run_chord(&h, &chord).await { diag::log("keys", || format!("{chord}: {e}")); } });
                 }
             }
+            Event::Message(a) if a.first().map_or(false, |m| m == "nexus-border") => {
+                if let Some(h) = HANDLE.get() { let h = h.clone(); tauri::async_runtime::spawn(async move { toggle_border(&h).await }); }
+            }
             Event::Message(_) => {}
             // The user closed mpv's own window (or mpv quit): start a fresh idle instance so the app keeps working.
             Event::Shutdown => {
@@ -121,10 +124,28 @@ mod shell {
         for (mk, chord) in &binds { let _ = m.command(&["keybind", mk, &format!("script-message nexus-key \"{chord}\"")]); }
         *reg = binds.iter().map(|(k, _)| k.clone()).collect();
         // Click toggles the title bar (hidden while playing; window-dragging on the video moves the window when it is hidden).
-        for (k, c) in [("MBTN_LEFT", "no-osd cycle border"), ("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
+        for (k, c) in [("MBTN_LEFT", "script-message nexus-border"), ("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
             if !reg.iter().any(|r| r == k) { let _ = m.command(&["keybind", k, c]); }
         }
         diag::log("keys", || format!("registered {} keys in mpv", binds.len()));
+    }
+
+    /// Click on the video: toggle mpv's title bar but keep the video (client) area exactly where and as big as it was.
+    async fn toggle_border(h: &tauri::AppHandle) {
+        let app = h.state::<App>();
+        let (hwnd, before) = {
+            let g = app.mpv.lock().unwrap();
+            let Some(m) = g.as_ref() else { return };
+            let hwnd = m.get("window-id").and_then(|v| v.parse::<isize>().ok()).filter(|v| *v != 0);
+            let before = hwnd.and_then(nexus_core::win32::overlay::client_rect);
+            let _ = m.command(&["no-osd", "cycle", "border"]);
+            (hwnd, before)
+        };
+        let fullscreen = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("fullscreen")).as_deref() == Some("yes");
+        let (Some(hwnd), Some(r), false) = (hwnd, before, fullscreen) else { return };
+        tokio::time::sleep(std::time::Duration::from_millis(120)).await; // mpv applies the style change on its VO thread
+        nexus_core::win32::overlay::set_client_rect(hwnd, r);
+        diag::log("window", || format!("border toggled, client kept at {r:?}"));
     }
 
     /// Recreate libmpv at ladder `step`, restoring file, position, settings (volume, subtitle offset, speech, mute) and view state (speed, zoom, aspect).

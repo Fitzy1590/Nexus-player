@@ -110,7 +110,7 @@ pub fn osd_text(a: Action, get: &dyn Fn(&str) -> Option<String>) -> Option<(Stri
         Action::PlayPause => if g("pause").as_deref() == Some("yes") { "Paused".into() } else { "Play".into() },
         Action::Mute => if g("mute").as_deref() == Some("yes") { "Muted".into() } else { "Unmuted".into() },
         Action::Volume(_) => format!("Volume {}%", g("volume")?.split('.').next()?),
-        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", g("speed")?),
+        Action::SpeedDelta(_) | Action::SpeedSet(_) | Action::SpeedToggle(_) => format!("Speed {}x", g("speed")?.parse::<f64>().map(|v| format!("{v:.2}").trim_end_matches('0').trim_end_matches('.').to_string()).ok()?),
         Action::SubDelayMs(_) => format!("Sub delay {} s", g("sub-delay")?),
         _ => return None,
     };
@@ -291,6 +291,8 @@ mod tests {
         assert_eq!(osd_text(Action::AudioCycle, &props), Some(("Audio: jpn".into(), false)));
         assert_eq!(osd_text(Action::SubCycle, &props), Some(("Subtitles: Off".into(), false)));
         assert_eq!(osd_text(Action::Screenshot, &none), None);
+        let sp = |k: &str| (k == "speed").then(|| "1.200000".to_string());
+        assert_eq!(osd_text(Action::SpeedDelta(0.1), &sp), Some(("Speed 1.2x".into(), false)));
     }
     #[test]
     fn track_cycle_keys() {

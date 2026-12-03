@@ -38,8 +38,105 @@ pub fn classify(input: &str) -> Result<Item, String> {
     Err("unsupported scheme".into())
 }
 
+const VIDEO_EXT: [&str; 12] = ["mkv", "mp4", "avi", "mov", "wmv", "m4v", "ts", "m2ts", "webm", "flv", "mpg", "mpeg"];
+
+fn unpct(s: &str) -> String {
+    let (b, mut o, mut i) = (s.as_bytes(), Vec::with_capacity(s.len()), 0);
+    while i < b.len() {
+        match (b[i], s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(v)) => { o.push(v); i += 3 }
+            (c, _) => { o.push(c); i += 1 }
+        }
+    }
+    String::from_utf8_lossy(&o).into_owned()
+}
+
+fn chan(s: &str) -> bool { s.len() == 3 && s.as_bytes()[1] == b'.' && s.bytes().enumerate().all(|(i, b)| i == 1 || b.is_ascii_digit()) }
+fn res(l: &str) -> Option<String> {
+    match l { "2160p" | "4k" | "uhd" => Some("2160p (4K)".into()), "480p" | "576p" | "720p" | "1080p" | "1080i" => Some(l.into()), _ => None }
+}
+/// `S01E02` / `S01` → "Season 1, Episode 2" / "Season 1" (input lower-case).
+fn episode(l: &str) -> Option<String> {
+    let (s, e) = match l.strip_prefix('s')?.split_once('e') { Some((s, e)) => (s, Some(e)), None => (&l[1..], None) };
+    let num = |x: &str| (1..=3).contains(&x.len()) && x.bytes().all(|b| b.is_ascii_digit());
+    if !num(s) { return None }
+    match e { None => Some(format!("Season {}", s.parse::<u32>().ok()?)), Some(e) if num(e) => Some(format!("Season {}, Episode {}", s.parse::<u32>().ok()?, e.parse::<u32>().ok()?)), _ => None }
+}
+/// Release-name token → plain-English label.
+fn label(w: &str) -> Option<String> {
+    let l = w.to_ascii_lowercase();
+    if let Some(r) = res(&l) { return Some(r) }
+    if chan(&l) { return Some(l) }
+    for (p, n) in [("ddp", "Dolby Digital Plus"), ("dd+", "Dolby Digital Plus"), ("dd", "Dolby Digital")] {
+        if let Some(r) = l.strip_prefix(p) { if r.is_empty() || chan(r) { return Some(format!("{n} {r}").trim().into()) } }
+    }
+    Some(match l.as_str() {
+        "bluray" | "blu-ray" | "bdrip" | "brrip" => "Blu-ray", "remux" => "Remux", "web-dl" | "webdl" => "WEB-DL", "webrip" => "WEBRip", "web" => "WEB",
+        "hdtv" => "HDTV", "dvdrip" | "dvd" => "DVD", "hdrip" => "HDRip",
+        "x264" | "h264" | "avc" => "H.264", "x265" | "h265" | "hevc" => "H.265 (HEVC)", "av1" => "AV1", "xvid" => "Xvid",
+        "10bit" => "10-bit", "hdr" | "hdr10" => "HDR10", "hdr10+" => "HDR10+", "dv" | "dovi" => "Dolby Vision",
+        "dts-hd" => "DTS-HD", "dts" => "DTS", "truehd" => "TrueHD", "atmos" => "Atmos", "aac" => "AAC", "ac3" => "Dolby Digital", "eac3" => "Dolby Digital Plus", "flac" => "FLAC",
+        "extended" => "Extended cut", "unrated" => "Unrated", "remastered" => "Remastered", "imax" => "IMAX", "theatrical" => "Theatrical cut", "directors" => "Director's cut", "proper" | "repack" => "Repack",
+        _ => return None,
+    }.into())
+}
+
+/// Plain-English `(title, details)` for display, parsed from release-style names such as
+/// `Movie.2001.2160p.BluRay.x265.DTS-HD.MA.5.1-GRP.mkv` (title ends at the first year/resolution/episode tag).
+pub fn describe(it: &Item) -> (String, String) {
+    let raw = if it.source == Source::Magnet && it.title == "Magnet" {
+        it.uri.split('&').find_map(|kv| kv.strip_prefix("dn=")).map(|d| unpct(&d.replace('+', " "))).unwrap_or_default()
+    } else { unpct(&it.title) };
+    let raw = raw.replace("H.26", "H26").replace("h.26", "h26");
+    let stem = match raw.rsplit_once('.') { Some((s, e)) if VIDEO_EXT.contains(&e.to_ascii_lowercase().as_str()) => s, _ => raw.as_str() };
+    // '.', '_', brackets separate words; a dot between two single digits (5.1) stays.
+    let cs: Vec<char> = stem.chars().collect();
+    let dg = |j: Option<usize>| j.and_then(|j| cs.get(j)).is_some_and(char::is_ascii_digit);
+    let norm: String = cs.iter().enumerate().map(|(i, &c)| {
+        let keep = c == '.' && dg(i.checked_sub(1)) && dg(Some(i + 1)) && !dg(i.checked_sub(2)) && !dg(Some(i + 2));
+        if (c == '.' && !keep) || matches!(c, '_' | '(' | ')' | '[' | ']') { ' ' } else { c }
+    }).collect();
+    let words: Vec<&str> = norm.split_whitespace().filter(|w| *w != "-").collect();
+    let last = words.len().saturating_sub(1);
+    // Per word: label, plus release group when the last word is `<label>-GROUP`.
+    let lab: Vec<(Option<String>, Option<&str>)> = words.iter().enumerate().map(|(i, w)| match label(w) {
+        Some(l) => (Some(l), None),
+        None => match w.rsplit_once('-') { Some((a, g)) if i == last && (2..=12).contains(&g.len()) && label(a).is_some() => (label(a), Some(g)), _ => (None, None) },
+    }).collect();
+    let yr = |w: &str| w.len() == 4 && w.parse::<u16>().is_ok_and(|y| (1900..=2099).contains(&y));
+    let strong = |i: usize| res(&words[i].to_ascii_lowercase()).is_some() || episode(&words[i].to_ascii_lowercase()).is_some();
+    let m = (1..words.len()).find(|&i| strong(i)).or_else(|| (1..words.len()).find(|&i| lab[i].0.is_some())).unwrap_or(words.len());
+    let end = (1..m).rev().find(|&i| yr(words[i])).unwrap_or(m);
+    let (mut year, mut ep, mut tags, mut grp) = (None, None, Vec::<String>::new(), None);
+    for i in end..words.len() {
+        let w = words[i];
+        if yr(w) { year.get_or_insert(w); }
+        else if let Some(e) = episode(&w.to_ascii_lowercase()) { ep.get_or_insert(e); }
+        else if let Some(t) = tags.last_mut().filter(|t| *t == "DTS-HD" && w.eq_ignore_ascii_case("ma")) { t.push_str(" MA"); }
+        else if let (Some(l), g) = &lab[i] {
+            match tags.last_mut() {
+                Some(t) if chan(l) && ["DTS", "Dolby", "TrueHD", "AAC", "FLAC", "Atmos"].iter().any(|a| t.starts_with(a)) => { t.push(' '); t.push_str(l) }
+                _ => if !tags.contains(l) { tags.push(l.clone()) },
+            }
+            if g.is_some() { grp = *g; }
+        }
+    }
+    let mut title = words[..end].join(" ").trim_matches(|c| c == ' ' || c == '-').to_string();
+    let mut info: Vec<String> = ep.into_iter().chain(tags).collect();
+    if let Some(g) = grp { info.push(format!("Group: {g}")); }
+    if title.chars().count() < 2 {
+        let host = it.uri.split("://").nth(1).and_then(|r| r.split(['/', ':', '?']).next()).unwrap_or_default();
+        match it.source {
+            Source::Stream if !host.is_empty() => { title = format!("Stream from {host}"); if !raw.is_empty() { info.insert(0, format!("File: {raw}")); } }
+            Source::Magnet => title = "Magnet".into(),
+            _ => title = raw.clone(),
+        }
+    } else if let Some(y) = year { title += &format!(" ({y})"); }
+    (title, info.join(" · "))
+}
+
 #[derive(Serialize)]
-pub struct ItemView { pub badge: &'static str, pub title: String, pub uri: String }
+pub struct ItemView { pub badge: &'static str, pub title: String, pub info: String, pub uri: String }
 #[derive(Serialize)]
 pub struct Snapshot { pub items: Vec<ItemView>, pub visible: Vec<usize>, pub cur: Option<usize>, pub looping: &'static str, pub shuffle: bool }
 
@@ -92,7 +189,7 @@ impl Playlist {
     pub fn set_loop(&mut self, s: &str) { self.looping = match s { "one" => Loop::One, "all" => Loop::All, _ => Loop::Off } }
     pub fn snapshot(&self, query: &str) -> Snapshot {
         Snapshot {
-            items: self.items.iter().map(|i| ItemView { badge: i.source.badge(), title: i.title.clone(), uri: i.uri.clone() }).collect(),
+            items: self.items.iter().map(|i| { let (title, info) = describe(i); ItemView { badge: i.source.badge(), title, info, uri: i.uri.clone() } }).collect(),
             visible: self.filter(query), cur: self.cur, shuffle: self.shuffle,
             looping: match self.looping { Loop::Off => "off", Loop::One => "one", Loop::All => "all" },
         }
@@ -146,6 +243,21 @@ mod tests {
         assert_eq!(classify(r"C:\v\a.mkv").unwrap().source, Source::Local);
         assert!(classify("javascript:alert(1)").is_err() && classify("ftp://x/a").is_err());
         assert_eq!(Source::Magnet.badge(), "[Magnet]");
+    }
+    #[test]
+    fn describe_release_names_in_plain_english() {
+        let d = |u: &str| describe(&classify(u).unwrap());
+        assert_eq!(d("https://h/The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.2160p.UHD.BluRay.x265.10bit.HDR.DTS-HD.MA.5.1-GRP.mkv"),
+            ("The Lord of the Rings The Fellowship of the Ring (2001)".into(),
+             "Extended cut · 2160p (4K) · Blu-ray · H.265 (HEVC) · 10-bit · HDR10 · DTS-HD MA 5.1 · Group: GRP".into()));
+        assert_eq!(d("/v/Show.Name.S02E05.720p.WEB-DL.DDP5.1.H.264-NTb.mkv"),
+            ("Show Name".into(), "Season 2, Episode 5 · 720p · WEB-DL · Dolby Digital Plus 5.1 · H.264 · Group: NTb".into()));
+        assert_eq!(d("/v/Blade.Runner.2049.2017.1080p.mkv").0, "Blade Runner 2049 (2017)");
+        assert_eq!(d("/v/Charlotte's%20Web%202006%201080p.BluRay.mp4").0, "Charlotte's Web (2006)");
+        assert_eq!(d("/v/2012.2009.1080p.mkv").0, "2012 (2009)");
+        assert_eq!(d("https://example.com/n"), ("Stream from example.com".into(), "File: n".into()));
+        assert_eq!(describe(&classify(&H.replace("dn=x", "dn=Big+Buck+Bunny.2008.1080p.mkv")).unwrap()).0, "Big Buck Bunny (2008)");
+        assert_eq!(d("/v/holiday video.mkv"), ("holiday video".into(), String::new()));
     }
     #[test]
     fn loop_and_next() {
