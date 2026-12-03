@@ -121,7 +121,7 @@ mod shell {
         for (mk, chord) in &binds { let _ = m.command(&["keybind", mk, &format!("script-message nexus-key \"{chord}\"")]); }
         *reg = binds.iter().map(|(k, _)| k.clone()).collect();
         // Click toggles the title bar (hidden while playing; window-dragging on the video moves the window when it is hidden).
-        for (k, c) in [("MBTN_LEFT", "cycle border"), ("MBTN_LEFT_DBL", "cycle fullscreen"),("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
+        for (k, c) in [("MBTN_LEFT", "no-osd cycle border"), ("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
             if !reg.iter().any(|r| r == k) { let _ = m.command(&["keybind", k, c]); }
         }
         diag::log("keys", || format!("registered {} keys in mpv", binds.len()));
