@@ -11,7 +11,7 @@ impl Source {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Item { pub source: Source, pub uri: String, pub title: String }
+pub struct Item { pub source: Source, pub uri: String, pub title: String, /** facts mpv reported at last play (see `media_meta`) */ #[serde(default)] pub meta: String }
 
 /// `magnet:?xt=urn:btih:<40 hex | 32 base32>`.
 pub fn valid_magnet(s: &str) -> bool {
@@ -28,13 +28,13 @@ pub fn classify(input: &str) -> Result<Item, String> {
     let title = |u: &str| u.rsplit(['/', '\\']).next().unwrap_or(u).split('?').next().unwrap_or(u).to_string();
     let l = s.to_ascii_lowercase();
     if l.starts_with("magnet:") {
-        return if valid_magnet(s) { Ok(Item { source: Source::Magnet, uri: s.into(), title: "Magnet".into() }) } else { Err("invalid magnet".into()) };
+        return if valid_magnet(s) { Ok(Item { source: Source::Magnet, uri: s.into(), title: "Magnet".into(), meta: String::new() }) } else { Err("invalid magnet".into()) };
     }
-    if l.starts_with("http://") || l.starts_with("https://") { return Ok(Item { source: Source::Stream, uri: s.into(), title: title(s) }); }
-    if l.starts_with("file://") { return Ok(Item { source: Source::Local, uri: s.into(), title: title(s) }); }
+    if l.starts_with("http://") || l.starts_with("https://") { return Ok(Item { source: Source::Stream, uri: s.into(), title: title(s), meta: String::new() }); }
+    if l.starts_with("file://") { return Ok(Item { source: Source::Local, uri: s.into(), title: title(s), meta: String::new() }); }
     // Windows drive/UNC path or absolute path; any other `scheme:` is rejected.
     let drive = s.len() > 2 && s.as_bytes()[1] == b':' && s.as_bytes()[0].is_ascii_alphabetic();
-    if drive || s.starts_with("\\\\") || s.starts_with('/') { return Ok(Item { source: Source::Local, uri: s.into(), title: title(s) }); }
+    if drive || s.starts_with("\\\\") || s.starts_with('/') { return Ok(Item { source: Source::Local, uri: s.into(), title: title(s), meta: String::new() }); }
     Err("unsupported scheme".into())
 }
 
@@ -96,15 +96,42 @@ pub fn describe(it: &Item) -> (String, String) {
     // Addon/debrid URLs often end in ids ("…/n/1/2"): the release name may sit in any segment, so take the most informative one (ties: earliest).
     let cands: Vec<String> = std::iter::once(first.clone()).chain(sg.iter().rev().cloned()).collect();
     let (mut title, mut info) = cands.iter().enumerate().map(|(i, c)| (i, parse(c))).max_by_key(|(i, (_, inf))| (inf.len(), usize::MAX - i)).map(|(_, r)| r).unwrap_or_default();
+    let meta: Vec<String> = it.meta.split(" · ").filter(|m| !m.is_empty()).map(String::from).collect();
     if title.chars().count() < 2 {
-        let host = it.uri.split("://").nth(1).and_then(|r| r.split(['/', ':', '?']).next()).unwrap_or_default();
+        let host = it.uri.split("://").nth(1).and_then(|r| r.split(['/', ':', '?']).next()).unwrap_or_default().split('.').next().unwrap_or_default();
         match it.source {
-            Source::Stream if !host.is_empty() => { title = format!("Stream from {host}"); info = vec![format!("…/{}", sg[sg.len().saturating_sub(3)..].join("/"))]; }
+            Source::Stream if !host.is_empty() => {
+                title = format!("Stream from {host}");
+                info = url_episode(&sg).into_iter().collect();
+                if info.is_empty() && meta.is_empty() { info = vec![format!("…/{}", sg[sg.len().saturating_sub(3)..].join("/"))]; }
+            }
             Source::Magnet => title = "Magnet".into(),
             _ => title = first,
         }
     }
+    for m in meta { if !info.contains(&m) { info.push(m); } }
     (title, info.join(" · "))
+}
+
+/// Addon playback URLs end in `…/<file index>/<season>/<episode>` (numbers, or `n` for none): read season/episode from them. [PLAUSIBLE: inferred from observed URLs]
+fn url_episode(sg: &[String]) -> Option<String> {
+    match sg.get(sg.len().checked_sub(3)?..)? {
+        [_, s, e] => Some(format!("Season {}, Episode {}", s.parse::<u32>().ok()?, e.parse::<u32>().ok()?)),
+        _ => None,
+    }
+}
+
+/// Facts mpv reports once a file is open, in plain English: `1080p · H.265 (HEVC) · Dolby Digital Plus 5.1 · 1 h 42 min`.
+pub fn media_meta(height: Option<u32>, vcodec: &str, acodec: &str, channels: Option<u32>, secs: Option<f64>) -> String {
+    let mut v: Vec<String> = vec![];
+    if let Some(h) = height.filter(|h| *h > 0) { v.push(if h >= 2000 { "2160p (4K)".into() } else { format!("{h}p") }); }
+    if !vcodec.is_empty() { v.push(label(vcodec).unwrap_or_else(|| vcodec.to_ascii_uppercase())); }
+    if !acodec.is_empty() {
+        let a = label(acodec).unwrap_or_else(|| acodec.to_ascii_uppercase());
+        v.push(match channels { Some(1) => format!("{a} 1.0"), Some(2) => format!("{a} 2.0"), Some(6) => format!("{a} 5.1"), Some(8) => format!("{a} 7.1"), _ => a });
+    }
+    if let Some(t) = secs.filter(|t| *t >= 60.0) { let m = (t / 60.0).round() as u64; v.push(if m >= 60 { format!("{} h {} min", m / 60, m % 60) } else { format!("{m} min") }); }
+    v.join(" · ")
 }
 
 fn parse(raw: &str) -> (String, Vec<String>) {
@@ -217,6 +244,7 @@ impl Playlist {
         for (i, it) in s.items.iter().enumerate() {
             if let Ok(mut v) = classify(&it.uri) {
                 if !it.title.trim().is_empty() { v.title = it.title.clone(); }
+                v.meta = it.meta.clone();
                 p.items.push(v);
                 if s.cur == Some(i) { p.cur = Some(p.items.len() - 1); }
             }
@@ -269,11 +297,22 @@ mod tests {
         assert_eq!(d("/v/Blade.Runner.2049.2017.1080p.mkv").0, "Blade Runner 2049 (2017)");
         assert_eq!(d("/v/Charlotte's%20Web%202006%201080p.BluRay.mp4").0, "Charlotte's Web (2006)");
         assert_eq!(d("/v/2012.2009.1080p.mkv").0, "2012 (2009)");
-        assert_eq!(d("https://example.com/n"), ("Stream from example.com".into(), "…/n".into()));
+        assert_eq!(d("https://example.com/n"), ("Stream from example".into(), "…/n".into()));
         assert_eq!(d("https://h.example/play/abc/Movie.Name.2010.1080p.WEB-DL.x264-GRP/n/1").0, "Movie Name (2010)");
-        assert_eq!(d("https://h.example/play/abc/n/1/2"), ("Stream from h.example".into(), "…/n/1/2".into()));
+        assert_eq!(d("https://h.example/play/abc/n/1/2"), ("Stream from h".into(), "Season 1, Episode 2".into()));
         assert_eq!(describe(&classify(&H.replace("dn=x", "dn=Big+Buck+Bunny.2008.1080p.mkv")).unwrap()).0, "Big Buck Bunny (2008)");
         assert_eq!(d("/v/holiday video.mkv"), ("holiday video".into(), String::new()));
+    }
+    #[test]
+    fn addon_urls_and_mpv_facts() {
+        let d = |u: &str| describe(&classify(u).unwrap());
+        assert_eq!(d("https://comet.example.me/cfg/playback/abc/6/1/1"), ("Stream from comet".into(), "Season 1, Episode 1".into()));
+        assert_eq!(d("https://comet.example.me/cfg/playback/abc/n/n/n").1, "…/n/n/n");
+        let mut it = classify("https://comet.example.me/cfg/playback/abc/1/1/2").unwrap();
+        it.meta = media_meta(Some(1080), "hevc", "eac3", Some(6), Some(1440.0));
+        assert_eq!(it.meta, "1080p · H.265 (HEVC) · Dolby Digital Plus 5.1 · 24 min");
+        assert_eq!(describe(&it).1, "Season 1, Episode 2 · 1080p · H.265 (HEVC) · Dolby Digital Plus 5.1 · 24 min");
+        assert_eq!(media_meta(Some(2160), "av1", "", None, Some(6120.0)), "2160p (4K) · AV1 · 1 h 42 min");
     }
     #[test]
     fn loop_and_next() {
@@ -305,7 +344,7 @@ mod tests {
         pos.insert("/c.ts".to_string(), 123.5);
         pos.insert("/gone.mkv".to_string(), 9.0);
         let mut saved = p.to_saved(&pos);
-        saved.items.insert(1, Item { source: Source::Stream, uri: "ftp://bad/x".into(), title: "bad".into() }); // hand-edited junk
+        saved.items.insert(1, Item { source: Source::Stream, uri: "ftp://bad/x".into(), title: "bad".into(), meta: String::new() }); // hand-edited junk
         saved.cur = Some(3);
         let json = serde_json::to_string(&saved).unwrap();
         let (q, qp) = Playlist::from_saved(serde_json::from_str(&json).unwrap(), 7);
