@@ -120,7 +120,8 @@ mod shell {
         for old in reg.iter() { if !binds.iter().any(|(k, _)| k == old) { let _ = m.command(&["keybind", old, "ignore"]); } }
         for (mk, chord) in &binds { let _ = m.command(&["keybind", mk, &format!("script-message nexus-key \"{chord}\"")]); }
         *reg = binds.iter().map(|(k, _)| k.clone()).collect();
-        for (k, c) in [("MBTN_LEFT_DBL", "cycle fullscreen"), ("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
+        // Click toggles the title bar (hidden while playing; window-dragging on the video moves the window when it is hidden).
+        for (k, c) in [("MBTN_LEFT", "cycle border"), ("MBTN_LEFT_DBL", "cycle fullscreen"),("WHEEL_UP", "add volume 5"), ("WHEEL_DOWN", "add volume -5"), ("ESC", "set fullscreen no")] {
             if !reg.iter().any(|r| r == k) { let _ = m.command(&["keybind", k, c]); }
         }
         diag::log("keys", || format!("registered {} keys in mpv", binds.len()));
@@ -145,6 +146,7 @@ mod shell {
         if let Some(p) = path {
             let r = match pos { Some(t) => m.command(&["loadfile", &p, "replace", "-1", &format!("start={t}")]), None => Err(String::new()) };
             if r.is_err() { let _ = m.command(&["loadfile", &p]); }
+            let _ = m.set("border", "no");
         }
         *app.lib.lock().unwrap() = lib;
         *app.mpv.lock().unwrap() = Some(m);
@@ -243,11 +245,13 @@ mod shell {
         } else { it.uri };
         let g = app.mpv.lock().unwrap();
         let m = g.as_ref().ok_or("libmpv not loaded")?;
-        match resume {
+        let r = match resume {
             // resume where this item was left (falls back to a plain load if the options syntax is rejected)
             Some(t) => m.command(&["loadfile", &uri, "replace", "-1", &format!("start={t:.1}")]).or_else(|_| m.command(&["loadfile", &uri])),
             None => m.command(&["loadfile", &uri]),
-        }
+        };
+        if r.is_ok() { let _ = m.set("border", "no"); } // hide the title bar while playing; click the video to show it
+        r
     }
     fn snap(app: &App, q: &str) -> Snapshot { app.pl.lock().unwrap().snapshot(q) }
 

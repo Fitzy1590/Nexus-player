@@ -54,6 +54,9 @@ impl MpvOptions {
             ("demuxer-max-bytes", self.demuxer_max_bytes.to_string()),
             ("demuxer-max-back-bytes", self.demuxer_max_back_bytes.to_string()),
             ("demuxer-readahead-secs", self.demuxer_readahead_secs.to_string()),
+            // Backward seeks inside the back-buffer stay in RAM (no re-read); larger read chunks fill the forward cache faster on HTTP/torrent-proxy sources.
+            ("demuxer-seekable-cache", "yes".into()),
+            ("stream-buffer-size", "4MiB".into()),
             // HDR/DV: pass display metadata and let libplacebo tone-map (gpu-next). Real DV P5/P7/P8 support is build-dependent.
             ("target-colorspace-hint", "yes".into()),
             ("hdr-compute-peak", "auto".into()),
@@ -76,6 +79,11 @@ mod tests {
         let o = tune(&p(1_000, None), None); // fwd 250 MB, 15 s @80 Mbps = 150 MB
         assert_eq!(o.demuxer_max_back_bytes, 125 * MB);
         assert!((60..=120).contains(&o.demuxer_readahead_secs));
+    }
+    #[test]
+    fn seekable_cache_and_big_reads_set() {
+        let v = tune(&p(8_000, None), None).pairs();
+        assert!(v.contains(&("demuxer-seekable-cache", "yes".into())) && v.contains(&("stream-buffer-size", "4MiB".into())));
     }
     #[test]
     fn ladder_degrades_then_ends() {
