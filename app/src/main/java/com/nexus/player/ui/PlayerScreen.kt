@@ -96,7 +96,7 @@ private const val SWIPE_SEEK_SPAN_MS = 120_000L
 
 @UnstableApi
 @Composable
-fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
+fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploadDiagnostics: (() -> Unit)? = null) {
     val player = c.player
     var overlay by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
@@ -419,7 +419,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit) {
                                 SubtitleStylePanel(c)
                             }
                             Panel.SPEED -> SpeedPanel(c)
-                            Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics)
+                            Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics, onUploadDiagnostics)
                             Panel.NONE -> Unit
                         }
                     }
@@ -668,7 +668,7 @@ private val FONT_MIME_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "appl
 
 @UnstableApi
 @Composable
-internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
+internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> Unit)? = null) {
     var step by remember { mutableIntStateOf(prefs.seekStepSec) }
     var buf by remember { mutableIntStateOf(prefs.bufferMin) }
     var tun by remember { mutableStateOf(prefs.tunneling) }
@@ -715,6 +715,7 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit) {
                 Text(if (diag) "Logging on" else "Logging off")
             }
             HudButton(onExport) { Text("Export Diagnostic Package") }
+            onUpload?.let { HudButton(it) { Text("Upload to GitHub") } }
         }
         Hint("diag", explain)
         UpdateRow()

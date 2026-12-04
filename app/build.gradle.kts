@@ -30,6 +30,8 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        // Public OAuth App client id (device flow); set -PnexusGithubClientId=... — empty disables the upload button.
+        buildConfigField("String", "GITHUB_CLIENT_ID", "\"${(project.findProperty("nexusGithubClientId") as String?) ?: ""}\"")
     }
     signingConfigs {
         create("release") {
@@ -50,7 +52,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true }
 }
 

@@ -28,7 +28,16 @@ object DiagLog {
     fun export(ctx: Context, state: String): Intent {
         val dir = File(ctx.cacheDir, "diag").apply { mkdirs() }
         val f = File(dir, "nexus-diag-${System.currentTimeMillis()}.txt")
-        val body = buildString {
+        val body = body(ctx, state)
+        f.writeText(body)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.diag", f)
+        return Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    /** The sanitised package text shared by export and GitHub upload. */
+    fun body(ctx: Context, state: String): String {
+        return buildString {
             appendLine("# Nexus Player diagnostic package")
             appendLine("app=${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}")
             appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT}")
@@ -36,9 +45,5 @@ object DiagLog {
             appendLine("\n## State"); appendLine(Redactor.redact(state))
             appendLine("\n## Log"); synchronized(lines) { lines.forEach(::appendLine) }
         }
-        f.writeText(body)
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.diag", f)
-        return Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }
