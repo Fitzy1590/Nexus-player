@@ -70,7 +70,7 @@ object PlayerFactory {
         )
     }
 
-    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false): ExoPlayer {
+    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false)): ExoPlayer {
 
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
         // OkHttp: pooled keep-alive connections + HTTP/2, so seek range-requests skip TCP/TLS setup.
@@ -84,12 +84,12 @@ object PlayerFactory {
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = DefaultAudioSink.Builder(context)
+            ): AudioSink = PcmOnlySink(DefaultAudioSink.Builder(context)
                 .setAudioProcessors(arrayOf(NexusAudioProcessor(dsp)))
                 .apply { if (!allowPassthrough) setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES) }
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .build()
+                .build()) { !allowPassthrough || forcePcm.get() }
         }.setEnableDecoderFallback(true)
 
         return ExoPlayer.Builder(ctx, renderers)
@@ -103,4 +103,13 @@ object PlayerFactory {
             .setHandleAudioBecomingNoisy(true)
             .build()
     }
+}
+
+/** Reports compressed formats as unsupported so the renderer decodes to PCM (speed + DSP); `setAudioCapabilities` alone does not stop bitstream on every device. */
+@UnstableApi
+private class PcmOnlySink(sink: AudioSink, private val pcmOnly: () -> Boolean) : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+    private fun blocked(f: androidx.media3.common.Format) = pcmOnly() && f.sampleMimeType != androidx.media3.common.MimeTypes.AUDIO_RAW
+    override fun supportsFormat(format: androidx.media3.common.Format) = !blocked(format) && super.supportsFormat(format)
+    override fun getFormatSupport(format: androidx.media3.common.Format) =
+        if (blocked(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
 }

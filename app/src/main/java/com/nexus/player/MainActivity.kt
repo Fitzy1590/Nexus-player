@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }
         setContent {
             val c = controller
-            if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) })
+            if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) })
             else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
         }
     }
@@ -139,9 +139,9 @@ private fun Home(onOpen: () -> Unit) {
                     HudButton({ CrashLog.clear(ctx); crash = null }) { Text("Clear") }
                 }
             }
-            if (settings) SettingsPanel(Prefs(ctx)) {
+            if (settings) SettingsPanel(Prefs(ctx), {
                 ctx.startActivity(Intent.createChooser(DiagLog.export(ctx, "home screen (no active playback)"), "Export Diagnostic Package"))
-            }
+            }, { (ctx as? android.app.Activity)?.let { com.nexus.player.diag.GithubUpload.upload(it, "home screen (no active playback)") } })
             UpdateRow()
         }
     }

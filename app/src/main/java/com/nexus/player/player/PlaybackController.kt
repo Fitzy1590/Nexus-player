@@ -60,7 +60,8 @@ class PlaybackController(
     private val startTunneled = prefs.tunneling && isNeutral(prefs.dsp) && prefs.globalSpeed == 1f // tunneled/passthrough sinks ignore speed
     private val dsp = DspEngine().apply { params = prefs.dsp; bypass = startTunneled }
     private val governor = PlayerFactory.loadControl(activity, prefs.bufferMin * 60_000)
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto && prefs.globalSpeed == 1f, tunneled = startTunneled)
+    private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(false)
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto && prefs.globalSpeed == 1f, tunneled = startTunneled, forcePcm = forcePcm)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -207,6 +208,12 @@ class PlaybackController(
     /** Bitstream passthrough cannot change speed (the sink ignores it, so the clock stays 1×): play via libmpv (PCM). */
     private fun speedNeedsPcm() {
         if (useMpv || speed == 1f) return
+        if (!forcePcm.getAndSet(true)) { // first try Media3 with PCM output; libmpv only if that still ends in bitstream
+            DiagLog.log("player") { "speed needs PCM: re-preparing Exo with passthrough blocked" }
+            val pos = player.currentPosition
+            player.stop(); player.prepare(); player.seekTo(pos); player.play()
+            return
+        }
         notice = "Speed needs PCM audio: switched engine (set Passthrough to Off to stay on Media3)."
         fallBackToMpv()
     }
