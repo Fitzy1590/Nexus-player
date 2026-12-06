@@ -155,8 +155,20 @@ class PlaybackController(
         } else { save(completed = true); onCompleted() }
     }
 
+    private var audioEnc = -1
+    private var rateWall = 0L
+    private var ratePos = 0L
+    private fun rebaseRate() { rateWall = android.os.SystemClock.elapsedRealtime(); ratePos = player.currentPosition }
+
     private val analytics = object : AnalyticsListener {
+        override fun onIsPlayingChanged(t: AnalyticsListener.EventTime, isPlaying: Boolean) = rebaseRate()
+        override fun onPositionDiscontinuity(t: AnalyticsListener.EventTime, o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) = rebaseRate()
+        override fun onPlaybackParametersChanged(t: AnalyticsListener.EventTime, p: androidx.media3.common.PlaybackParameters) {
+            DiagLog.log("audio") { "playbackParameters speed=${p.speed}" }
+            rebaseRate()
+        }
         override fun onAudioTrackInitialized(t: AnalyticsListener.EventTime, c: AudioSink.AudioTrackConfig) {
+            audioEnc = c.encoding
             bitstream = !Util.isEncodingLinearPcm(c.encoding)
             passthrough = tunneled || bitstream
             DiagLog.log("audio") { "track enc=${c.encoding} sr=${c.sampleRate} passthrough=$passthrough" }
@@ -403,6 +415,9 @@ class PlaybackController(
         appendLine("video=${player.videoFormat} decoder=$decoderName")
         appendLine("audio=${player.audioFormat} passthrough=$passthrough")
         appendLine("dsp=$dspParams speed=$speed displayHz=$displayHz bw=$bandwidthBps")
+        val wall = android.os.SystemClock.elapsedRealtime() - rateWall
+        val measured = if (player.isPlaying && wall > 2000) "%.3f".format((player.currentPosition - ratePos).toFloat() / wall) else "n/a"
+        appendLine("playerSpeed=${player.playbackParameters.speed} audioTrackEnc=$audioEnc measuredRate=$measured (media s per wall s since last seek/pause/speed change, ${wall}ms window)")
         appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
         appendLine("error=$error")
     }
