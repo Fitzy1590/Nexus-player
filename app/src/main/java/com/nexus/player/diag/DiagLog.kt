@@ -35,6 +35,26 @@ object DiagLog {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+    /** Saves the sanitised package to Downloads (API 29+) or app external files; returns a display path. */
+    fun saveLocal(ctx: Context, state: String): String {
+        val name = "nexus-diag-${System.currentTimeMillis()}.txt"
+        val body = body(ctx, state)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/NexusPlayer")
+            }
+            val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+                ?: error("insert failed")
+            ctx.contentResolver.openOutputStream(uri)!!.use { it.write(body.toByteArray()) }
+            return "Download/NexusPlayer/$name"
+        }
+        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        File(dir, name).writeText(body)
+        return "${dir.absolutePath}/$name"
+    }
+
     /** The sanitised package text shared by export and GitHub upload. */
     fun body(ctx: Context, state: String): String {
         return buildString {

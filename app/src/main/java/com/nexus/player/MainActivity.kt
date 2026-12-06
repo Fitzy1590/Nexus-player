@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun exportDiagnostics(c: PlaybackController) {
-        startActivity(Intent.createChooser(DiagLog.export(this, c.diagnosticState()), "Export Diagnostic Package"))
+        saveDiag(this, c.diagnosticState())
     }
 
     /** Every exit path (Back, completion) reports progress to the caller if it asked for a result. */
@@ -117,6 +117,12 @@ class MainActivity : ComponentActivity() {
 
 private const val RESULT_HEARTBEAT_MS = 5_000L
 
+private fun saveDiag(ctx: android.content.Context, state: String) {
+    val msg = runCatching { "Saved to ${DiagLog.saveLocal(ctx, state)}" }
+        .getOrElse { "Save failed: ${it.javaClass.simpleName}" }
+    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+}
+
 @UnstableApi
 @Composable
 private fun Home(onOpen: () -> Unit) {
@@ -140,7 +146,7 @@ private fun Home(onOpen: () -> Unit) {
                 }
             }
             if (settings) SettingsPanel(Prefs(ctx), {
-                ctx.startActivity(Intent.createChooser(DiagLog.export(ctx, "home screen (no active playback)"), "Export Diagnostic Package"))
+                saveDiag(ctx, "home screen (no active playback)")
             }, { (ctx as? android.app.Activity)?.let { com.nexus.player.diag.GithubUpload.upload(it, "home screen (no active playback)") } })
             UpdateRow()
         }
