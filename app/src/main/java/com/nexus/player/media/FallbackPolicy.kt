@@ -14,4 +14,8 @@ object FallbackPolicy {
     )
 
     fun shouldFallBack(errorCode: Int): Boolean = errorCode in DECODER_CODES
+
+    /** Exo raises no error when no audio track is renderable (e.g. E-AC3/Atmos with passthrough blocked and no PCM decoder): video plays silent. */
+    fun audioUnplayable(audioGroups: Int, anySelected: Boolean, audioDisabled: Boolean): Boolean =
+        audioGroups > 0 && !anySelected && !audioDisabled
 }

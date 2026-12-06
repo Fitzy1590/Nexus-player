@@ -17,8 +17,7 @@
       "Read(./.env*)",
       "Read(**/*.jks)",
       "Read(**/*.p12)",
-      "Read(**/*.keystore)",
-      "Edit(.github/workflows/**)"
+      "Read(**/*.keystore)"
     ]
   },
   "hooks": {
