@@ -116,7 +116,9 @@ object PlayerFactory {
 /** Reports compressed formats as unsupported so the renderer decodes to PCM (speed + DSP); `setAudioCapabilities` alone does not stop bitstream on every device. */
 @UnstableApi
 private class PcmOnlySink(sink: AudioSink, private val pcmOnly: () -> Boolean) : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
-    private fun blocked(f: androidx.media3.common.Format) = pcmOnly() && f.sampleMimeType != androidx.media3.common.MimeTypes.AUDIO_RAW
+    // Float PCM is refused so FFmpeg decodes to 16-bit: SonicAudioProcessor (speed) only runs on 16-bit PCM.
+    private fun blocked(f: androidx.media3.common.Format) =
+        f.pcmEncoding == androidx.media3.common.C.ENCODING_PCM_FLOAT || (pcmOnly() && f.sampleMimeType != androidx.media3.common.MimeTypes.AUDIO_RAW)
     override fun supportsFormat(format: androidx.media3.common.Format) = !blocked(format) && super.supportsFormat(format)
     override fun getFormatSupport(format: androidx.media3.common.Format) =
         if (blocked(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
