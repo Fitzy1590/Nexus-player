@@ -62,6 +62,7 @@ class PlaybackController(
     private val governor = PlayerFactory.loadControl(activity, prefs.bufferMin * 60_000)
     private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(!(prefs.passthroughAuto && prefs.globalSpeed == 1f)) // PCM-only sink (passthrough blocked) at runtime-changeable state
     private var passthroughRetried = false
+    private var pcmUnavailable = false // set once Exo proved this audio has no PCM decoder: speed ≠ 1× cannot work
     val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
@@ -222,12 +223,13 @@ class PlaybackController(
             player.stop(); player.prepare(); player.seekTo(pos); player.play()
             return
         }
-        notice = "Speed needs PCM audio: switched engine (set Passthrough to Off to stay on Media3)."
-        fallBackToMpv()
+        notice = "Speed needs PCM audio: staying at 1.00× (set Passthrough to Off for speed)."
+        setSpeed(1f, true)
     }
 
     private fun retryWithPassthrough() {
         passthroughRetried = true
+        pcmUnavailable = true
         forcePcm.set(false)
         notice = "No PCM decoder for this audio: using passthrough at 1.00× speed."
         if (speed != 1f) setSpeed(1f, true)
@@ -379,7 +381,8 @@ class PlaybackController(
     }
 
     fun setSpeed(requested: Float, thisItemOnly: Boolean) {
-        val s = Prefs.snapSpeed(requested)
+        var s = Prefs.snapSpeed(requested)
+        if (s != 1f && pcmUnavailable && !useMpv) { notice = "Speed unavailable: this audio has no PCM decoder."; s = 1f }
         speed = s
         perItemSpeed = thisItemOnly
         if (s != 1f && !useMpv) {
