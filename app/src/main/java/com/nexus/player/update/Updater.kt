@@ -47,7 +47,8 @@ object Updater {
         internal set
 
     private val http by lazy {
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+        // HTTP/1.1 only: some networks break h2 to api.github.com ("Required SETTINGS preface not received").
+        OkHttpClient.Builder().protocols(listOf(okhttp3.Protocol.HTTP_1_1)).connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     }
 
     fun installedVersion(ctx: Context): String =
