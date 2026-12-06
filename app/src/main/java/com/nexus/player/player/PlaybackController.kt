@@ -119,6 +119,11 @@ class PlaybackController(
         override fun onTracksChanged(tracks: Tracks) {
             this@PlaybackController.tracks = tracks
             if (!tracksRestored && !tracks.isEmpty) restoreTracks(tracks)
+            val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            if (!useMpv && FallbackPolicy.audioUnplayable(audio.size, audio.any { it.isSelected }, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)) {
+                DiagLog.log("player") { "no renderable audio (${audio.map { it.getTrackFormat(0).sampleMimeType }}): falling back to libmpv" }
+                android.os.Handler(android.os.Looper.getMainLooper()).post { if (!useMpv) fallBackToMpv() }
+            }
         }
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) { trackParams = parameters }
         override fun onPlayerError(e: PlaybackException) {
