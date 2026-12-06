@@ -11,7 +11,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
-import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -86,7 +85,6 @@ object PlayerFactory {
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = PcmOnlySink(DefaultAudioSink.Builder(context)
                 .setAudioProcessors(arrayOf(NexusAudioProcessor(dsp)))
-                .apply { if (!allowPassthrough) setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES) }
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                 .build()) { !allowPassthrough || forcePcm.get() }

@@ -60,8 +60,9 @@ class PlaybackController(
     private val startTunneled = prefs.tunneling && isNeutral(prefs.dsp) && prefs.globalSpeed == 1f // tunneled/passthrough sinks ignore speed
     private val dsp = DspEngine().apply { params = prefs.dsp; bypass = startTunneled }
     private val governor = PlayerFactory.loadControl(activity, prefs.bufferMin * 60_000)
-    private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(false)
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, prefs.passthroughAuto && prefs.globalSpeed == 1f, tunneled = startTunneled, forcePcm = forcePcm)
+    private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(!(prefs.passthroughAuto && prefs.globalSpeed == 1f)) // PCM-only sink (passthrough blocked) at runtime-changeable state
+    private var passthroughRetried = false
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -121,8 +122,10 @@ class PlaybackController(
             if (!tracksRestored && !tracks.isEmpty) restoreTracks(tracks)
             val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             if (!useMpv && FallbackPolicy.audioUnplayable(audio.size, audio.any { it.isSelected }, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)) {
-                DiagLog.log("player") { "no renderable audio (${audio.map { it.getTrackFormat(0).sampleMimeType }}): falling back to libmpv" }
-                android.os.Handler(android.os.Looper.getMainLooper()).post { if (!useMpv) fallBackToMpv() }
+                DiagLog.log("player") { "no renderable audio ${audio.map { it.getTrackFormat(0).sampleMimeType }} pcmOnly=${forcePcm.get()}" }
+                // No PCM decoder (e.g. E-AC3/Atmos on Shield): allow bitstream passthrough once, at 1.00x (the sink ignores speed).
+                if (forcePcm.get() && !passthroughRetried) android.os.Handler(android.os.Looper.getMainLooper()).post { retryWithPassthrough() }
+                else notice = "No playable audio track (${audio.mapNotNull { it.getTrackFormat(0).sampleMimeType }.distinct().joinToString()})."
             }
         }
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) { trackParams = parameters }
@@ -221,6 +224,15 @@ class PlaybackController(
         }
         notice = "Speed needs PCM audio: switched engine (set Passthrough to Off to stay on Media3)."
         fallBackToMpv()
+    }
+
+    private fun retryWithPassthrough() {
+        passthroughRetried = true
+        forcePcm.set(false)
+        notice = "No PCM decoder for this audio: using passthrough at 1.00× speed."
+        if (speed != 1f) setSpeed(1f, true)
+        val pos = player.currentPosition
+        player.stop(); player.prepare(); player.seekTo(pos); player.play()
     }
 
     private fun fallBackToMpv() {
