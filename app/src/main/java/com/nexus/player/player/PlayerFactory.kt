@@ -88,6 +88,16 @@ object PlayerFactory {
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                 .build()) { !allowPassthrough || forcePcm.get() }
+
+            /** MediaCodec stays first (passthrough/hardware); FFmpeg is appended so formats with no platform PCM decoder (E-AC3/Atmos, DTS, TrueHD) still decode to PCM. */
+            override fun buildAudioRenderers(
+                context: Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: android.os.Handler,
+                eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                out.add(io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+            }
         }.setEnableDecoderFallback(true)
 
         return ExoPlayer.Builder(ctx, renderers)
