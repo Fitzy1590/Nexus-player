@@ -14,11 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import android.view.Surface
 import com.nexus.player.media.FallbackPolicy
-import com.nexus.player.media.MpvEngine
-import com.nexus.player.media.EofLatch
-import com.nexus.player.media.MpvTrack
 import com.nexus.player.media.RetryPolicy
 import com.nexus.player.media.seek.TrickplaySprites
 import androidx.media3.common.Player
@@ -122,7 +118,7 @@ class PlaybackController(
             this@PlaybackController.tracks = tracks
             if (!tracksRestored && !tracks.isEmpty) restoreTracks(tracks)
             val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-            if (!useMpv && FallbackPolicy.audioUnplayable(audio.size, audio.any { it.isSelected }, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)) {
+            if (FallbackPolicy.audioUnplayable(audio.size, audio.any { it.isSelected }, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)) {
                 DiagLog.log("player") { "no renderable audio ${audio.map { it.getTrackFormat(0).sampleMimeType }} pcmOnly=${forcePcm.get()}" }
                 // No PCM decoder (e.g. E-AC3/Atmos on Shield): allow bitstream passthrough once, at 1.00x (the sink ignores speed).
                 if (forcePcm.get() && !passthroughRetried) android.os.Handler(android.os.Looper.getMainLooper()).post { retryWithPassthrough() }
@@ -132,8 +128,7 @@ class PlaybackController(
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) { trackParams = parameters }
         override fun onPlayerError(e: PlaybackException) {
             DiagLog.log("player") { "error ${e.errorCodeName}: ${e.message} cause=${e.cause}" }
-            if (!useMpv && FallbackPolicy.shouldFallBack(e.errorCode)) { fallBackToMpv(); return }
-            if (!useMpv && RetryPolicy.shouldRetry(e.errorCode, retryAttempt)) {
+            if (RetryPolicy.shouldRetry(e.errorCode, retryAttempt)) {
                 val delayMs = RetryPolicy.delayMs(retryAttempt++)
                 DiagLog.log("player") { "network retry $retryAttempt/${RetryPolicy.MAX_ATTEMPTS} in ${delayMs}ms" }
                 notice = "Connection lost. Retrying ($retryAttempt/${RetryPolicy.MAX_ATTEMPTS})…"
@@ -150,13 +145,13 @@ class PlaybackController(
         }
     }
 
-    /** Both engines: Exo STATE_ENDED, or libmpv EOF from [eofWatch]. */
+    /** Exo STATE_ENDED. */
     private fun onEnded() {
         // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
         // stay on the last frame instead of bouncing straight back to the caller.
         if (durationMs in 1 until SHORT_CLIP_MS) {
             notice = "Clip ended (${durationMs / 1000}s). If this is an addon message, press Back to return."
-            DiagLog.log("player") { "short clip ended dur=$durationMs engine=${if (useMpv) "mpv" else "exo"}" }
+            DiagLog.log("player") { "short clip ended dur=$durationMs engine=exo" }
         } else { save(completed = true); onCompleted() }
     }
 
@@ -165,18 +160,11 @@ class PlaybackController(
             bitstream = !Util.isEncodingLinearPcm(c.encoding)
             passthrough = tunneled || bitstream
             DiagLog.log("audio") { "track enc=${c.encoding} sr=${c.sampleRate} passthrough=$passthrough" }
-            if (bitstream && speed != 1f && !useMpv) android.os.Handler(android.os.Looper.getMainLooper()).post { speedNeedsPcm() }
+            if (bitstream && speed != 1f) android.os.Handler(android.os.Looper.getMainLooper()).post { speedNeedsPcm() }
             applyVolume()
         }
         override fun onVideoDecoderInitialized(t: AnalyticsListener.EventTime, name: String, initMs: Long, durMs: Long) {
             decoderName = name
-            // Profile 5 (IPTPQc2) has no HEVC-compatible base layer: without a DV decoder it renders green/purple.
-            // Posted so the player is not stopped from inside its own callback; failures never block playback.
-            runCatching {
-                if (!useMpv && isDvProfile5(player.videoFormat?.codecs) && !name.contains("dolby", true) && !name.contains("dovi", true)) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post { if (!useMpv) fallBackToMpv() }
-                }
-            }
             DiagLog.log("video") { "decoder=$name" }
         }
         override fun onVideoInputFormatChanged(t: AnalyticsListener.EventTime, f: Format, e: DecoderReuseEvaluation?) {
@@ -188,18 +176,11 @@ class PlaybackController(
         }
     }
 
-    /** libmpv fallback: set on an Exo decoder/format error; the UI then swaps PlayerView for a SurfaceView. */
-    var useMpv by mutableStateOf(false); private set
-    private var mpv: MpvEngine? = null
-    private var mpvStartMs = 0L
-    private var dvP5 = false
-
-    val positionMs: Long get() = mpv?.positionMs ?: player.currentPosition
-    /** Absolute end of the buffered range: Exo `bufferedPosition`, or mpv's real demuxer cache end. */
-    val bufferedMs: Long get() = mpv?.bufferedMs ?: player.bufferedPosition
-    val playing: Boolean get() = mpv?.let { !it.paused } ?: player.isPlaying
-    fun play() { val m = mpv; if (m != null) m.paused = false else player.play() }
-    fun pause() { val m = mpv; if (m != null) m.paused = true else player.pause() }
+    val positionMs: Long get() = player.currentPosition
+    val bufferedMs: Long get() = player.bufferedPosition
+    val playing: Boolean get() = player.isPlaying
+    fun play() = player.play()
+    fun pause() = player.pause()
 
     private var sprites: TrickplaySprites? = null
     private var spritesTried = false
@@ -214,10 +195,10 @@ class PlaybackController(
 
     fun spriteAt(ms: Long): android.graphics.Bitmap? = sprites?.frameAt(ms)
 
-    /** Bitstream passthrough cannot change speed (the sink ignores it, so the clock stays 1×): play via libmpv (PCM). */
+    /** Bitstream passthrough cannot change speed (the sink ignores it, so the clock stays 1×): re-prepare with PCM output (FFmpeg decodes E-AC3/DTS/TrueHD). */
     private fun speedNeedsPcm() {
-        if (useMpv || speed == 1f) return
-        if (!forcePcm.getAndSet(true)) { // first try Media3 with PCM output; libmpv only if that still ends in bitstream
+        if (speed == 1f) return
+        if (!forcePcm.getAndSet(true)) {
             DiagLog.log("player") { "speed needs PCM: re-preparing Exo with passthrough blocked" }
             val pos = player.currentPosition
             player.stop(); player.prepare(); player.seekTo(pos); player.play()
@@ -237,46 +218,11 @@ class PlaybackController(
         player.stop(); player.prepare(); player.seekTo(pos); player.play()
     }
 
-    private fun fallBackToMpv() {
-        DiagLog.log("player") { "decoder/format error: falling back to libmpv" }
-        mpvStartMs = player.currentPosition
-        dvP5 = isDvProfile5(player.videoFormat?.codecs)
-        player.stop()
-        passthrough = true // Exo DSP does not apply to mpv
-        error = null
-        useMpv = true
-    }
-
-    fun onMpvSurface(surface: Surface) {
-        val m = mpv
-        if (m != null) { m.attach(surface); return }
-        DiagLog.log("mpv") { "start cacheBytes=${PlayerFactory.cacheBytes(activity)} startMs=$mpvStartMs" }
-        mpv = MpvEngine(activity, request.headers, PlayerFactory.cacheBytes(activity), dvP5).also { it.start(surface, request.uri, mpvStartMs); it.applySubtitle(subtitleStyle) }
-        applyVolume()
-        if (speed != 1f) mpv?.setSpeed(speed)
-    }
-
-    var mpvTracks by mutableStateOf<List<MpvTrack>>(emptyList()); private set
-    fun refreshMpvTracks() { mpvTracks = mpv?.tracks().orEmpty() }
-    fun selectMpvTrack(type: String, id: Int?) { mpv?.select(type, id); refreshMpvTracks() }
-
-    fun onMpvSurfaceGone() { mpv?.detach() }
-
     // Periodic progress save so a crash / force-stop / power-off loses at most 10 s.
     private val autosave = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
         while (true) {
             delay(AUTOSAVE_MS)
             if (playing) save()
-        }
-    }
-
-    // libmpv has no end-of-playback callback here: poll `eof-reached` and run the shared completion flow once per end.
-    private val eofLatch = EofLatch()
-    private val eofWatch = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
-        while (true) {
-            delay(EOF_POLL_MS)
-            val m = mpv ?: continue
-            if (eofLatch.update(m.ended)) onEnded()
         }
     }
 
@@ -325,7 +271,7 @@ class PlaybackController(
 
     var subtitleStyle by mutableStateOf(prefs.subtitle); private set
     fun updateSubtitle(s: SubtitleStyle) {
-        subtitleStyle = s.clamped(); prefs.subtitle = subtitleStyle; mpv?.applySubtitle(subtitleStyle)
+        subtitleStyle = s.clamped(); prefs.subtitle = subtitleStyle
     }
 
     /** Copies a user TTF/OTF into app storage and applies it; false if the file is not a readable font. */
@@ -359,12 +305,11 @@ class PlaybackController(
     /** DSP gain is bypassed in passthrough, so fall back to player volume (≤100 %). */
     private fun applyVolume() {
         player.volume = if (passthrough) dspParams.volume.coerceAtMost(1f) else 1f
-        mpv?.setVolume((dspParams.volume.coerceAtMost(1f) * 100).toInt())
     }
 
     val stepMs: Long get() = prefs.seekStepSec * 1000L
 
-    val durationMs: Long get() = mpv?.durationMs?.takeIf { it > 0 } ?: player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+    val durationMs: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
     fun seekBy(direction: Int) = seekTo(positionMs + stepMs * direction)
 
@@ -372,7 +317,6 @@ class PlaybackController(
     fun seekTo(targetMs: Long) {
         val max = durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val t = targetMs.coerceIn(0L, max)
-        mpv?.let { it.seekTo(t); return }
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
         player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
@@ -382,10 +326,10 @@ class PlaybackController(
 
     fun setSpeed(requested: Float, thisItemOnly: Boolean) {
         var s = Prefs.snapSpeed(requested)
-        if (s != 1f && pcmUnavailable && !useMpv) { notice = "Speed unavailable: this audio has no PCM decoder."; s = 1f }
+        if (s != 1f && pcmUnavailable) { notice = "Speed unavailable: this audio has no PCM decoder."; s = 1f }
         speed = s
         perItemSpeed = thisItemOnly
-        if (s != 1f && !useMpv) {
+        if (s != 1f) {
             if (tunneled) {
                 tunneled = false; dsp.bypass = false; passthrough = bitstream
                 (player.trackSelector as androidx.media3.exoplayer.trackselection.DefaultTrackSelector).let { it.parameters = it.buildUponParameters().setTunnelingEnabled(false).build() }
@@ -394,7 +338,6 @@ class PlaybackController(
             if (bitstream) speedNeedsPcm()
         }
         player.setPlaybackSpeed(s)
-        mpv?.setSpeed(s)
         if (!thisItemOnly) prefs.globalSpeed = s
         save()
     }
@@ -460,7 +403,7 @@ class PlaybackController(
         appendLine("video=${player.videoFormat} decoder=$decoderName")
         appendLine("audio=${player.audioFormat} passthrough=$passthrough")
         appendLine("dsp=$dspParams speed=$speed displayHz=$displayHz bw=$bandwidthBps")
-        appendLine("engine=${if (useMpv) "mpv" else "exo"} bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
+        appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
         appendLine("error=$error")
     }
 
@@ -487,17 +430,13 @@ class PlaybackController(
         autosave.cancel()
         retryJob?.cancel()
         save()
-        mpv?.release()
-        mpv = null
         sprites?.release()
-        eofWatch.cancel()
         player.release()
     }
 
     companion object {
         const val LONG_JUMP_MS = 15_000L
         const val AUTOSAVE_MS = 10_000L
-        const val EOF_POLL_MS = 500L
         const val SHORT_CLIP_MS = 60_000L
 
         fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true

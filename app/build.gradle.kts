@@ -65,7 +65,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0") // FFmpeg AC3/EAC3/DTS/TrueHD software audio (GPL-3.0, accepted by owner 2026-12-06); used for speed ≠ 1× / Passthrough Off
-    implementation("dev.jdtech.mpv:libmpv:1.0.0") // SPEC §7.5 (Option A); wrapper pom says MIT, bundled natives: verify licence
 
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))
     implementation("androidx.compose.ui:ui")

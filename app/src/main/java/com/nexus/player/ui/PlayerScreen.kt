@@ -52,12 +52,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.key
 import androidx.tv.material3.Text
 import com.nexus.player.audio.DspParams
 import com.nexus.player.audio.Preset
@@ -204,17 +201,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
         val subTypeface = remember(c.subtitleStyle.fontFile) {
             c.subtitleStyle.fontFile?.let { runCatching { android.graphics.Typeface.createFromFile(it) }.getOrNull() }
         }
-        key(c.useMpv) { AndroidView<View>(
+        AndroidView<View>(
             factory = { ctx ->
-                if (c.useMpv) SurfaceView(ctx).apply {
-                    isFocusable = false
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    holder.addCallback(object : SurfaceHolder.Callback {
-                        override fun surfaceCreated(h: SurfaceHolder) = c.onMpvSurface(h.surface)
-                        override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) {}
-                        override fun surfaceDestroyed(h: SurfaceHolder) = c.onMpvSurfaceGone()
-                    })
-                } else PlayerView(ctx).apply {
+                PlayerView(ctx).apply {
                     useController = false
                     isFocusable = false
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -243,7 +232,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 val p = m.measure(Constraints.fixed(w, h))
                 layout(cons.maxWidth, cons.maxHeight) { p.place((cons.maxWidth - w) / 2, (cons.maxHeight - h) / 2) }
             },
-        ) }
+        )
 
         // Touch layer above video, below HUD: tap toggles overlay; double-tap outer thirds seeks, centre play/pause.
         Box(
@@ -413,9 +402,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                     Box(Modifier.fillMaxWidth().glass().padding(16.dp)) {
                         when (panel) {
                             Panel.SOUND -> Unit
-                            Panel.AUDIO -> if (c.useMpv) MpvTrackPanel(c, "audio") else TrackPanel(c, C.TRACK_TYPE_AUDIO)
+                            Panel.AUDIO -> TrackPanel(c, C.TRACK_TYPE_AUDIO)
                             Panel.SUBS -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (c.useMpv) MpvTrackPanel(c, "sub") else TrackPanel(c, C.TRACK_TYPE_TEXT)
+                                TrackPanel(c, C.TRACK_TYPE_TEXT)
                                 SubtitleStylePanel(c)
                             }
                             Panel.SPEED -> SpeedPanel(c)
@@ -606,18 +595,6 @@ private fun TrackPanel(c: PlaybackController, type: Int) {
             HudButton({ c.selectTrack(type, g) }, selected = g.isSelected) { Text(label) }
         }
         if (groups.isEmpty()) item { Text("No tracks", style = Hud.Ui.copy(color = Hud.Muted)) }
-    }
-}
-
-@UnstableApi
-@Composable
-private fun MpvTrackPanel(c: PlaybackController, type: String) {
-    LaunchedEffect(Unit) { while (true) { c.refreshMpvTracks(); delay(1000) } }
-    val list = c.mpvTracks.filter { it.type == type }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (type == "sub") item { HudButton({ c.selectMpvTrack(type, null) }, selected = list.none { it.selected }) { Text("Off") } }
-        items(list) { t -> HudButton({ c.selectMpvTrack(type, t.id) }, selected = t.selected) { Text(t.label) } }
-        if (list.isEmpty()) item { Text("No tracks", style = Hud.Ui.copy(color = Hud.Muted)) }
     }
 }
 
