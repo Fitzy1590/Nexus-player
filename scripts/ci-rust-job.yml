@@ -1,0 +1,20 @@
+# SPEC §16 option H. Append under `jobs:` in .github/workflows/ci.yml (that path is deny-listed for the assistant; apply by hand).
+  windows-core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install mingw (Windows-target check)
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+      - name: Unit tests
+        run: cargo test --locked
+      - name: Windows-target check
+        run: cargo check --locked --target x86_64-pc-windows-gnu

@@ -23,6 +23,8 @@ data class DspParams(
     val volume: Float = 1f,
     /** Clarity 0..1: 80 Hz high-pass, 3.2 kHz presence (≤ +6 dB), 300 Hz mud cut (≤ −3 dB), split-band de-esser, gentle speech compressor. */
     val clarity: Float = 0f,
+    /** Audio delay 0..500 ms (lip-sync; audio plays later). PCM only, like all DSP. */
+    val audioDelayMs: Int = 0,
 ) {
     companion object {
         val EQ_FREQS = floatArrayOf(60f, 250f, 1000f, 4000f, 12000f)
@@ -66,11 +68,18 @@ class DspEngine {
     private var deEssR = 1f
     private var deEssAtk = 0f
     private var deEssRel = 0f
+    // Audio delay line: interleaved ring of (MAX_DELAY_MS + 1) frames; lastDelay 0 → >0 starts from silence.
+    private var ring = FloatArray(0)
+    private var ringFrames = 1
+    private var ringPos = 0
+    private var lastDelay = 0
 
     fun configure(sampleRate: Int, channels: Int) {
         this.sampleRate = sampleRate
         this.channels = channels.coerceAtLeast(1)
         if (this.channels > MAX_CH) state = Array(nFilters) { FloatArray(this.channels * 4) }
+        ringFrames = sampleRate * MAX_DELAY_MS / 1000 + 1
+        ring = FloatArray(ringFrames * this.channels)
         compAtk = exp(-1f / (0.010f * sampleRate))
         compRel = exp(-1f / (0.150f * sampleRate))
         limRel = exp(-1f / (0.050f * sampleRate))
@@ -86,6 +95,7 @@ class DspEngine {
         limGain = 1f
         deEssEnv = 0f
         deEssR = 1f
+        ring.fill(0f); ringPos = 0; lastDelay = 0
     }
 
     fun process(buf: FloatArray, frames: Int, ch: Int) {
@@ -142,6 +152,26 @@ class DspEngine {
             for (c in 0 until ch) buf[i + c] = (buf[i + c] * g).coerceIn(-CEILING, CEILING)
             i += ch
         }
+        val delayFrames = (p.audioDelayMs.coerceIn(0, MAX_DELAY_MS).toLong() * sampleRate / 1000).toInt()
+        if (delayFrames > 0) delay(buf, frames, ch, delayFrames)
+        lastDelay = delayFrames
+    }
+
+    private fun delay(buf: FloatArray, frames: Int, ch: Int, d: Int) {
+        if (ring.size < ringFrames * ch) { ring = FloatArray(ringFrames * ch); ringPos = 0 }
+        if (lastDelay == 0) ring.fill(0f)
+        var w = ringPos
+        for (f in 0 until frames) {
+            val r = (w - d + ringFrames) % ringFrames
+            for (c in 0 until ch) {
+                val o = f * ch + c
+                val x = buf[o]
+                buf[o] = ring[r * ch + c]
+                ring[w * ch + c] = x
+            }
+            w = if (w + 1 == ringFrames) 0 else w + 1
+        }
+        ringPos = w
     }
 
     private fun biquad(k: Int, c: Int, x: Float): Float {
@@ -227,6 +257,7 @@ class DspEngine {
 
     companion object {
         const val MAX_CH = 8
+        const val MAX_DELAY_MS = 500
         const val CEILING = 0.891f // -1 dBFS
         const val DEESS_THR = 0.04f // ≈ -28 dBFS in the sibilance band
         /** Extra dB at 200 % volume; 0–100 % stays linear (0.18 dB per % above 100 %). */

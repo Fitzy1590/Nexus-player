@@ -86,4 +86,28 @@ class ParsingTest {
         assertEquals(768 * 1024 * 1024, PlayerFactory.targetBufferBytes(4096))
         assertEquals(32 * 1024 * 1024, PlayerFactory.targetBufferBytes(64))
     }
+
+    @Test fun subtitleRefsKeepAllowedSchemesAndNames() {
+        val r = IntentParser.subtitleRefs(
+            arrayOf("https://a/x.srt", "javascript:alert(1)", "content://p/1.vtt", "magnet:?xt=urn:btih:abc", "https://a/y.ass?token=1"),
+            arrayOf("English", "Bad", "Deutsch"),
+        )
+        assertEquals(listOf("https://a/x.srt", "content://p/1.vtt", "https://a/y.ass?token=1"), r.map { it.uri })
+        assertEquals(listOf("English", "Deutsch", null), r.map { it.name }) // names align to the source index, not the filtered one
+    }
+
+    @Test fun subtitleRefsCapped() {
+        val many = Array(20) { "https://a/$it.srt" }
+        assertEquals(IntentParser.MAX_SUBTITLES, IntentParser.subtitleRefs(many, null).size)
+        assertTrue(IntentParser.subtitleRefs(null, null).isEmpty())
+    }
+
+    @Test fun subtitleMimeFromExtensionIgnoringQuery() {
+        assertEquals("application/x-subrip", IntentParser.subtitleMime("https://a/x.SRT?t=1"))
+        assertEquals("text/vtt", IntentParser.subtitleMime("https://a/x.vtt"))
+        assertEquals("text/x-ssa", IntentParser.subtitleMime("file:///s/x.ass"))
+        assertEquals("text/x-ssa", IntentParser.subtitleMime("file:///s/x.ssa"))
+        assertEquals("application/ttml+xml", IntentParser.subtitleMime("https://a/x.ttml"))
+        assertNull(IntentParser.subtitleMime("https://a/subtitle?id=3"))
+    }
 }
