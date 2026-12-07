@@ -1,79 +1,150 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nexus Windows Release Vote</title>
+<title>Nexus Next-Improvements Vote</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--mint:#10B981;--amber:#F59E0B;
+:root{color-scheme:dark;--bg:#0B0E14;--surface:#111722;--line:rgba(255,255,255,.12);--text:#E6EDF3;--muted:#9AA7B5;--cyan:#00F2FE;--violet:#7C3AED;--mint:#10B981;--amber:#F59E0B;--glass:rgba(11,14,20,.75);
 --display:'Outfit','Inter',system-ui,sans-serif;--ui:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);padding:32px max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
-.wrap{max-width:860px;margin:0 auto;display:grid;gap:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--ui);padding:32px max(16px,env(safe-area-inset-right)) 128px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:920px;margin:0 auto;display:grid;gap:24px}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0}h1 em{font-style:normal;color:var(--cyan)}
-p{margin:0;color:var(--muted);max-width:70ch}
-.opt{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
+p{margin:0;color:var(--muted);max-width:72ch}code{font:12px var(--mono);color:var(--text)}
+.opt{display:grid;gap:14px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);cursor:pointer;min-width:0}
 .opt:has(input:checked){border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
-.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:44px}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan);margin:0}
-.rec{font:600 10px var(--mono);letter-spacing:.08em;color:var(--bg);background:var(--cyan);padding:3px 8px;border-radius:4px}
-.risk{font:600 11px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
-.t{font:600 18px var(--display)}.low{color:var(--mint)}.mid{color:var(--amber)}
-.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.t{font:600 18px var(--display)}
+.tag{font:600 10px var(--mono);letter-spacing:.08em;padding:3px 8px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.build{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}.defer{color:var(--amber);border-color:var(--amber)}.skip{color:var(--muted)}
+.low{color:var(--mint)}.mid{color:var(--amber)}
+.body{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:18px;align-items:start}
+@media(max-width:720px){.body{grid-template-columns:1fr}}
+.pc{display:grid;gap:12px}
 ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}li{color:var(--text)}
 .pro li::before{content:"+ ";color:var(--mint);font-weight:600}.con li::before{content:"\2212 ";color:var(--amber);font-weight:600}
-table{width:100%;border-collapse:collapse;font:12px var(--mono)}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
-.k{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--cyan);text-align:center}
-.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.bar code{font:12px var(--mono)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font:12px var(--mono);color:var(--muted)}
+.why{border-left:3px solid var(--cyan);padding:2px 0 2px 10px;color:var(--text)}
+/* mock screens */
+.mock{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#05070B;position:relative;aspect-ratio:16/9;font:11px var(--ui);color:var(--text)}
+.mock .cap{position:absolute;left:8px;top:6px;font:600 9px var(--mono);letter-spacing:.08em;color:var(--muted)}
+.vid{position:absolute;inset:0;background:linear-gradient(160deg,#16202E,#0B0E14 70%)}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:58%;background:var(--glass);border-left:1px solid var(--line);padding:22px 10px 8px;display:grid;gap:6px;align-content:start}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:4px 7px;min-height:24px}
+.row.sel{border-color:var(--cyan);outline:1px solid var(--cyan)}.row b{font:600 10px var(--mono);color:var(--mint)}
+.pill{font:600 9px var(--mono);padding:1px 5px;border-radius:3px;background:var(--violet);color:#fff}
+.sl{height:4px;background:rgba(255,255,255,.15);border-radius:2px;position:relative}.sl i{position:absolute;left:0;top:0;bottom:0;background:var(--cyan);border-radius:2px}.sl u{position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--cyan)}
+.sub{position:absolute;left:0;width:42%;bottom:30px;text-align:center;font:600 12px var(--ui);text-shadow:0 0 3px #000,0 0 3px #000}
+.bar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:8px;align-items:center;font:9px var(--mono);color:var(--muted)}
+.bar .sl{flex:1}.bar .m{position:absolute;left:0;width:62%;height:4px;background:var(--mint);opacity:.55;border-radius:2px;top:0}
+.chip{position:absolute;bottom:26px;border:1px solid var(--line);background:var(--glass);border-radius:6px;padding:2px 6px;font:600 9px var(--mono)}
+.thumb{position:absolute;bottom:42px;width:64px;height:36px;border:1px solid var(--cyan);border-radius:4px;background:linear-gradient(135deg,#243247,#0F1722)}
+.win{position:absolute;border:1px solid var(--line);border-radius:5px;background:var(--surface);font:600 9px var(--mono);color:var(--muted);padding:4px 6px}
+.win.mpv{background:linear-gradient(160deg,#1B2A3D,#0B0E14)}.win.ui{background:rgba(17,23,34,.55);border-style:dashed;border-color:var(--cyan);color:var(--cyan)}
+.x{position:absolute;color:var(--amber);font:600 10px var(--mono)}
+.pip{position:absolute;right:10px;bottom:10px;width:34%;aspect-ratio:16/9;border:1px solid var(--cyan);border-radius:6px;background:linear-gradient(160deg,#243247,#0F1722)}
+.home{position:absolute;inset:0;display:grid;place-items:center;font:600 10px var(--mono);color:var(--muted)}
+.job{display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin:5px 8px;font:10px var(--mono)}
+.job b{font-weight:600}.ok{color:var(--mint)}.new{color:var(--cyan)}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(11,14,20,.92);border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.bottom code{font:12px var(--mono)}
 button{min-height:44px;padding:0 16px;font:600 13px var(--ui);color:var(--bg);background:var(--cyan);border:0;border-radius:8px;cursor:pointer}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+*{transition:none!important;animation:none!important}
 </style>
 <div class="wrap">
-<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;15 &middot; one pick per question</div>
-<h1>Windows <em>0.1.10</em> release</h1>
-<p>Audit of Windows against Android 0.4.4&ndash;0.4.5. No Windows code has merged since the 0.1.9 bump (<code>347ac9a</code>). Nothing below was run on Windows.</p></header>
-<div class="opt" style="cursor:default"><div class="eyebrow">Audit</div>
-<table><tr><th>Item</th><th>Windows state</th><th>Confidence</th></tr>
-<tr><td>a) Speed</td><td>mpv <code>speed</code> unclamped (mpv range); hotkeys &plusmn;0.1 / 1.0 / 1.5&times; / 2.0&times;; mpv preset binds only Backspace&rarr;1.0; no speed control in the UI; not persisted</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>b) Subtitle font</td><td>none; only <code>sub-margin-y</code> is set; no file-dialog dependency</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>c) End of video</td><td>EOF &rarr; resume dropped, next item or last frame held (<code>keep-open</code>); no persisted &ldquo;completed&rdquo; flag; finished = last 30 s (Android: EOF or &ge;95 %)</td><td class="low">ESTABLISHED (code)</td></tr>
-<tr><td>c) Resume save</td><td>runs inside <code>player_status</code> (UI poll, every 5 s); no save on exit</td><td class="mid">UNCERTAIN impact</td></tr>
-<tr><td>d) Unreleased work</td><td>no code since 0.1.9; 0.1.2&ndash;0.1.9 never published; no <code>win-v*</code> release exists</td><td class="low">ESTABLISHED</td></tr>
-<tr><td>PR #11</td><td>Android-only (4 <code>app/</code> files), 1.00&ndash;1.50&times;; conflicts with the 1.00&ndash;1.30&times; lock (&sect;14); GitHub reports it unmergeable</td><td class="low">ESTABLISHED</td></tr>
-</table></div>
+<header><div class="eyebrow">Nexus Player &middot; SPEC &sect;16 &middot; pick any number, or Hold</div>
+<h1>Next <em>improvements</em> to build</h1>
+<p>Ranked from a repo audit (SPEC &sect;16.1). Screens are <b>mock-ups drawn in CSS</b> from the Cinema Glass tokens &mdash; not captures of a running build; no emulator exists in the build container. Each card: what changes, pros, cons, effort, and a recommendation.</p></header>
 
-<div class="eyebrow">1 &middot; Windows speed range</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1A"><span class="t">1A &middot; Leave Windows as is</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Keep mpv's free speed and the voted &sect;10 hotkeys (&plusmn;0.1, 1.5&times;, 2.0&times;). The 1.30&times; lock stays Android-only.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="1" value="1B"><span class="t">1B &middot; Apply 1.00&ndash;1.30&times;, step 0.05</span><span class="risk mid">RISK: LOW</span></div>
-<p>Clamp every speed path, change hotkey steps to &plusmn;0.05, drop the 1.5&times;/2.0&times; toggles, update <code>hotkey-engine.md</code>. Failing test first.</p></label>
+<div class="opt" style="cursor:default"><div class="eyebrow">Not on this card &mdash; your side</div>
+<p><b>1.</b> Run <code>DEVICE_TEST.md</code> (Android) and <code>WINDOWS_TEST.md</code> (Windows 0.1.10) and paste the results: seek latency, Exo&rarr;libmpv fallback history, video embedding. No code needed, highest value. <b>2.</b> Capture a real Stremio/Nuvio intent dump (<code>adb</code>) so subtitle and result extras are known, not guessed (SPEC &sect;5.3 [UNKNOWN]).</p></div>
 
-<div class="eyebrow">2 &middot; Subtitle font on Windows</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2A"><span class="t">2A &middot; Skip</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Fonts installed in Windows are available to mpv's libass; ASS-styled subtitles ship their own. Recorded in FEATURE_PROGRESS as not wanted.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="2" value="2B"><span class="t">2B &middot; Font file path in Settings</span><span class="risk mid">RISK: LOW</span></div>
-<p>Paste a TTF/OTF path (no new dependency), copy to the app config dir, set <code>sub-fonts-dir</code> + <code>sub-font</code> (family read from the font's name table). Unverified that libass in the bundled libmpv honours it.</p></label>
+<!-- A -->
+<label class="opt"><div class="head"><input type="checkbox" value="A"><span class="t">A &middot; External subtitles on Android</span><span class="tag build">RECOMMENDED: BUILD</span><span class="tag low">RISK: LOW</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; SUBS PANEL</span><div class="vid"></div><div class="sub">Where did you hide it?</div>
+<div class="drawer"><div class="row">Off</div><div class="row">English (embedded)</div><div class="row sel"><span>English <span class="pill">ADDON</span></span><b>.srt</b></div><div class="row"><span>Deutsch <span class="pill">ADDON</span></span><b>.vtt</b></div></div></div>
+<div class="pc"><div class="why"><b>Why:</b> <code>StreamRequest.parse</code> reads only <code>headers</code>, <code>title</code>, position; subtitles a caller supplies are ignored today.</div>
+<ul class="pro"><li>Biggest everyday gap for addon-launched streams</li><li>Reuses the OkHttp factory, so subtitle headers work</li><li>Media3 <code>SubtitleConfiguration</code> is a documented API</li></ul>
+<ul class="con"><li>Extra key names unverified: MX Player documents <code>subs</code> / <code>subs.name</code> [PLAUSIBLE, from memory]; Stremio/Nuvio [UNKNOWN]</li><li>Scheme allowlist applies (http, https, content, file); SRT/VTT yes, ASS only if the Exo build renders it [UNCERTAIN]</li></ul>
+<div class="meta"><span>Effort: Low&ndash;Med</span><span>Files: StreamRequest, PlaybackController, PlayerScreen</span><span>Tests: parse + allowlist first</span></div></div></div></label>
 
-<div class="eyebrow">3 &middot; End of video / resume</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3A"><span class="t">3A &middot; No code</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>Behaviour matches Android's &ldquo;completed&rdquo; for resume and auto-next; differences listed in &sect;15.1. Add a WINDOWS_TEST.md check.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="3" value="3B"><span class="t">3B &middot; Save resume in the backend and on exit</span><span class="risk low">RISK: LOW</span></div>
-<p>Move the 5 s save out of the UI poll, save on close, test the finished-threshold boundaries first.</p></label>
+<!-- B -->
+<label class="opt"><div class="head"><input type="checkbox" value="B"><span class="t">B &middot; Audio delay (lip-sync)</span><span class="tag build">RECOMMENDED: BUILD</span><span class="tag mid">RISK: MEDIUM</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; SOUND DRAWER</span><div class="vid"></div>
+<div class="drawer"><div class="row"><span>Voice Boost</span><b>+4 dB</b></div><div class="row"><span>Clarity</span><b>35 %</b></div><div class="row sel"><span>Audio delay</span><b>+120 ms</b></div><div class="sl"><i style="width:56%"></i><u style="left:54%"></u></div><div class="row"><span>PASSTHROUGH: delay unavailable</span></div></div></div>
+<div class="pc"><div class="why"><b>Why:</b> no sync control exists on Android; Windows already has sub-delay hotkeys. Bluetooth and soundbars make lip-sync drift common.</div>
+<ul class="pro"><li>Fits the existing PCM-only <code>NexusAudioProcessor</code> chain; atomic param swap, no sink re-init (<code>audio-dsp.md</code>)</li><li>Unit-testable delay line, like the DSP tests</li></ul>
+<ul class="con"><li>Delay only (audio later); advancing audio is not possible with a delay line</li><li>Disabled on passthrough/tunneled, same as all DSP</li><li>Whether Exo's clock stays correct with processor latency: [UNCERTAIN], needs a device test</li><li>My earlier ranking called this &ldquo;Low&rdquo; effort; the audio side is Medium. Corrected here.</li></ul>
+<div class="meta"><span>Effort: Medium</span><span>Files: DspEngine, NexusAudioProcessor, Prefs, PlayerScreen</span></div></div></div></label>
 
-<div class="eyebrow">4 &middot; Version and PR #11</div>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4A"><span class="t">4A &middot; Release 0.1.10, leave PR #11 open</span><span class="risk low">RISK: NONE</span></div>
-<p>0.1.9 test builds already exist; the updater only offers a strictly higher version.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4B"><span class="t">4B &middot; Release 0.1.10, close PR #11</span><span class="rec">RECOMMENDED</span><span class="risk low">RISK: NONE</span></div>
-<p>PR #11 contradicts the Android 1.30&times; lock and cannot merge cleanly. You close it; I will not.</p></label>
-<label class="opt"><div class="head"><input type="checkbox" data-g="4" value="4C"><span class="t">4C &middot; Release as 0.1.9</span><span class="risk mid">RISK: MEDIUM</span></div>
-<p>No bump; machines already on a 0.1.9 test build would not be offered it.</p></label>
-<p>Release risk: this session has no <code>makensis</code> or Windows build toolchain, and cannot upload release assets; Step 3 may need your machine. Packages stay unverified on Windows.</p>
+<!-- C -->
+<label class="opt"><div class="head"><input type="checkbox" value="C"><span class="t">C &middot; Subtitle delay (Android)</span><span class="tag defer">RECOMMENDED: DEFER</span><span class="tag mid">RISK: MEDIUM</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; SUBS PANEL</span><div class="vid"></div><div class="sub">Where did you hide it?</div>
+<div class="drawer"><div class="row">Offset <b>12 px</b></div><div class="row">Size <b>100 %</b></div><div class="row sel"><span>Delay</span><b>&minus;250 ms</b></div><div class="sl"><i style="width:44%"></i><u style="left:42%"></u></div></div></div>
+<div class="pc"><div class="why"><b>Why defer:</b> I found no public Media3 API for a subtitle time offset [UNCERTAIN]; it likely needs wrapping the subtitle parser or shifting cues, which touches playback internals. mpv has <code>sub-delay</code>, but libmpv was removed from Android in 0.4.12.</div>
+<ul class="pro"><li>Useful for mismatched external subtitles (pairs with A)</li></ul>
+<ul class="con"><li>Needs a spike to prove an approach before committing</li><li>Moderate risk to caption rendering</li></ul>
+<div class="meta"><span>Effort: Medium&ndash;High</span><span>Do after A</span></div></div></div></label>
+
+<!-- D -->
+<label class="opt"><div class="head"><input type="checkbox" value="D"><span class="t">D &middot; Windows video path spike</span><span class="tag defer">RECOMMENDED: DEFER</span><span class="tag mid">RISK: HIGH</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; WINDOW LAYERS (DIAGRAM)</span>
+<div class="win mpv" style="left:10%;top:22%;width:62%;height:62%">mpv own window (video)</div>
+<div class="win ui" style="left:20%;top:34%;width:62%;height:56%">transparent UI window, owned by mpv, click-through</div>
+<span class="x" style="right:8px;top:8px">overlay: unverified</span></div>
+<div class="pc"><div class="why"><b>Why defer:</b> embedded video was invisible; overlay mode (0.1.7+) has never been reported working or failing. Choosing a render-API rewrite without that result is guessing.</div>
+<ul class="pro"><li>Removes the largest Windows uncertainty once decided</li><li>Render-API path would unify seeking, OSD and UI in one window</li></ul>
+<ul class="con"><li>High effort: GL/D3D11 interop in Rust, all unverifiable on Linux</li><li>Overlay may already be good enough</li></ul>
+<div class="meta"><span>Effort: High</span><span>Gate: your WINDOWS_TEST.md item 1 on 0.1.10</span></div></div></div></label>
+
+<!-- E -->
+<label class="opt"><div class="head"><input type="checkbox" value="E"><span class="t">E &middot; Picture-in-Picture (phones)</span><span class="tag skip">RECOMMENDED: SKIP</span><span class="tag mid">RISK: MEDIUM</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; HOME SCREEN WITH PIP</span><div class="home">launcher / other app</div><div class="pip"></div></div>
+<div class="pc"><div class="why"><b>Why skip:</b> contradicts the foreground-only rule (<code>player-core.md</code>: pause in <code>onStop</code>); you removed background playback on 2026-12-02. TV has no PiP use.</div>
+<ul class="pro"><li>Familiar phone feature</li></ul>
+<ul class="con"><li>Needs a rule change plus a new lifecycle path (PiP keeps the activity visible)</li><li>mpv path is gone, so only Exo to handle</li></ul>
+<div class="meta"><span>Effort: Low&ndash;Med</span><span>Needs rule change</span></div></div></div></label>
+
+<!-- F -->
+<label class="opt"><div class="head"><input type="checkbox" value="F"><span class="t">F &middot; Remote trick-play thumbnails</span><span class="tag defer">RECOMMENDED: DEFER</span><span class="tag mid">RISK: MEDIUM</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; SCRUB PREVIEW</span><div class="vid"></div><div class="thumb" style="left:52%"></div><div class="chip" style="left:54%">+30s &#9656; 01:13:14</div><div class="bar"><span>00:41</span><div class="sl"><div class="m"></div><i style="width:32%"></i><u style="left:31%"></u></div><span>2:06:10</span></div></div>
+<div class="pc"><div class="why"><b>Why defer:</b> thumbnails work only for local files today (a remote frame grab opens a connection per frame). Direct-URL streams, the main use case, rarely ship an HLS I-frame playlist or sprite VTT [UNCERTAIN].</div>
+<ul class="pro"><li>Nicer scrubbing on HLS sources that have it</li></ul>
+<ul class="con"><li>Benefit depends on source format; likely none for plain MP4/MKV URLs</li><li>New parsing and a sprite cache</li></ul>
+<div class="meta"><span>Effort: Medium&ndash;High</span></div></div></div></label>
+
+<!-- G -->
+<label class="opt"><div class="head"><input type="checkbox" value="G"><span class="t">G &middot; Android &ldquo;Up next&rdquo; queue</span><span class="tag skip">RECOMMENDED: SKIP</span><span class="tag low">RISK: LOW</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; QUEUE DRAWER</span><div class="vid"></div><div class="drawer"><div class="row sel"><span>S01E02</span><b>NOW</b></div><div class="row">S01E03</div><div class="row">S01E04</div></div></div>
+<div class="pc"><div class="why"><b>Why skip:</b> callers (Stremio, Nuvio) launch one item and own the queue; the result intent already tells them when it ends. Android intents carry a single URI [PLAUSIBLE].</div>
+<ul class="pro"><li>Windows already has a playlist drawer to mirror</li></ul>
+<ul class="con"><li>Duplicates the caller's job; no source of items on Android</li><li>Conflicts with the &ldquo;close and return to caller on end&rdquo; contract</li></ul>
+<div class="meta"><span>Effort: Medium</span></div></div></div></label>
+
+<!-- H -->
+<label class="opt"><div class="head"><input type="checkbox" value="H"><span class="t">H &middot; Rust tests in CI</span><span class="tag build">RECOMMENDED: BUILD</span><span class="tag low">RISK: NONE</span></div>
+<div class="body"><div class="mock"><span class="cap">MOCK &middot; PR CHECKS</span><div style="padding-top:22px"><div class="job"><span>android: assemble + test + lint</span><b class="ok">PASS</b></div><div class="job"><span>windows-core: cargo test</span><b class="new">NEW</b></div><div class="job"><span>windows-core: cargo check --target x86_64-pc-windows-gnu</span><b class="new">NEW</b></div></div></div>
+<div class="pc"><div class="why"><b>Why:</b> <code>ci.yml</code> builds Android only. 40 Rust tests (hotkeys, tuner, proxy, updater, diagnostics) run only on a session's machine.</div>
+<ul class="pro"><li>Catches Windows-core regressions on every PR</li><li>Small change, no app code</li></ul>
+<ul class="con"><li><code>.github/workflows/**</code> is in <code>permissions.deny</code>: I cannot edit it. I would write the snippet; you paste it or lift the deny for one commit</li><li>Cold-cache CI time grows (librqbit dependency tree)</li></ul>
+<div class="meta"><span>Effort: Low</span><span>Needs your action on the workflow file</span></div></div></div></label>
+
+<!-- Hold -->
+<label class="opt"><div class="head"><input type="checkbox" value="HOLD" id="hold"><span class="t">Hold &middot; no new code</span><span class="tag skip">EXCLUSIVE</span></div>
+<p>Spend the next cycle on your device and Windows test runs; build nothing until results arrive.</p></label>
+
+<div class="opt" style="cursor:default"><div class="eyebrow">Recommended bundle</div>
+<p><b>A + B + H</b>, then C once A ships. D waits for your Windows 0.1.10 result. E, F and G stay unbuilt unless you say otherwise. Order of build: H (tiny), A, B.</p></div>
 </div>
-<div class="bar"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
+<div class="bottom"><code id="out">Vote: (none)</code><button id="copy">Copy vote</button></div>
 <script>
-const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out');
+const boxes=[...document.querySelectorAll('input[type=checkbox]')],out=document.getElementById('out'),hold=document.getElementById('hold');
 const text=()=>'Vote: '+(boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')||'(none)');
-boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)boxes.forEach(o=>{if(o!==b&&o.dataset.g===b.dataset.g)o.checked=false});out.textContent=text()}));
+boxes.forEach(b=>b.addEventListener('change',()=>{
+  if(b.checked){ if(b===hold) boxes.forEach(o=>{if(o!==hold)o.checked=false}); else hold.checked=false; }
+  out.textContent=text()}));
 document.getElementById('copy').onclick=()=>navigator.clipboard?.writeText(text()).catch(()=>{});
 </script>

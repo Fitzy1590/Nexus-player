@@ -262,3 +262,8 @@
 - [ ] Unverified on Windows: all of the above (see `WINDOWS_TEST.md` 0.1.11 lines)
 
 - [x] Packages: `Nexus-Player-Setup-0.1.11.exe` (42.1 MB) + `nexus-player-windows-0.1.11-portable.zip` (Linux cross-build, stripped exe 25.6 MB; libmpv-2.dll and WebView2Loader.dll unchanged from 0.1.10). `cargo test` 40/40, `cargo check --target x86_64-pc-windows-gnu` OK. Not code-signed
+
+## Phase 29 — Next-improvements vote (2026-12-07)
+- [x] Audit (SPEC §16.1); `VOTING_CARD.html` (CSS mock-ups, pros/cons, recommendations) + `.claude/VOTING_CARD.md` written
+- [ ] **User vote** — A–H / Hold pending; no app code until the vote is `[x]`
+- [ ] User: run `DEVICE_TEST.md` and `WINDOWS_TEST.md`, capture a Stremio/Nuvio intent dump

@@ -1,10 +1,14 @@
-# Visual Voting Card: Windows 0.1.10 release (2026-12-02) — SPEC §15.3
+# Visual Voting Card: Next improvements (2026-12-07) — SPEC §16.2
 
-One pick per question (recommended first):
-- **Q1 Speed**: [ ] 1A [REC] leave Windows as is · [ ] 1B clamp 1.00–1.30×, step 0.05
-- **Q2 Subtitle font**: [ ] 2A [REC] skip · [ ] 2B font path in Settings (`sub-fonts-dir` + `sub-font`)
-- **Q3 End of video**: [ ] 3A [REC] no code · [ ] 3B backend + on-exit resume save
-- **Q4 Release**: [ ] 4A 0.1.10, PR #11 open · [ ] 4B [REC] 0.1.10, you close PR #11 · [ ] 4C ship as 0.1.9
+Pick any; Hold is exclusive. Mock-ups in `VOTING_CARD.html` are CSS drawings, not captures.
+- [ ] A [REC: BUILD] External subtitles on Android · pro: biggest everyday gap; con: extra keys unverified
+- [ ] B [REC: BUILD] Audio delay (DSP delay line) · pro: fits existing chain; con: delay only, Exo clock [UNCERTAIN]
+- [ ] C [DEFER] Subtitle delay (Android) · con: no known Media3 API
+- [ ] D [DEFER] Windows video path spike · gate: WINDOWS_TEST item 1
+- [ ] E [SKIP] Picture-in-Picture · con: breaks foreground-only rule
+- [ ] F [DEFER] Remote trick-play · con: few direct URLs ship sprites
+- [ ] G [SKIP] Android Up-next queue · con: callers own the queue
+- [ ] H [REC: BUILD] Rust tests in CI · con: workflows are deny-listed, you apply it
+- [ ] Hold
 
-Risk: release tooling (`makensis`, Windows build, asset upload) is missing in this session.
-Mockup: `VOTING_CARD.html`. Status: VOTED 1A + 2A + 3A + 4B (2026-12-02).
+Recommended bundle: A + B + H, then C. Status: AWAITING VOTE.

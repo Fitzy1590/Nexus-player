@@ -298,3 +298,25 @@ Status: **VOTED — Option A (2026-12-02).** Phase 2 build unlocked.
 - Q4 Release: [ ] **4A** 0.1.10, PR #11 stays open · [x] **4B [RECOMMENDED]** 0.1.10, you close PR #11 · [ ] **4C** ship as 0.1.9
 
 Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: speed and subtitle font stay as they are on Windows; end-of-video gets a test-checklist line only. Release 0.1.10 as a `win-v0.1.10` pre-release; the user closes PR #11 (not done by the assistant).
+
+## 16. Next improvements — ranked audit (Phase 1, 2026-12-07)
+
+### 16.1 Audit (static read; nothing run on a device or Windows)
+- Android `StreamRequest.parse` reads only `headers`, `title`, `position`/`extra_position`; no subtitle extras, no queue, no PiP (`supportsPictureInPicture="false"`), no audio or subtitle delay anywhere in `app/src/main`. [ESTABLISHED: grep, StreamRequest.kt, AndroidManifest.xml]
+- `ci.yml` builds Android only; Rust tests are not in CI; `.github/workflows/**` is in `permissions.deny`. [ESTABLISHED]
+- Windows video: embedded mode invisible (Phase 20); overlay (Phase 22) unreported. [ESTABLISHED: FEATURE_PROGRESS]
+- Correction to the earlier chat ranking: audio delay is Medium effort, not Low (needs a delay line in `NexusAudioProcessor`; Exo clock behaviour with processor latency [UNCERTAIN]). Subtitle delay: no public Media3 API found [UNCERTAIN].
+- MX Player `subs` / `subs.name` extra keys: [PLAUSIBLE, recalled, not verified]; Stremio/Nuvio keys [UNKNOWN] (§5.3).
+
+### 16.2 Vote (pick any; Hold is exclusive)
+- [ ] **A [RECOMMENDED: BUILD]** External subtitles on Android (intent extras → `SubtitleConfiguration`, scheme allowlist)
+- [ ] **B [RECOMMENDED: BUILD]** Audio delay (PCM-only delay line, disabled on passthrough/tunneled)
+- [ ] **C [DEFER]** Subtitle delay on Android (spike first)
+- [ ] **D [DEFER]** Windows video path spike (after your `WINDOWS_TEST.md` item 1 on 0.1.10)
+- [ ] **E [SKIP]** Picture-in-Picture (conflicts with foreground-only rule)
+- [ ] **F [DEFER]** Remote trick-play thumbnails
+- [ ] **G [SKIP]** Android "Up next" queue
+- [ ] **H [RECOMMENDED: BUILD]** Rust tests in CI (user applies the workflow change)
+- [ ] **Hold** no new code
+
+Status: **AWAITING VOTE.** No app code approved.
