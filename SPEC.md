@@ -309,14 +309,14 @@ Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: spee
 - MX Player `subs` / `subs.name` extra keys: [PLAUSIBLE, recalled, not verified]; Stremio/Nuvio keys [UNKNOWN] (§5.3).
 
 ### 16.2 Vote (pick any; Hold is exclusive)
-- [ ] **A [RECOMMENDED: BUILD]** External subtitles on Android (intent extras → `SubtitleConfiguration`, scheme allowlist)
-- [ ] **B [RECOMMENDED: BUILD]** Audio delay (PCM-only delay line, disabled on passthrough/tunneled)
+- [x] **A [RECOMMENDED: BUILD]** External subtitles on Android (intent extras → `SubtitleConfiguration`, scheme allowlist)
+- [x] **B [RECOMMENDED: BUILD]** Audio delay (PCM-only delay line, disabled on passthrough/tunneled)
 - [ ] **C [DEFER]** Subtitle delay on Android (spike first)
 - [ ] **D [DEFER]** Windows video path spike (after your `WINDOWS_TEST.md` item 1 on 0.1.10)
 - [ ] **E [SKIP]** Picture-in-Picture (conflicts with foreground-only rule)
 - [ ] **F [DEFER]** Remote trick-play thumbnails
 - [ ] **G [SKIP]** Android "Up next" queue
-- [ ] **H [RECOMMENDED: BUILD]** Rust tests in CI (user applies the workflow change)
+- [x] **H [RECOMMENDED: BUILD]** Rust tests in CI (user applies the workflow change)
 - [ ] **Hold** no new code
 
-Status: **AWAITING VOTE.** No app code approved.
+Status: **VOTED — A + B + H (2026-12-07).** Unlocked: external subtitles, audio delay, Rust CI snippet (workflow file stays user-applied). C–G not approved.

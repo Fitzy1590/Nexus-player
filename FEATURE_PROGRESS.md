@@ -265,5 +265,9 @@
 
 ## Phase 29 — Next-improvements vote (2026-12-07)
 - [x] Audit (SPEC §16.1); `VOTING_CARD.html` (CSS mock-ups, pros/cons, recommendations) + `.claude/VOTING_CARD.md` written
-- [ ] **User vote** — A–H / Hold pending; no app code until the vote is `[x]`
+- [x] **User vote** — A + B + H (2026-12-07)
 - [ ] User: run `DEVICE_TEST.md` and `WINDOWS_TEST.md`, capture a Stremio/Nuvio intent dump
+- [x] Vote 16.2 A built: `IntentParser.subtitleRefs/subtitleMime` read MX-style `subs` (Uri[]) + `subs.name` (String[]) extras (allowlisted schemes, max 8, names aligned to source index); `PlaybackController.sideloadedSubtitles` → `MediaItem.SubtitleConfiguration` (SRT/VTT/SSA/ASS/TTML by extension; unknown type skipped). 3 tests failed to compile first, then pass. [UNKNOWN] Stremio/Nuvio send these keys; [UNCERTAIN] ASS renders on the Exo path; sideloaded tracks are not auto-selected; not device-tested.
+- [x] Vote 16.2 B built: `DspParams.audioDelayMs` 0–500 ms, delay-line stage after the limiter in `DspEngine` (ring allocated in `configure`, cleared on `reset`/seek, silent start when raised from 0), persisted in `Prefs`, "Audio delay" slider + explainer in the Sound drawer, non-zero delay counts as non-neutral for tunneling. 6 tests failed to compile first, then pass. Known limits: audio later only; up to 500 ms of tail is dropped at end of file; PCM only (disabled on passthrough/tunneled); Exo clock behaviour with processor latency [UNCERTAIN], not device-tested.
+- [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL, 86 unit tests, 0 failures (Android SDK 36 installed in this container; Gradle online, not `--offline`).
+- [x] Vote 16.2 H: job snippet in `scripts/ci-rust-job.yml` (`cargo test --locked`, Windows-target `cargo check`). `.github/workflows/**` is deny-listed, so [ ] **User: append it under `jobs:` in `ci.yml`.**

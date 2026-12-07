@@ -37,6 +37,7 @@ import com.nexus.player.audio.Preset
 import com.nexus.player.data.NexusDb
 import com.nexus.player.data.PlaybackState
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.intent.IntentParser
 import com.nexus.player.intent.StreamRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +248,7 @@ class PlaybackController(
             .setPreferredAudioLanguage("en").setPreferredTextLanguage("en").build()
         player.setMediaItem(
             MediaItem.Builder().setUri(request.uri).setMimeType(mimeHint(request.mimeType))
+                .setSubtitleConfigurations(sideloadedSubtitles())
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(request.title).build()).build(),
         )
         applyVolume()
@@ -267,6 +269,13 @@ class PlaybackController(
             }
         }
     }
+
+    /** Caller-supplied subtitle files; entries without a known extension are skipped (Media3 needs a MIME type). */
+    private fun sideloadedSubtitles(): List<MediaItem.SubtitleConfiguration> =
+        request.subtitles.mapNotNull { s ->
+            val mime = IntentParser.subtitleMime(s.uri) ?: run { DiagLog.log("subs") { "skipped (unknown type)" }; return@mapNotNull null }
+            MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(s.uri)).setMimeType(mime).setLabel(s.name).build()
+        }
 
     fun retry() {
         retryAttempt = 0
@@ -457,7 +466,7 @@ class PlaybackController(
         fun isDvProfile5(codecs: String?): Boolean = codecs?.let { Regex("^dv(he|h1)\\.05\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
 
         /** No DSP stage active and gain ≤100 % (player volume suffices) → safe to tunnel. */
-        fun isNeutral(p: DspParams) = p.preset == Preset.FLAT && p.voiceBoostDb == 0f && p.clarity == 0f && p.volume <= 1f
+        fun isNeutral(p: DspParams) = p.preset == Preset.FLAT && p.voiceBoostDb == 0f && p.clarity == 0f && p.audioDelayMs == 0 && p.volume <= 1f
         private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /** Display HDR types (Display.HdrCapabilities constants) → label; empty/absent = SDR only. */

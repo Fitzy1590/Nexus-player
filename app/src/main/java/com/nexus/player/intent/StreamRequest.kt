@@ -13,12 +13,35 @@ data class StreamRequest(
     val startPositionMs: Long = 0,
     /** True when launched by another app via VIEW (result is returned on exit). */
     val external: Boolean = false,
+    /** Sideloaded subtitle files supplied by the caller (MX `subs` / `subs.name` extras). */
+    val subtitles: List<SubtitleRef> = emptyList(),
 )
+
+data class SubtitleRef(val uri: String, val name: String?)
 
 object IntentParser {
     val ALLOWED_SCHEMES = setOf("http", "https", "content", "file")
 
     fun isAllowed(scheme: String?): Boolean = scheme?.lowercase() in ALLOWED_SCHEMES
+
+    const val MAX_SUBTITLES = 8
+
+    /** Allowlisted-scheme subtitle URIs (capped); [names] align to the source index, not the filtered one. */
+    fun subtitleRefs(uris: Array<String>?, names: Array<String>?): List<SubtitleRef> =
+        uris.orEmpty().withIndex()
+            .filter { (_, u) -> isAllowed(u.substringBefore(':', "")) }
+            .take(MAX_SUBTITLES)
+            .map { (i, u) -> SubtitleRef(u, names?.getOrNull(i)?.takeIf { it.isNotBlank() }) }
+
+    /** Media3 needs a MIME type for sideloaded text; from the extension (query/fragment ignored), null = unsupported. */
+    fun subtitleMime(uri: String): String? =
+        when (uri.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase()) {
+            "srt" -> "application/x-subrip"
+            "vtt" -> "text/vtt"
+            "ass", "ssa" -> "text/x-ssa"
+            "ttml", "dfxp" -> "application/ttml+xml"
+            else -> null
+        }
 
     /** MX Player convention: String[] of alternating key, value. Odd trailing key is dropped. */
     fun pairsToHeaders(arr: Array<String>?): Map<String, String> {
@@ -51,6 +74,10 @@ object IntentParser {
             headers = headers,
             startPositionMs = startPosition(intent),
             external = true,
+            subtitles = subtitleRefs(
+                intent.getParcelableArrayExtra("subs")?.map { it.toString() }?.toTypedArray(),
+                intent.getStringArrayExtra("subs.name"),
+            ),
         )
     }
 

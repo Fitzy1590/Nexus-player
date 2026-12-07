@@ -137,4 +137,53 @@ class ClarityTest {
         e.process(buf, sr, 2)
         assertTrue(buf.all { abs(it) <= DspEngine.CEILING + 1e-4f })
     }
+
+    private fun impulse(frames: Int, at: Int, ch: Int = 2) = FloatArray(frames * ch).also { for (c in 0 until ch) it[at * ch + c] = 0.5f }
+    private fun firstNonZero(b: FloatArray, ch: Int = 2) = (0 until b.size / ch).firstOrNull { b[it * ch] != 0f }
+
+    @Test fun audioDelayShiftsSamplesByConfiguredFrames() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(audioDelayMs = 10) }
+        val buf = impulse(1000, 0)
+        e.process(buf, 1000, 2)
+        assertEquals(480, firstNonZero(buf))
+        assertEquals(0.5f, buf[480 * 2], 1e-6f)
+    }
+
+    @Test fun audioDelayCarriesAcrossBuffers() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(audioDelayMs = 10) }
+        val a = impulse(1000, 900); val b = FloatArray(2000)
+        e.process(a, 1000, 2); e.process(b, 1000, 2)
+        assertEquals(null, firstNonZero(a))
+        assertEquals(380, firstNonZero(b))
+    }
+
+    @Test fun zeroDelayIsIdentity() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams() }
+        val buf = impulse(100, 7)
+        e.process(buf, 100, 2)
+        assertEquals(7, firstNonZero(buf))
+    }
+
+    @Test fun resetDropsDelayedAudio() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(audioDelayMs = 10) }
+        e.process(impulse(1000, 900), 1000, 2)
+        e.reset() // seek / flush
+        val b = FloatArray(2000)
+        e.process(b, 1000, 2)
+        assertEquals(null, firstNonZero(b))
+    }
+
+    @Test fun audioDelayClampedTo500ms() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(audioDelayMs = 9999) }
+        val buf = impulse(30_000, 0)
+        e.process(buf, 30_000, 2)
+        assertEquals(24_000, firstNonZero(buf))
+    }
+
+    @Test fun bypassLeavesDelayUntouched() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(audioDelayMs = 10); bypass = true }
+        val buf = impulse(1000, 0)
+        e.process(buf, 1000, 2)
+        assertEquals(0, firstNonZero(buf))
+    }
 }

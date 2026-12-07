@@ -1,6 +1,7 @@
 package com.nexus.player.player
 
 import android.content.Context
+import com.nexus.player.audio.DspEngine
 import com.nexus.player.audio.DspParams
 import com.nexus.player.audio.Preset
 
@@ -54,10 +55,11 @@ class Prefs(ctx: Context) {
             eqDb = List(5) { sp.getFloat("eq$it", 0f) },
             volume = sp.getFloat("volume", 1f),
             clarity = sp.getFloat("clarity", 0f),
+            audioDelayMs = sp.getInt("audio_delay", 0).coerceIn(0, DspEngine.MAX_DELAY_MS),
         )
         set(p) {
             val e = sp.edit().putString("preset", p.preset.name).putFloat("voice", p.voiceBoostDb)
-                .putFloat("volume", p.volume).putFloat("clarity", p.clarity)
+                .putFloat("volume", p.volume).putFloat("clarity", p.clarity).putInt("audio_delay", p.audioDelayMs)
             p.eqDb.forEachIndexed { i, v -> e.putFloat("eq$i", v) }
             e.apply()
         }

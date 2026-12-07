@@ -12,6 +12,7 @@ object Explainers {
         "preset" to "Sound character. Dialogue Boost lifts speech and keeps bass; Vocal Isolation cuts what differs between left and right (music, effects) so centred voices stand out; Night Mode squeezes loud scenes; Custom uses the 5-band EQ.",
         "voice" to "Extra 0–12 dB on the speech range (about 2 kHz) on top of the preset. Bass is topped up so voices do not sound thin. Higher = louder dialogue, but also louder hiss.",
         "clarity" to "0–100 %. Cuts rumble below 80 Hz, adds up to +4 dB at 3.2 kHz where consonants live, softens harsh S sounds, and gently evens out loud and quiet lines. Start at 40 %.",
+        "delay" to "0–500 ms. Plays the sound later so it lines up with the picture (Bluetooth speakers and soundbars often run late the other way, so try small steps). Sound only: no effect on passthrough audio. The last moments of a file can be cut off while this is on.",
         "night" to "Dynamic range control: turns down loud peaks and lifts quiet parts so you can hear speech at low volume without waking anyone.",
         "eq" to "Bars show the gains you set for 60 Hz, 250 Hz, 1 kHz, 4 kHz and 12 kHz. They are settings, not a live spectrum. Only active in Custom 5-Band.",
         "volume" to "Software volume 0–200 %. Above 100 % the signal is boosted, and a limiter at −1 dBFS stops clipping. Very loud sources may sound compressed.",

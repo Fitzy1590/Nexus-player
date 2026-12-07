@@ -553,6 +553,11 @@ private fun SoundPanel(c: PlaybackController, modifier: Modifier = Modifier) {
         }
         item { Hint("clarity", explain) }
         item {
+            StepSlider("Audio delay", p.audioDelayMs.toFloat(), 0f, 500f, 10f, "+${p.audioDelayMs} ms",
+                { c.updateDsp(c.dspParams.copy(audioDelayMs = it.toInt())) }, enabled = !locked)
+        }
+        item { Hint("delay", explain) }
+        item {
             val night = p.preset == Preset.NIGHT
             HudButton({ c.updateDsp(c.dspParams.copy(preset = if (night) Preset.FLAT else Preset.NIGHT)) },
                 selected = night, enabled = !locked, label = if (night) "Night mode (DRC) · on" else "Night mode (DRC) · off")
