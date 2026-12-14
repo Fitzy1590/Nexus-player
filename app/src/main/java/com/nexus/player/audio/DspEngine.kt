@@ -112,13 +112,22 @@ class DspEngine {
                 val m = (l + r) * 0.5f; val s = (l - r) * 0.5f * sideGain
                 buf[i] = m + s; buf[i + 1] = m - s
             }
+            if (ch == 2 && (enabled[1] || enabled[8] || enabled[9])) {
+                // Stereo: dialogue/presence/mud filters act on the mid (centre-ish) signal only, so panned music and effects stay untouched.
+                var m = (buf[i] + buf[i + 1]) * 0.5f
+                val sd = (buf[i] - buf[i + 1]) * 0.5f
+                if (enabled[1]) m = biquad(1, 0, m)
+                if (enabled[8]) m = biquad(8, 0, m)
+                if (enabled[9]) m = biquad(9, 0, m)
+                buf[i] = m + sd; buf[i + 1] = m - sd
+            }
             var peak = 0f
             var hpk = 0f
             for (c in 0 until ch) {
                 var x = buf[i + c]
                 for (k in 0 until chainEnd) {
                     if (!enabled[k]) continue
-                    if ((k == 1 || k == 8 || k == 9) && dialogueOnCentre && c != 2) continue
+                    if ((k == 1 || k == 8 || k == 9) && (ch == 2 || (dialogueOnCentre && c != 2))) continue
                     x = biquad(k, c, x)
                 }
                 if (deEssOn) {
@@ -176,8 +185,10 @@ class DspEngine {
 
     private fun biquad(k: Int, c: Int, x: Float): Float {
         val cf = coef[k]; val s = state[k]; val o = c * 4
-        val y = cf[0] * x + cf[1] * s[o] + cf[2] * s[o + 1] - cf[3] * s[o + 2] - cf[4] * s[o + 3]
-        s[o + 1] = s[o]; s[o] = x; s[o + 3] = s[o + 2]; s[o + 2] = y
+        // Transposed direct form II: two state words, better float32 behaviour at low cutoffs than DF I.
+        val y = cf[0] * x + s[o]
+        s[o] = cf[1] * x - cf[3] * y + s[o + 1]
+        s[o + 1] = cf[2] * x - cf[4] * y
         return y
     }
 
