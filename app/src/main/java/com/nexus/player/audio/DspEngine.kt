@@ -62,6 +62,7 @@ class DspEngine {
     private var compRel = 0f
     private var limGain = 1f
     private var limRel = 0f
+    private var ceil = CEILING // -1 dBFS only while something can boost the level; 0 dBFS otherwise
     private var deEssOn = false
     private var deEssExp = 0f
     private var deEssEnv = 0f
@@ -98,8 +99,12 @@ class DspEngine {
         ring.fill(0f); ringPos = 0; lastDelay = 0
     }
 
+    /** Samples went by untouched (neutral params): forget limiter/delay history so a later switch-on starts clean. */
+    fun passedThrough() { lastDelay = 0; limGain = 1f }
+
     fun process(buf: FloatArray, frames: Int, ch: Int) {
         if (bypass) return
+        if (params == NEUTRAL) { passedThrough(); return } // nothing to do: leave the samples bit-exact (no limiter on loud bass)
         if (ch * 4 > state[0].size) state = Array(nFilters) { FloatArray(ch * 4) }
         val p = params
         if (p !== applied) rebuild(p)
@@ -155,10 +160,10 @@ class DspEngine {
             }
             // Limiter: instant attack, smooth release; guarantees ≤ CEILING.
             val out = peak * g
-            val needed = if (out > CEILING) CEILING / out else 1f
+            val needed = if (out > ceil) ceil / out else 1f
             limGain = if (needed < limGain) needed else needed + limRel * (limGain - needed)
             g *= limGain
-            for (c in 0 until ch) buf[i + c] = (buf[i + c] * g).coerceIn(-CEILING, CEILING)
+            for (c in 0 until ch) buf[i + c] = (buf[i + c] * g).coerceIn(-ceil, ceil)
             i += ch
         }
         val delayFrames = (p.audioDelayMs.coerceIn(0, MAX_DELAY_MS).toLong() * sampleRate / 1000).toInt()
@@ -217,6 +222,8 @@ class DspEngine {
         setFilter(8, clarity > 0f) { peaking(it, 3200f, 0.9f, 6f * clarity) }
         setFilter(9, clarity > 0f) { peaking(it, 300f, 1.0f, -3f * clarity) }
         setFilter(10, clarity > 0f) { highPass(it, 5500f, 0.707f) }
+        ceil = if (p.volume > 1f || dialogue > 0f || shelf > 0f || clarity > 0f || compMakeupDb > 0f ||
+            (p.preset == Preset.CUSTOM && p.eqDb.any { it > 0f })) CEILING else 1f
         deEssOn = clarity > 0f
         deEssExp = 0.6f * clarity
         if (!deEssOn) { deEssEnv = 0f; deEssR = 1f }
@@ -269,6 +276,7 @@ class DspEngine {
     companion object {
         const val MAX_CH = 8
         const val MAX_DELAY_MS = 500
+        val NEUTRAL = DspParams()
         const val CEILING = 0.891f // -1 dBFS
         const val DEESS_THR = 0.04f // ≈ -28 dBFS in the sibilance band
         /** Extra dB at 200 % volume; 0–100 % stays linear (0.18 dB per % above 100 %). */

@@ -314,3 +314,4 @@
 - [x] Version bumped to 0.4.20 for release (seek bar legibility, picker, Settings layout; 0.4.19 shipped AFR/DSP).
 - [x] Vote §19.3 D built (not merged/released, owner decision pending): whisper.cpp vendored under `app/src/main/cpp`, `subs/` package (model store, fast PCM sink, decode session, controller), prompt + Subtitles-panel button + Settings row, RTF readout and auto-stop; unit tests `subs/AiSubsTest`. Native code compiled on an x86 host only; the Android NDK build, Kotlin, and everything on-device are untested until CI/Shield.
 - [x] Version bumped to 0.4.21 for release (AI English subtitles, opt-in).
+- [x] Audio low-end fix (SPEC §19.3 addendum): neutral DSP bit-exact, limiter ceiling 0 dBFS when nothing boosts; tests neutralLeavesLoudBassBitExact, cutOnlySettingsDoNotLimitLoudBass. Cause is a simulation + code reading, not heard on a Shield.

@@ -30,6 +30,9 @@ class NexusAudioProcessor(private val engine: DspEngine) : BaseAudioProcessor() 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
         if (bytes == 0) return
+        if (engine.bypass || engine.params == DspEngine.NEUTRAL) { // neutral: copy untouched (no float round trip, no limiter)
+            replaceOutputBuffer(bytes).put(inputBuffer).flip(); engine.passedThrough(); return
+        }
         val ch = inputAudioFormat.channelCount
         val pcm16 = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
         val n = if (pcm16) bytes / 2 else bytes / 4
