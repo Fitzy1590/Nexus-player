@@ -184,6 +184,12 @@ class PlaybackController(
             DiagLog.log("video") { "format ${f.width}x${f.height} ${f.sampleMimeType} fps=${f.frameRate}" }
             if (prefs.afr) applyAfr(f.frameRate)
         }
+        override fun onDroppedVideoFrames(t: AnalyticsListener.EventTime, dropped: Int, elapsedMs: Long) {
+            DiagLog.log("video") { "dropped=$dropped in ${elapsedMs}ms pos=${t.currentPlaybackPositionMs}" }
+        }
+        override fun onAudioUnderrun(t: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+            DiagLog.log("audio") { "underrun buf=${bufferSizeMs}ms sinceFeed=${elapsedSinceLastFeedMs}ms pos=${t.currentPlaybackPositionMs}" }
+        }
         override fun onBandwidthEstimate(t: AnalyticsListener.EventTime, loadMs: Int, bytes: Long, bitrate: Long) {
             bandwidthBps = bitrate
         }

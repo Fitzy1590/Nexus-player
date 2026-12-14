@@ -11,6 +11,12 @@ import kotlin.math.roundToInt
 @UnstableApi
 class NexusAudioProcessor(private val engine: DspEngine) : BaseAudioProcessor() {
     private var scratch = FloatArray(0)
+    private var rng = 0x9E3779B9.toInt()
+    /** Uniform [0,1) from xorshift32; two of them subtracted give TPDF dither of ±1 LSB. */
+    private fun rnd(): Float {
+        rng = rng xor (rng shl 13); rng = rng xor (rng ushr 17); rng = rng xor (rng shl 5)
+        return (rng ushr 8) * (1f / 16777216f)
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val enc = inputAudioFormat.encoding
@@ -32,7 +38,9 @@ class NexusAudioProcessor(private val engine: DspEngine) : BaseAudioProcessor() 
         else for (i in 0 until n) scratch[i] = inputBuffer.getFloat()
         engine.process(scratch, n / ch, ch)
         val out = replaceOutputBuffer(bytes)
-        if (pcm16) for (i in 0 until n) out.putShort((scratch[i] * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
+        // TPDF dither only when DSP actually changes the signal; neutral 16-bit stays bit-exact.
+        val dither = pcm16 && !engine.bypass && engine.params != DspParams()
+        if (pcm16) for (i in 0 until n) out.putShort((scratch[i] * 32767f + if (dither) rnd() - rnd() else 0f).roundToInt().coerceIn(-32768, 32767).toShort())
         else for (i in 0 until n) out.putFloat(scratch[i])
         out.flip()
     }
