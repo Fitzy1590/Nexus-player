@@ -71,6 +71,20 @@ class DspEngineTest {
         for (i in frames until buf.size) assertEquals(ref[i], buf[i], 0.01f)
     }
 
+    @Test fun neutralLeavesLoudBassBitExact() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams() }
+        val buf = FloatArray(sr * 2) { i -> 0.98f * sin(2 * PI * 50 * (i / 2) / sr).toFloat() }
+        val ref = buf.copyOf()
+        e.process(buf, sr, 2)
+        assertTrue(buf.contentEquals(ref))
+    }
+
+    @Test fun cutOnlySettingsDoNotLimitLoudBass() {
+        // No boost anywhere → ceiling is full scale, so a 0.98 bass note keeps its level (was squashed to −1 dBFS).
+        val p = DspParams(preset = Preset.CUSTOM, eqDb = listOf(0f, 0f, -3f, 0f, 0f))
+        assertEquals(0f, gainDb(p, 50f, amp = 0.98f), 0.3f)
+    }
+
     @Test fun volume200PercentIsLimitedBelowCeiling() {
         val e = DspEngine().apply { configure(sr, 2); params = DspParams(volume = 2f) }
         val buf = FloatArray(sr * 2) { i -> 0.9f * sin(2 * PI * 440 * (i / 2) / sr).toFloat() }
