@@ -39,6 +39,7 @@ import com.nexus.player.data.PlaybackState
 import com.nexus.player.diag.DiagLog
 import com.nexus.player.intent.IntentParser
 import com.nexus.player.intent.StreamRequest
+import com.nexus.player.subs.AiSubtitleController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -92,6 +93,9 @@ class PlaybackController(
     /** Video zoom 1.0–3.0 (PlayerScreen pinch / reset); restored and saved per item. */
     var zoom by mutableFloatStateOf(1f)
     var trackParams by mutableStateOf(player.trackSelectionParameters); private set
+    /** On-device AI English subtitles (opt-in; offered only when the file has no subtitle track). */
+    val aiSubs = AiSubtitleController(activity, prefs, key, { player.currentPosition }, { player.isPlaying }, { player.currentMediaItem }, request.headers)
+    private var aiOffered = false
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) save() }
@@ -117,6 +121,14 @@ class PlaybackController(
         override fun onRenderedFirstFrame() = logSeekLatency("first-frame")
         override fun onTracksChanged(tracks: Tracks) {
             this@PlaybackController.tracks = tracks
+            if (!aiOffered && !tracks.isEmpty) {
+                aiOffered = true
+                val lang = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }?.getTrackFormat(0)?.language
+                aiSubs.onContent(
+                    hasTextTrack = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT },
+                    englishAudio = lang == null || lang == "und" || lang.startsWith("en", ignoreCase = true),
+                )
+            }
             if (!tracksRestored && !tracks.isEmpty) restoreTracks(tracks)
             val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             if (FallbackPolicy.audioUnplayable(audio.size, audio.any { it.isSelected }, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)) {
@@ -163,7 +175,10 @@ class PlaybackController(
 
     private val analytics = object : AnalyticsListener {
         override fun onIsPlayingChanged(t: AnalyticsListener.EventTime, isPlaying: Boolean) = rebaseRate()
-        override fun onPositionDiscontinuity(t: AnalyticsListener.EventTime, o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) = rebaseRate()
+        override fun onPositionDiscontinuity(t: AnalyticsListener.EventTime, o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) {
+            rebaseRate()
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) aiSubs.onSeek(n.positionMs)
+        }
         override fun onPlaybackParametersChanged(t: AnalyticsListener.EventTime, p: androidx.media3.common.PlaybackParameters) {
             DiagLog.log("audio") { "playbackParameters speed=${p.speed}" }
             rebaseRate()
@@ -461,6 +476,7 @@ class PlaybackController(
         retryJob?.cancel()
         save()
         sprites?.release()
+        aiSubs.release()
         player.release()
     }
 

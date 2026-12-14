@@ -33,6 +33,14 @@ class Prefs(ctx: Context) {
     var afr: Boolean
         get() = sp.getBoolean("afr", true)
         set(v) = sp.edit().putBoolean("afr", v).apply()
+    /** Offer on-device AI English subtitles when a file has no subtitle track (opt-in, off by default). */
+    var aiSubs: Boolean
+        get() = sp.getBoolean("ai_subs", false)
+        set(v) = sp.edit().putBoolean("ai_subs", v).apply()
+    /** 0 = Tiny, 1 = Base (see subs/ModelStore). */
+    var aiSubModel: Int
+        get() = sp.getInt("ai_sub_model", 0).coerceIn(0, 1)
+        set(v) = sp.edit().putInt("ai_sub_model", v).apply()
     var diagnostics: Boolean
         get() = sp.getBoolean("diag", false)
         set(v) = sp.edit().putBoolean("diag", v).apply()

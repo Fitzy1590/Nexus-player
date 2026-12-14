@@ -9,7 +9,7 @@ plugins {
 
 // Single source of truth for the version. versionCode is derived (X.Y.Z → X*10000 + Y*100 + Z) so every
 // release automatically increases it; Android refuses updates whose versionCode isn't higher.
-val appVersion = "0.4.20"
+val appVersion = "0.4.21"
 val appVersionCode = appVersion.split('.').map(String::toInt).let { (x, y, z) -> x * 10_000 + y * 100 + z }
 
 // Release signing: keystore.properties (gitignored) or NEXUS_* env vars. Absent → unsigned release APK.
@@ -31,6 +31,8 @@ android {
         versionCode = appVersionCode
         versionName = appVersion
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // media-engine.md ABIs; keeps FFmpeg/libmpv natives small
+        // whisper.cpp (AI subtitles) is built for arm64-v8a only; on 32-bit devices WhisperNative.available is false and the feature stays hidden.
+        externalNativeBuild { cmake { abiFilters += listOf("arm64-v8a") } }
         // Public OAuth App client id (device flow); set -PnexusGithubClientId=... — empty disables the upload button.
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${(project.findProperty("nexusGithubClientId") as String?) ?: ""}\"")
     }
@@ -53,6 +55,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true }
 }

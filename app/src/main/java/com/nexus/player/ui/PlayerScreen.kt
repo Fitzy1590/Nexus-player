@@ -53,6 +53,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.common.text.Cue
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import android.view.View
@@ -187,7 +188,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 if (e.type == KeyEventType.KeyUp && swallowCenterUp &&
                     (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) { swallowCenterUp = false; return@onPreviewKeyEvent true }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (c.resumePrompt != null) return@onPreviewKeyEvent false
+                if (c.resumePrompt != null || c.aiSubs.prompt) return@onPreviewKeyEvent false
                 if (overlay) {
                     if (e.key == Key.Back) { if (panel != Panel.NONE) panel = Panel.NONE else overlay = false; true } else false
                 } else when (e.key) {
@@ -233,6 +234,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                     setStyle(CaptionStyleCompat(0xFFFFFFFF.toInt(), s.bgArgb, 0, edge, 0xFF000000.toInt(), subTypeface))
                     setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f * s.sizeScale)
                     setBottomPaddingFraction(s.bottomFraction)
+                    if (c.aiSubs.active) setCues(c.aiSubs.cueText?.let { listOf(Cue.Builder().setText(it).build()) } ?: emptyList())
                 }
             },
             // Zoom = enlarge the video surface around the centre; the root clips the overflow.
@@ -349,6 +351,10 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 modifier = Modifier.align(Alignment.TopStart).padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y).glass().padding(16.dp))
         }
 
+        c.aiSubs.status?.takeIf { overlay || c.aiSubs.attention }?.let {
+            Text(it, style = Hud.Mono.copy(fontSize = 12.sp, color = Hud.Muted), modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y))
+        }
+
         c.notice?.let {
             Text(it, style = Hud.Ui.copy(color = Hud.Amber), modifier = Modifier.align(Alignment.TopCenter).padding(16.dp).glass().padding(16.dp))
         }
@@ -372,6 +378,20 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HudButton(c::retry) { Text("Retry") }
                     HudButton(onExportDiagnostics) { Text("Export diagnostics") }
+                }
+            }
+        }
+
+        if (c.aiSubs.prompt) {
+            val first = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            Column(Modifier.align(Alignment.Center).widthIn(max = 560.dp).glass().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("No subtitles in this file. Generate English subtitles with AI?", style = Hud.Ui)
+                Text("Runs on this device. First use downloads a ${c.aiSubs.model.sizeLabel} model. It stops itself if it cannot keep up with playback.", style = Hud.Ui.copy(color = Hud.Muted))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HudButton({ c.aiSubs.request() }, Modifier.focusRequester(first)) { Text("Generate") }
+                    HudButton({ c.aiSubs.dismiss(false) }) { Text("Not now") }
+                    HudButton({ c.aiSubs.dismiss(true) }) { Text("Don't ask again") }
                 }
             }
         }
@@ -417,6 +437,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                             Panel.AUDIO -> TrackPanel(c, C.TRACK_TYPE_AUDIO)
                             Panel.SUBS -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TrackPanel(c, C.TRACK_TYPE_TEXT)
+                                HudButton({ c.aiSubs.toggle() }, selected = c.aiSubs.running) {
+                                    Text(if (c.aiSubs.running) "Stop AI subtitles" else "Generate English subtitles (AI)")
+                                }
                                 SubtitleStylePanel(c)
                             }
                             Panel.SPEED -> SpeedPanel(c)
@@ -619,6 +642,8 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> 
     var pass by remember { mutableStateOf(prefs.passthroughAuto) }
     var auto by remember { mutableStateOf(prefs.autoResume) }
     var afr by remember { mutableStateOf(prefs.afr) }
+    var ai by remember { mutableStateOf(prefs.aiSubs) }
+    var aiModel by remember { mutableIntStateOf(prefs.aiSubModel) }
     var diag by remember { mutableStateOf(DiagLog.enabled) }
     var explain by remember { mutableStateOf(false) }
     Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -654,6 +679,15 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> 
             HudButton({ afr = !afr; prefs.afr = afr }, selected = afr) { Text(if (afr) "AFR on" else "AFR off") }
         }
         Hint("resume", explain)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("AI subtitles", style = Hud.Ui, modifier = Modifier.width(112.dp))
+            HudButton({ ai = false; prefs.aiSubs = false }, selected = !ai) { Text("Off") }
+            HudButton({ ai = true; prefs.aiSubs = true }, selected = ai) { Text("Offer when none") }
+            Spacer(Modifier.width(16.dp))
+            HudButton({ aiModel = 0; prefs.aiSubModel = 0 }, selected = aiModel == 0) { Text("Tiny") }
+            HudButton({ aiModel = 1; prefs.aiSubModel = 1 }, selected = aiModel == 1) { Text("Base") }
+        }
+        Hint("aisubs", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Diagnostics", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ diag = !diag; DiagLog.enabled = diag; prefs.diagnostics = diag }, selected = diag) {
