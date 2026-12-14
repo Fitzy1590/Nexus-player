@@ -374,3 +374,10 @@ Audit: HUD tokens were a fixed `Hud` object (Cinema Glass); no theme store; seek
 - [ ] **Hold**
 
 Status: **A + B (partial) + D built; C, E awaiting vote.** Not compiled locally (no Android SDK); CI is the first compile. Not device-tested.
+
+## 20. Adaptive stall recovery and forward-seek speed (owner request, 2026-12-14)
+Audit: `DefaultLoadControl` resumed after a stall at a fixed 500 ms buffered (SPEC §8), so a source slower than its bitrate flapped between play and buffer. Seeks were EXACT below 15 s, CLOSEST_SYNC above. Forward buffer (user 3–30 min) and byte cap (100–500 MB, ≤ heap/2) already existed.
+- [x] **A (requested in the thread, no separate vote card)** — `StallPolicy` (in `DemuxerMemoryGovernor.shouldStartPlayback`): a stall = buffer ran dry in playback (`Parameters.rebuffering`; initial loads and seeks excluded). Resume only when buffered-ahead ≥ 2 → 5 → 10 → 20 → 40 s (stall 1…5+), never above the user buffer setting; resets after 90 s without a stall or on new media. HUD shows "Buffering, resuming at N s · M s ready". Seeks: forward ≥ 5 s → `NEXT_SYNC` (no pre-roll decode, never lands behind the target), backward ≥ 15 s → `CLOSEST_SYNC`, shorter → `EXACT`. Buffer size/byte caps unchanged (heap/2 is the OOM guard).
+- Trade-offs: forward hops ≥ 5 s can overshoot by up to one GOP; a stall needs a larger buffer before resuming (intended). Byte-cap full or end of stream resumes immediately (Exo leaves BUFFERING when loading stops), so the target cannot deadlock.
+- Not built: disk read-ahead cache (SimpleCache fills only what Exo requests, so it does not extend read-ahead without a prefetcher; adds flash writes on the Shield). Open for a vote if wanted.
+- Unverified: not compiled locally (no Android SDK); not run on a Shield; real stall/seek latency unmeasured. Check with Diagnostics on: `buffer stall #n` and `seek latency` lines.

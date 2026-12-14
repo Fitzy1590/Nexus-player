@@ -28,6 +28,7 @@
 - [x] Pinch-to-zoom 100–300 %
 - [x] Caller handoff: result on completion/back (MX + VLC extras), caller start position, 10 s autosave
 - [ ] Device-verify Stremio/Nuvio read the result extras
+- [x] Adaptive stall recovery (2→40 s resume target, HUD line) + NEXT_SYNC forward seeks, 0.4.24 (SPEC §20); unit-tested, not device-tested
 
 ## Verification (2026-11-26)
 - `./gradlew assembleDebug testDebugUnitTest lintDebug --offline` → BUILD SUCCESSFUL; 18/18 unit tests pass; lint 0 errors.

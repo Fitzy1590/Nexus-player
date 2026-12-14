@@ -121,6 +121,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     var buffered by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
+    var stallTarget by remember { mutableLongStateOf(0L) }
     val root = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -166,6 +167,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
             duration = c.durationMs
             c.startSprites()
             playing = c.playing
+            stallTarget = c.stallResumeAheadMs
             if (overlay && panel == Panel.NONE && now - lastInput > OVERLAY_TIMEOUT_MS && c.playing) overlay = false
             delay(250)
         }
@@ -353,6 +355,11 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
 
         c.aiSubs.status?.takeIf { overlay || c.aiSubs.attention }?.let {
             Text(it, style = Hud.Mono.copy(fontSize = 12.sp, color = Hud.Muted), modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y))
+        }
+
+        if (stallTarget > 0) {
+            val ahead = ((buffered - position) / 1000).coerceAtLeast(0)
+            Text("Buffering, resuming at ${stallTarget / 1000} s  ·  $ahead s ready", style = Hud.Mono.copy(color = Hud.Amber), modifier = Modifier.align(Alignment.Center).glass().padding(16.dp))
         }
 
         c.notice?.let {
