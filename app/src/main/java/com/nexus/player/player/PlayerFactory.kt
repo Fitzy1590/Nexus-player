@@ -66,6 +66,7 @@ object PlayerFactory {
                 .setTargetBufferBytes(cacheBytes(ctx))
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
+            forwardMs.toLong(),
         )
     }
 

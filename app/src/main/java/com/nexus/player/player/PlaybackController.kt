@@ -103,6 +103,7 @@ class PlaybackController(
             DiagLog.log("player") { "state=$state" }
             if (state == Player.STATE_READY && retryAttempt > 0) { retryAttempt = 0; notice = null }
             if (state == Player.STATE_READY) logSeekLatency("ready")
+            if (state == Player.STATE_BUFFERING && governor.stall.stalling) DiagLog.log("buffer") { "stall #${governor.stall.stalls} resumeAhead=${governor.stall.targetMs}ms ahead=${player.bufferedPosition - player.currentPosition}ms" }
             if (state == Player.STATE_ENDED) onEnded()
         }
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -212,6 +213,8 @@ class PlaybackController(
 
     val positionMs: Long get() = player.currentPosition
     val bufferedMs: Long get() = player.bufferedPosition
+    /** Buffered-ahead target (ms) while recovering from a stall, else 0 (initial loads and seeks excluded). */
+    val stallResumeAheadMs: Long get() = if (governor.stall.stalling && player.playbackState == Player.STATE_BUFFERING) governor.stall.targetMs else 0L
     val playing: Boolean get() = player.isPlaying
     fun play() = player.play()
     fun pause() = player.pause()
@@ -360,7 +363,7 @@ class PlaybackController(
         val max = durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val t = targetMs.coerceIn(0L, max)
         val far = kotlin.math.abs(t - player.currentPosition) >= LONG_JUMP_MS
-        player.setSeekParameters(if (far) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
+        player.setSeekParameters(seekParams(t - player.currentPosition))
         DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
         seekStartedAt = android.os.SystemClock.elapsedRealtime()
         player.seekTo(t)
@@ -482,6 +485,14 @@ class PlaybackController(
 
     companion object {
         const val LONG_JUMP_MS = 15_000L
+        const val FWD_SNAP_MS = 5_000L
+
+        /** Forward hops ≥5 s land on the next keyframe (no pre-roll decode, never steps back); far backward jumps snap to the closest; short ones stay exact. */
+        fun seekParams(deltaMs: Long): SeekParameters = when {
+            deltaMs >= FWD_SNAP_MS -> SeekParameters.NEXT_SYNC
+            -deltaMs >= LONG_JUMP_MS -> SeekParameters.CLOSEST_SYNC
+            else -> SeekParameters.EXACT
+        }
         const val AUTOSAVE_MS = 10_000L
         const val SHORT_CLIP_MS = 60_000L
 

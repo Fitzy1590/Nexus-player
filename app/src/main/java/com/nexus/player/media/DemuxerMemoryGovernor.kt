@@ -14,8 +14,9 @@ import androidx.media3.exoplayer.analytics.PlayerId
  * [TRIM_FORWARD_MS] ahead and releases the back-buffer; already-buffered forward data drains as it plays.
  */
 @UnstableApi
-class DemuxerMemoryGovernor(inner: LoadControl) : LoadControl by inner {
+class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L) : LoadControl by inner {
     private val delegate = inner
+    val stall = StallPolicy(forwardCeilingMs)
     @Volatile private var criticalUntilMs = 0L
     val critical: Boolean get() = isCritical(System.currentTimeMillis())
 
@@ -35,12 +36,20 @@ class DemuxerMemoryGovernor(inner: LoadControl) : LoadControl by inner {
     // Kotlin `by` forwards only abstract members: Java default methods must be forwarded by hand, otherwise
     // LoadControl's deprecated no-arg fallbacks run (retainBackBufferFromKeyframe throws on media3 1.11).
     override fun retainBackBufferFromKeyframe(playerId: PlayerId): Boolean = delegate.retainBackBufferFromKeyframe(playerId)
-    override fun onPrepared(playerId: PlayerId) = delegate.onPrepared(playerId)
-    override fun onStopped(playerId: PlayerId) = delegate.onStopped(playerId)
+    override fun onPrepared(playerId: PlayerId) { stall.reset(); delegate.onPrepared(playerId) }
+    override fun onStopped(playerId: PlayerId) { stall.reset(); delegate.onStopped(playerId) }
     override fun onReleased(playerId: PlayerId) = delegate.onReleased(playerId)
     override fun onTracksSelected(loadParameters: LoadControl.Parameters, trackGroups: TrackGroupArray, trackSelections: Array<ExoTrackSelection>) =
         delegate.onTracksSelected(loadParameters, trackGroups, trackSelections)
-    override fun shouldStartPlayback(loadParameters: LoadControl.Parameters): Boolean = delegate.shouldStartPlayback(loadParameters)
+    /** After a stall (`rebuffering` is false for initial loads and seeks) wait until [StallPolicy.targetMs] is buffered. */
+    override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean {
+        val now = System.currentTimeMillis()
+        if (!p.rebuffering) { stall.onResume(now); return delegate.shouldStartPlayback(p) }
+        stall.onStallStart(now)
+        val ok = delegate.shouldStartPlayback(p) && p.bufferedDurationUs >= stall.targetMs * 1000L
+        if (ok) stall.onResume(now)
+        return ok
+    }
     override fun shouldContinuePreloading(playerId: PlayerId, timeline: Timeline, mediaPeriodId: MediaSource.MediaPeriodId, bufferedDurationUs: Long): Boolean =
         delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
 
