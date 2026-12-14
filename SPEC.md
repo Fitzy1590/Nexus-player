@@ -331,9 +331,9 @@ Status: **VOTED — A + B + H (2026-12-07).** Unlocked: external subtitles, audi
 - Nuvio sync API (endpoint, auth, schema): [UNKNOWN].
 
 ### 17.2 Vote
-- [ ] **A** Reaper only: 3-min delayed `WorkManager` flush on background; no remote sync
+- [x] **A** Reaper only: 3-min delayed `WorkManager` flush on background; no remote sync
 - [ ] **B** A + Nuvio push on pause/exit (needs API details from the owner)
 - [ ] **C** Change autosave 10 s → 3 s
 - [ ] **Hold** no new code
 
-Status: **PENDING VOTE.** No app code approved.
+Status: **VOTED — A (2026-12-14).** Unlocked: 3-min delayed WorkManager reaper (`media/MemoryReaper.kt`). B/C not approved. Research: Nuvio documents no API or return contract [UNKNOWN]; report-back stays the existing MX/VLC result extras (`position`, `duration`, `end_by`) — whether Nuvio reads them is unverified.
