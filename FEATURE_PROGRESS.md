@@ -294,3 +294,10 @@
 - [x] Tests added (`NexusThemeTest`): theme keys, default fallback, DataStore round trip, seek geometry/buffer state.
 - [ ] `./gradlew check` NOT run: this container cannot fetch AGP/Android SDK (Google Maven blocked), so none of this is compiled or tested locally. CI is the first compile. Not device-tested (Shield TV 2019): 4K frame pacing during a switch/seek, 300 ms fade, glass legibility over bright video, `tnum` digits in each font, font rendering on-device.
 - [x] Version bumped to 0.4.16 for release (theme engine, picker, seek bar).
+
+## Phase 32 — Video/audio quality review (2026-12-14, SPEC §19)
+- [x] Audit of upscaling (none in app; Shield system upscaler not app-triggerable), DSP, AFR, A/V sync, 30→60 fps, AI subtitles written to SPEC §19 with sources and UNCERTAIN markers
+- [x] `FrameRateMatcher`: loose 0.15 % tier bridges 24 ↔ 23.976 when no stricter mode exists; exact-error tiebreak; `FrameRateMatcherTest` (5 tests)
+- [x] `DiagLog` lines for `onDroppedVideoFrames` and `onAudioUnderrun`
+- [ ] Not compiled locally (no Android SDK); CI first compile. Not device-tested on Shield TV 2019
+- [ ] Vote §19.3 B–E (DSP quality pass, negative audio offset, AI subtitles, interpolation)
