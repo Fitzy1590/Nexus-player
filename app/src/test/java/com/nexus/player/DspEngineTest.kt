@@ -61,6 +61,16 @@ class DspEngineTest {
         assertEquals(0f, gainDb(p, 2000f, ch = 6, onlyCh = 0), 0.3f)  // FL untouched in vocal band
     }
 
+    @Test fun stereoVoiceBoostLeavesSideSignalUntouched() {
+        val e = DspEngine().apply { configure(sr, 2); params = DspParams(voiceBoostDb = 12f) }
+        val frames = sr
+        // Pure side signal (L = -R) at 2 kHz: mid is zero, so the dialogue peak must not change it.
+        val buf = FloatArray(frames * 2) { i -> val v = 0.05f * sin(2 * PI * 2000 * (i / 2) / sr).toFloat(); if (i % 2 == 0) v else -v }
+        val ref = buf.copyOf()
+        e.process(buf, frames, 2)
+        for (i in frames until buf.size) assertEquals(ref[i], buf[i], 0.01f)
+    }
+
     @Test fun volume200PercentIsLimitedBelowCeiling() {
         val e = DspEngine().apply { configure(sr, 2); params = DspParams(volume = 2f) }
         val buf = FloatArray(sr * 2) { i -> 0.9f * sin(2 * PI * 440 * (i / 2) / sr).toFloat() }

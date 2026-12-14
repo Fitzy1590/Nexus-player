@@ -301,3 +301,4 @@
 - [x] `DiagLog` lines for `onDroppedVideoFrames` and `onAudioUnderrun`
 - [ ] Not compiled locally (no Android SDK); CI first compile. Not device-tested on Shield TV 2019
 - [ ] Vote §19.3 B–E (DSP quality pass, negative audio offset, AI subtitles, interpolation)
+- [x] Vote §19.3 B (partial): stereo dialogue/presence/mud on mid only, TDF2 biquads, TPDF dither (non-neutral DSP, 16-bit); new test `stereoVoiceBoostLeavesSideSignalUntouched`. Look-ahead limiter and click-free delay not built. Not compiled locally, not listened to on a Shield.

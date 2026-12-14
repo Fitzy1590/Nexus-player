@@ -365,10 +365,10 @@ Audit: HUD tokens were a fixed `Hud` object (Cinema Glass); no theme store; seek
 
 ### 19.3 Vote
 - [x] **A (requested in the thread; small, safe)** — AFR 24↔23.976 bridge tier + unit tests; diag log lines for dropped video frames and audio underruns (toggle-off by default) so frame drops can be measured on the Shield before any further frame-rate work.
-- [ ] **B** DSP quality pass: stereo Voice Boost on mid channel, 2 ms look-ahead limiter, transposed-DF2 biquads, TPDF dither on 16-bit out, click-free delay changes (audible; needs listening on-device)
+- [x] **B (chosen by owner 2026-12-14)** DSP quality pass. Built: stereo dialogue/presence/mud filters act on mid only; transposed-DF2 biquads; TPDF dither on 16-bit out when DSP is non-neutral. NOT built: 2 ms look-ahead limiter (adds latency and breaks the identity/delay tests; needs on-device listening first) and click-free delay changes.
 - [ ] **C** Negative audio offset (audio earlier) via dropped frames after seek (spike first)
 - [ ] **D** AI English subtitles (whisper.cpp tiny/base via NDK, opt-in prompt, download model on first use); needs NDK/CI work and a device benchmark first
 - [ ] **E** Frame interpolation spike (≤720p, opt-in); recommended **no**
 - [ ] **Hold**
 
-Status: **A built; B–E awaiting vote.** Not compiled locally (no Android SDK); CI is the first compile. Not device-tested.
+Status: **A + B (partial) built; C–E awaiting vote.** Not compiled locally (no Android SDK); CI is the first compile. Not device-tested.
