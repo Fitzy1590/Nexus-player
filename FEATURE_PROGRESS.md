@@ -280,3 +280,4 @@
 - [x] Seeking: 15 s back-buffer, CLOSEST_SYNC for ≥15 s jumps, SeekAccumulator (code + tests)
 - [x] HUD: Cinema Glass tokens, 44 dp targets, `snap()` transitions (`tv-ui.md`)
 - [ ] `./gradlew check --offline` in this container: FAILED at configuration, `Plugin com.android.application:8.13.2 was not found` (no AGP/Android SDK in the offline Gradle cache; Gradle 8.14.3 wrapper downloaded). Not a code failure; earlier online run: 86 tests pass.
+- [x] Version bumped to 0.4.15 for release (0.4.14 was never published; includes external subtitles, audio delay, memory reaper).
