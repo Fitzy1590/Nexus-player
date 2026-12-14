@@ -293,3 +293,4 @@
 - [x] Fonts bundled: Manrope, Plus Jakarta Sans (static 400/600 cut from variable), Chakra Petch (OFL, `THIRD_PARTY_LICENSES.md`).
 - [x] Tests added (`NexusThemeTest`): theme keys, default fallback, DataStore round trip, seek geometry/buffer state.
 - [ ] `./gradlew check` NOT run: this container cannot fetch AGP/Android SDK (Google Maven blocked), so none of this is compiled or tested locally. CI is the first compile. Not device-tested (Shield TV 2019): 4K frame pacing during a switch/seek, 300 ms fade, glass legibility over bright video, `tnum` digits in each font, font rendering on-device.
+- [x] Version bumped to 0.4.16 for release (theme engine, picker, seek bar).
