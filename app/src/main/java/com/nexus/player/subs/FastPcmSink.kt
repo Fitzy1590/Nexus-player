@@ -8,7 +8,6 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -23,11 +22,12 @@ class PcmBlock(val startMs: Long, val pcm: FloatArray) {
  * An [AudioSink] that never plays: it turns decoded 16-bit PCM into 16 kHz mono [PcmBlock]s and reports its
  * position as "everything written", so the owning ExoPlayer runs as fast as it can decode instead of in real time.
  * [handleBuffer] returns false once [maxPendingSamples] are queued (back-pressure), which also throttles downloading.
- * The wrapped DefaultAudioSink is never configured; it only satisfies the methods this class does not override.
+ * Kotlin interface delegation to a never-configured DefaultAudioSink satisfies the AudioSink methods this class does not override
+ * (ForwardingAudioSink cannot be used: its `configure` is final).
  */
 @UnstableApi
 class FastPcmSink(ctx: Context, private val maxPendingSamples: Int = 60 * Pcm16kConverter.TARGET_RATE) :
-    ForwardingAudioSink(DefaultAudioSink.Builder(ctx).build()) {
+    AudioSink by DefaultAudioSink.Builder(ctx).build() {
     private val queue = ConcurrentLinkedQueue<PcmBlock>()
     private val pending = AtomicInteger(0)
     private val conv = Pcm16kConverter()

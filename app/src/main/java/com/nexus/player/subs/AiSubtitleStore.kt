@@ -54,8 +54,8 @@ class AiSubtitleStore {
     }
 
     @Synchronized fun isCovered(posMs: Long): Boolean = ranges.any { posMs >= it[0] && posMs < it[1] }
-    @Synchronized val segmentCount: Int get() = segs.size
-    @Synchronized val isEmpty: Boolean get() = segs.isEmpty() && ranges.isEmpty()
+    val segmentCount: Int @Synchronized get() = segs.size
+    val isEmpty: Boolean @Synchronized get() = segs.isEmpty() && ranges.isEmpty()
 
     @Synchronized fun serialize(): String = buildString {
         append(HEADER).append('\n')
