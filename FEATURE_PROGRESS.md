@@ -281,3 +281,15 @@
 - [x] HUD: Cinema Glass tokens, 44 dp targets, `snap()` transitions (`tv-ui.md`)
 - [ ] `./gradlew check --offline` in this container: FAILED at configuration, `Plugin com.android.application:8.13.2 was not found` (no AGP/Android SDK in the offline Gradle cache; Gradle 8.14.3 wrapper downloaded). Not a code failure; earlier online run: 86 tests pass.
 - [x] Version bumped to 0.4.15 for release (0.4.14 was never published; includes external subtitles, audio delay, memory reaper).
+
+## Phase 31 — Theme engine, picker, seek bar (2026-12-14, SPEC §18)
+- [x] `ui/theme/NexusTheme.kt` (4 token sets, per-theme fonts) + `NexusThemeManager` (DataStore `ThemeStore`, snapshot state; one blocking read in `onCreate` so frame 1 is already themed). `Hud` colours/fonts/shape are now getters over the active theme, so a switch recomposes the HUD only: PlayerView/ExoPlayer are not touched or recreated.
+- [x] Themes: Minimalist Cinema (default; bare scrim, 2 dp line, amber badges, 300 ms fade-out, Manrope), Frosted Glassmorphism (65 % `#0F141E` layers + cyan→indigo edge light, pills, glowing handle, Plus Jakarta Sans), Tactical Obsidian HUD (`#0B0E14`, cyan `#00F2FE` progress, emerald `#10B981` buffer, JetBrains Mono), Cyberpunk Telemetry (void + magenta/cyan, Chakra Petch + JetBrains Mono, status cards from real values only).
+- [x] Android 11 fake glass: no `RenderEffect`/backdrop blur (API 31+, and nothing blurs a SurfaceView). Translucent fill + lighter top layer + gradient border; zero offscreen layers.
+- [x] Theme picker (Settings, top): 4 preview cards drawn with each theme's own tokens, D-pad Left/Right, focus = 1.05× + 3 dp `#00F2FE` ring + live preview, OK saves, leaving without OK restores the saved theme; touch tap saves.
+- [x] Seek bar (`NexusSeekBar`): elapsed / total, `−remaining left`, buffer chip `+m:ss ahead · to hh:mm:ss` (amber under 10 s ahead, "fully buffered" at the end), buffered span 0→edge with edge cap, position/buffer edge glide between 250 ms samples (draw-phase only, no recomposition), focus grows the line/handle.
+- [x] Atmos / Atmos Passthrough badge from the real `audio/eac3-joc` format; Dolby Vision, HDR, fps, bitrate, speech boost already real.
+- [x] Not shown (code cannot provide it): 120 s demuxer gauge (buffer is 3–30 min, default 10), speech DSP formant meters, libmpv stats (no libmpv on Android since 0.4.12). AFR is shown as the setting + display Hz only.
+- [x] Fonts bundled: Manrope, Plus Jakarta Sans (static 400/600 cut from variable), Chakra Petch (OFL, `THIRD_PARTY_LICENSES.md`).
+- [x] Tests added (`NexusThemeTest`): theme keys, default fallback, DataStore round trip, seek geometry/buffer state.
+- [ ] `./gradlew check` NOT run: this container cannot fetch AGP/Android SDK (Google Maven blocked), so none of this is compiled or tested locally. CI is the first compile. Not device-tested (Shield TV 2019): 4K frame pacing during a switch/seek, 300 ms fade, glass legibility over bright video, `tnum` digits in each font, font rendering on-device.

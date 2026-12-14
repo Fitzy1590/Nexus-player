@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
         DiagLog.enabled = Prefs(this).diagnostics
+        com.nexus.player.ui.theme.NexusThemeManager.init(this)
         IntentParser.parse(intent)?.let(::play)
         // Keep the caller's result current, so an exit that skips finish() (task removed, system finish) still reports progress.
         lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -47,37 +48,57 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import com.nexus.player.R
+import com.nexus.player.ui.theme.NexusThemeManager
 import androidx.tv.material3.Text
 
 object Hud {
+    private val T get() = NexusThemeManager.tokens
     val Obsidian = Color(0xFF0B0E14)
     val Panel = Color(0xCC121822)
     val Line = Color(0x2900F2FE)
-    val TextC = Color(0xFFE6EDF3)
-    val Muted = Color(0xFF8B98A9)
+    // Theme-driven (NexusThemeManager snapshot state): reads recompose the HUD on a theme switch.
+    val TextC get() = T.text
+    val Muted get() = T.muted
+    val Accent get() = T.accent
+    val Badge get() = T.badge
+    val Selected get() = T.selected
     val Mint = Color(0xFF10B981)
     val Amber = Color(0xFFF59E0B)
+    /** Focus ring: the same electric cyan in every theme (tv-ui rule). */
     val Cyan = Color(0xFF00F2FE)
     val Violet = Color(0xFF7C3AED)
-    /** Cinema Glass: 75 % obsidian + 12 % white hairline. Android has no backdrop blur over SurfaceView. */
-    val Glass = Color(0xBF0B0E14)
-    val GlassLine = Color(0x1FFFFFFF)
+    /** Theme panel fill + hairline. Android has no backdrop blur over SurfaceView, and API 30 has no RenderEffect. */
+    val Glass get() = T.fill
+    val GlassLine get() = T.text.copy(alpha = 0.14f)
 
     val InterFamily = FontFamily(Font(R.font.inter_400), Font(R.font.inter_600, FontWeight.SemiBold))
     val OutfitFamily = FontFamily(Font(R.font.outfit_600, FontWeight.SemiBold))
     val MonoFamily = FontFamily(Font(R.font.jetbrains_mono_400), Font(R.font.jetbrains_mono_600, FontWeight.SemiBold))
-    val Ui = TextStyle(fontFamily = InterFamily, fontSize = 14.sp, color = TextC)
-    val Title = TextStyle(fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = TextC)
-    val Mono = TextStyle(fontFamily = MonoFamily, fontSize = 13.sp, color = Cyan)
-    val Label = Ui.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted, letterSpacing = 1.sp)
+    val Ui get() = TextStyle(fontFamily = T.ui, fontSize = 14.sp, color = T.text)
+    val Title get() = TextStyle(fontFamily = T.ui, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = T.text)
+    val Mono get() = TextStyle(fontFamily = T.num, fontSize = 13.sp, color = T.accent, fontFeatureSettings = "tnum")
+    /** Timecodes and counters: the theme's number face with fixed-width digits so they do not jitter. */
+    val Num get() = TextStyle(fontFamily = T.num, fontSize = 14.sp, color = T.text, fontFeatureSettings = "tnum")
+    val Label get() = Ui.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted, letterSpacing = 1.sp)
 
-    val Shape = RoundedCornerShape(6.dp)
+    val Shape get() = if (T.pill) RoundedCornerShape(50) else RoundedCornerShape(minOf(T.corner, 8.dp))
     const val FOCUS_SCALE = 1.05f
 }
 
-fun Modifier.glass(): Modifier = this
-    .background(Hud.Glass, RoundedCornerShape(10.dp))
-    .border(1.dp, Hud.GlassLine, RoundedCornerShape(10.dp))
+fun Modifier.glass(): Modifier {
+    val t = NexusThemeManager.tokens
+    val shape = RoundedCornerShape(t.corner)
+    val fillBrush = Brush.verticalGradient(listOf(t.fillTop, t.fill))
+    val m = this.background(fillBrush, shape)
+    // Gradient edge light stands in for blur: cyan→indigo (glass), magenta→cyan (cyber).
+    return if (t.edgeWidth > 0.dp) m.border(t.edgeWidth, Brush.linearGradient(listOf(t.edgeA, t.edgeB)), shape) else m
+}
+
+/** Bottom transport surface: Minimal Cinema is a bare gradient scrim, the other themes a glass card. */
+fun Modifier.transportSurface(): Modifier {
+    val t = NexusThemeManager.tokens
+    return if (t.scrim) this.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))) else glass()
+}
 
 /** Compose TV button: 1.05× focus scale, 3 dp cyan focus border, ≥44 dp target; selected = violet. Optional leading icon. */
 @Composable
@@ -100,11 +121,11 @@ fun HudButton(
         scale = ButtonDefaults.scale(focusedScale = Hud.FOCUS_SCALE),
         glow = ButtonDefaults.glow(),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) Hud.Violet else Hud.GlassLine), shape = Hud.Shape),
+            border = Border(BorderStroke(1.dp, if (selected) Hud.Selected else Hud.GlassLine), shape = Hud.Shape),
             focusedBorder = Border(BorderStroke(3.dp, Hud.Cyan), shape = Hud.Shape),
         ),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) Hud.Violet.copy(alpha = 0.22f) else Color.Transparent,
+            containerColor = if (selected) Hud.Selected.copy(alpha = 0.22f) else Color.Transparent,
             contentColor = Hud.TextC,
             focusedContainerColor = Color(0x1A00F2FE),
             focusedContentColor = Hud.Cyan,
