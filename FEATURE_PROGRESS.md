@@ -314,3 +314,6 @@
 - [x] Version bumped to 0.4.20 for release (seek bar legibility, picker, Settings layout; 0.4.19 shipped AFR/DSP).
 - [x] Vote §19.3 D built (not merged/released, owner decision pending): whisper.cpp vendored under `app/src/main/cpp`, `subs/` package (model store, fast PCM sink, decode session, controller), prompt + Subtitles-panel button + Settings row, RTF readout and auto-stop; unit tests `subs/AiSubsTest`. Native code compiled on an x86 host only; the Android NDK build, Kotlin, and everything on-device are untested until CI/Shield.
 - [x] Version bumped to 0.4.21 for release (AI English subtitles, opt-in).
+
+## Phase 33 — MX-style single seek bar (2026-12-14)
+- [x] Seek bar is one continuous track (MX Player style): remaining dim, buffered-ahead extends from the playhead in the same bar (buffer colour), played in accent on top, taller tick at the buffer edge; `+m:ss ahead · to hh:mm:ss` label stays tied to the edge. Replaces the two-lane design of Phase 32. Theme cards use the same renderer. No version bump (release owned by the quality thread). Not device-tested.

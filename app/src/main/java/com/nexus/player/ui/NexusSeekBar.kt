@@ -82,9 +82,9 @@ internal object SeekMath {
 
 /**
  * Draws one themed bar into the current [DrawScope]; shared by the live seek bar and the theme-card previews.
- * Two lanes so the three states never blend: the main track (played = accent over remaining = dim track) and, just
- * below it, a slim buffer lane (0→edge faint, playhead→edge full) ending in an edge marker. [cy] is the main
- * track's centre; the buffer lane sits below it. [u] scales dp sizes, [focus] is 0..1.
+ * One continuous track, MX Player style: remaining (dim) -> buffered-ahead extends out of the same bar from the
+ * playhead to the buffer edge (buffer colour) -> played (accent) on top, with a taller tick at the edge. [cy] is the
+ * track's centre; [u] scales dp sizes, [focus] is 0..1.
  */
 internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Float, p: Float, b: Float, focus: Float, u: Float) {
     val h = (t.trackRest.toPx() + (t.trackFocus.toPx() - t.trackRest.toPx()) * focus) * u
@@ -92,8 +92,8 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
     val top = cy - h / 2
     val px = x0 + w * p
     val bx = x0 + w * b
-    // Main lane: remaining, then played.
     drawRoundRect(t.track, Offset(x0, top), Size(w, h), r)
+    if (b > p) drawRoundRect(t.buffer.copy(alpha = 0.7f), Offset(px, top), Size(bx - px, h), r)
     if (p > 0f) {
         val end = px.coerceAtLeast(x0 + 1f)
         drawRoundRect(
@@ -101,22 +101,10 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
             Offset(x0, top), Size(px - x0, h), r,
         )
     }
-    // Buffer lane.
-    val lh = maxOf(3f * density * u, h * 0.5f)
-    val ly = cy + h / 2 + 3f * density * u
-    val lr = CornerRadius(lh / 2)
-    drawRoundRect(t.track.copy(alpha = t.track.alpha * 0.5f), Offset(x0, ly), Size(w, lh), lr)
-    if (b > 0f) drawRoundRect(t.buffer.copy(alpha = 0.35f), Offset(x0, ly), Size(bx - x0, lh), lr)
-    if (b > p) drawRoundRect(t.buffer, Offset(px, ly), Size(bx - px, lh), lr)
-    // Edge marker: tick through the lane + upward triangle under it, where the buffered data ends.
-    if (b > 0f && b < 1f) {
+    // Edge tick: where the buffered data ends, a little taller than the bar.
+    if (b > p && b < 1f) {
         val tw = 3f * density * u
-        drawRoundRect(t.buffer, Offset(bx - tw / 2, ly - lh * 0.4f), Size(tw, lh * 1.8f), CornerRadius(tw / 2))
-        val tri = Path().apply {
-            val a = 5f * density * u
-            moveTo(bx, ly + lh * 1.4f); lineTo(bx - a, ly + lh * 1.4f + a * 1.3f); lineTo(bx + a, ly + lh * 1.4f + a * 1.3f); close()
-        }
-        drawPath(tri, t.buffer)
+        drawRoundRect(t.buffer, Offset(bx - tw / 2, cy - h * 0.9f), Size(tw, h * 1.8f), CornerRadius(tw / 2))
     }
     // Handle.
     when (t.handle) {
@@ -174,7 +162,7 @@ internal fun NexusSeekBar(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(40.dp)
                 .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Cyan else Color.Transparent, Hud.Shape)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent {
@@ -195,7 +183,7 @@ internal fun NexusSeekBar(
                 },
         ) {
             val inset = INSET_DP.dp.toPx()
-            drawNexusBar(t, inset, size.width - 2 * inset, size.height * 0.34f, posA.value, bufA.value, focusA.value, 1f)
+            drawNexusBar(t, inset, size.width - 2 * inset, size.height * 0.5f, posA.value, bufA.value, focusA.value, 1f)
         }
         // Buffer label rides under the edge marker; it moves with the animated edge (layout phase only).
         if (dur > 0) Box(
