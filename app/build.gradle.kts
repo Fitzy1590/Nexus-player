@@ -9,7 +9,7 @@ plugins {
 
 // Single source of truth for the version. versionCode is derived (X.Y.Z → X*10000 + Y*100 + Z) so every
 // release automatically increases it; Android refuses updates whose versionCode isn't higher.
-val appVersion = "0.4.15"
+val appVersion = "0.4.16"
 val appVersionCode = appVersion.split('.').map(String::toInt).let { (x, y, z) -> x * 10_000 + y * 100 + z }
 
 // Release signing: keystore.properties (gitignored) or NEXUS_* env vars. Absent → unsigned release APK.
@@ -73,6 +73,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
 
+    implementation("androidx.datastore:datastore-preferences:1.1.7") // NexusThemeManager
     implementation("androidx.work:work-runtime:2.10.0") // MemoryReaper (SPEC §17)
 
     val room = "2.8.4"

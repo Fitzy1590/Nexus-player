@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -63,7 +66,14 @@ import com.nexus.player.player.PlaybackController
 import com.nexus.player.player.PlayerFactory
 import com.nexus.player.player.Prefs
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import com.nexus.player.ui.theme.NexusThemeManager
+import com.nexus.player.ui.theme.ThemeId
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -309,6 +319,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
         )
 
         if (stats) StatsPanel(c, position, buffered, Modifier.align(Alignment.TopStart).padding(16.dp))
+        else if (overlay && NexusThemeManager.current == ThemeId.CYBER_TELEMETRY) TelemetryCards(c, position, buffered, Modifier.align(Alignment.TopStart).padding(16.dp))
         else if (overlay) Row(Modifier.align(Alignment.TopStart).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             formatBadges(c).forEach { (t, color) -> Pill(t, color) }
         }
@@ -393,9 +404,10 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
             }
         }
 
-        if (overlay) {
+        // Minimal Cinema fades the controls out over 300 ms; other themes keep the 0 ms snap (tv-ui rule).
+        AnimatedVisibility(overlay, Modifier.align(Alignment.BottomCenter), enter = EnterTransition.None, exit = NexusThemeManager.tokens.fadeOutMs.let { if (it > 0) fadeOut(tween(it)) else ExitTransition.None }) {
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y),
+                Modifier.fillMaxWidth().padding(horizontal = TV_SAFE_X, vertical = TV_SAFE_Y),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (panel != Panel.NONE && panel != Panel.SOUND) {
@@ -413,19 +425,14 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth().glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SeekBar(
-                        pos = pending ?: position, buf = buffered, dur = duration,
+                Column(Modifier.fillMaxWidth().transportSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NexusSeekBar(
+                        pos = pending ?: position, buf = buffered, dur = duration, scrubbing = pending != null,
                         onNudge = { dir, repeat -> queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(repeat)) },
                         onScrub = ::scrub,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tc(pending ?: position), style = Hud.Mono.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (pending != null) Hud.Amber else Hud.TextC))
-                        Text(" / ${tc(duration)}", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Muted))
-                        Text("   +${aheadLabel(buffered - (pending ?: position))} ahead", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Mint))
-                        Text("   −${tc((duration - (pending ?: position)).coerceAtLeast(0))} left", style = Hud.Mono.copy(fontSize = 15.sp, color = Hud.Mint))
-                        Spacer(Modifier.weight(1f))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                             item { HudButton({ queueSeek(-c.stepMs) }, icon = HudIcons.Back, label = "${c.prefs.seekStepSec}s") }
                             item {
                                 HudButton(
@@ -450,56 +457,11 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     }
 }
 
-/** Focusable + touch seek bar: D-pad Left/Right steps (hold accelerates); tap jumps; drag scrubs, commits on release. */
-@Composable
-private fun SeekBar(pos: Long, buf: Long, dur: Long, onNudge: (Int, Int) -> Unit, onScrub: (Long, Boolean) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    var dragX by remember { mutableFloatStateOf(0f) }
-    val d = dur.coerceAtLeast(1).toFloat()
-    fun at(x: Float, w: Int) = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f).let { (it * d).toLong() }
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Cyan else Color.Transparent, Hud.Shape)
-            .onFocusChanged { focused = it.isFocused }
-            .onKeyEvent {
-                if (it.type != KeyEventType.KeyDown || dur <= 0) return@onKeyEvent false
-                when (it.key) {
-                    Key.DirectionLeft -> { onNudge(-1, it.nativeKeyEvent.repeatCount); true }
-                    Key.DirectionRight -> { onNudge(1, it.nativeKeyEvent.repeatCount); true }
-                    else -> false
-                }
-            }
-            .focusable()
-            .pointerInput(dur) { detectTapGestures { if (dur > 0) onScrub(at(it.x, size.width), true) } }
-            .pointerInput(dur) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragX = it.x },
-                    onDragEnd = { if (dur > 0) onScrub(at(dragX, size.width), true) },
-                ) { change, _ -> dragX = change.position.x; if (dur > 0) onScrub(at(dragX, size.width), false) }
-            }
-            .padding(horizontal = 8.dp),
-    ) {
-        val y = size.height / 2
-        val h = 6.dp.toPx()
-        fun bar(frac: Float, color: Color) = drawRoundRect(
-            color, Offset(0f, y - h / 2), Size(size.width * frac.coerceIn(0f, 1f), h), CornerRadius(h / 2),
-        )
-        bar(1f, Color(0x14FFFFFF))
-        // Buffered-ahead: mint segment from the playhead to the buffered edge.
-        val p0 = (pos / d).coerceIn(0f, 1f)
-        val b0 = (buf / d).coerceIn(p0, 1f)
-        drawRoundRect(Hud.Mint.copy(alpha = 0.55f), Offset(size.width * p0, y - h / 2), Size(size.width * (b0 - p0), h), CornerRadius(h / 2))
-        bar(pos / d, Hud.Cyan)
-        drawCircle(if (focused) Hud.Cyan else Hud.TextC, radius = if (focused) 8.dp.toPx() else 6.dp.toPx(),
-            center = Offset(size.width * (pos / d).coerceIn(0f, 1f), y))
-    }
-}
-
 @Composable
 private fun Pill(text: String, color: Color) {
-    Text(text, style = Hud.Mono.copy(color = color), modifier = Modifier.glass().padding(horizontal = 8.dp, vertical = 4.dp))
+    // Minimal Cinema: every status badge is the same subtle warm amber.
+    val shown = if (NexusThemeManager.current == ThemeId.MINIMAL_CINEMA) Hud.Badge else color
+    Text(text, style = Hud.Mono.copy(color = shown), modifier = Modifier.glass().padding(horizontal = 8.dp, vertical = 4.dp))
 }
 
 @UnstableApi
@@ -659,7 +621,8 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> 
     var afr by remember { mutableStateOf(prefs.afr) }
     var diag by remember { mutableStateOf(DiagLog.enabled) }
     var explain by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemePicker()
         HudButton({ explain = !explain }, selected = explain, label = "? Explain settings")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Seek step", style = Hud.Ui, modifier = Modifier.width(112.dp))
@@ -738,6 +701,7 @@ private fun EqBars(db: List<Float>, active: Boolean) {
 private fun formatBadges(c: PlaybackController): List<Pair<String, Color>> {
     val v = c.player.videoFormat ?: return emptyList()
     return listOfNotNull(
+        c.player.audioFormat?.takeIf { it.sampleMimeType == "audio/eac3-joc" }?.let { (if (c.passthrough) "Atmos Passthrough" else "Atmos") to Hud.Mint },
         resolutionLabel(v.width, v.height, v.colorInfo?.colorTransfer, v.sampleMimeType)?.let { it to Hud.TextC },
         v.frameRate.takeIf { it > 0f }?.let { "${fmt3(it)} fps" to Hud.Mint },
         v.bitrate.takeIf { it > 0 }?.let { "${fmt1(it / 1e6f)} Mbps" to Hud.Amber },

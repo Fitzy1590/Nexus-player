@@ -337,3 +337,7 @@ Status: **VOTED — A + B + H (2026-12-07).** Unlocked: external subtitles, audi
 - [ ] **Hold** no new code
 
 Status: **VOTED — A (2026-12-14).** Unlocked: 3-min delayed WorkManager reaper (`media/MemoryReaper.kt`). B/C not approved. Research: Nuvio documents no API or return contract [UNKNOWN]; report-back stays the existing MX/VLC result extras (`position`, `duration`, `end_by`) — whether Nuvio reads them is unverified.
+
+## 18. Theme engine, theme picker, seek bar (owner request, 2026-12-14)
+Audit: HUD tokens were a fixed `Hud` object (Cinema Glass); no theme store; seek bar already drew a buffered-ahead segment. Target Shield TV 2019 = Android 11 (API 30), `minSdk` 26: no `RenderEffect`/backdrop blur, and none over a SurfaceView anyway.
+- [x] **A (requested in the thread, no separate vote card)** — `NexusThemeManager` (DataStore) + 4 themes (`theme-minimal-cinema` default, `theme-glassmorphism`, `theme-obsidian-hud`, `theme-cyber-telemetry`); D-pad card picker in Settings with live preview on focus; redesigned seek bar (progress, remaining, buffered-ahead + buffered-to). Glass is faked with translucent layers + gradient edge light. Cyber telemetry shows only values the engine reports (no 120 s gauge, no formant meters: not in the code).
