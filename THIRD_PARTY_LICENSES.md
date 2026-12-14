@@ -417,3 +417,6 @@ Generated from `cargo metadata` (crate-declared SPDX expressions, not licence te
 
 ## Android bundled fonts added 2026-12-14 (SIL Open Font License 1.1)
 - Manrope, Plus Jakarta Sans (static 400/600 instances cut from the variable fonts with fontTools), Chakra Petch — from github.com/google/fonts `ofl/`; used by the theme engine (`res/font`). Inter, Outfit, JetBrains Mono were already bundled.
+
+## whisper.cpp / ggml (AI subtitles)
+Vendored in `app/src/main/cpp/whisper` (v1.9.6, commit 96ec4d9). MIT licence, copyright the ggml authors; licence text in `app/src/main/cpp/whisper/LICENSE`. Whisper model weights (downloaded at runtime, not shipped) are MIT licensed by OpenAI.

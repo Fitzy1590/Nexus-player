@@ -21,6 +21,7 @@ object Explainers {
         "tunneled" to "Hands decoding and audio sync to the TV hardware. Can reduce stutter on some boxes, but it bypasses all sound processing, so it stays off while any DSP is on. Applies next playback.",
         "passthrough" to "Auto sends Dolby/DTS bitstreams untouched to your receiver (no DSP). Off decodes to PCM so Voice Boost, Clarity and EQ work. Applies next playback.",
         "resume" to "Auto continues from where you stopped; Ask shows a prompt. AFR switches the TV to the video's frame rate for smoother motion.",
+        "aisubs" to "Off by default. When a file has no subtitle track, offers to write English subtitles on this device (a one-time 75 MB Tiny or 142 MB Base model download, then it works offline). It transcribes ahead of the picture on a background thread, shows its speed (under 1.00× keeps up), and stops itself if it falls behind. English speech only. Costs extra data on streams, as the audio is read a second time.",
         "diag" to "Logs seeks, buffering and errors on demand (secrets are redacted). Export Diagnostic Package saves one .txt to share for troubleshooting.",
     )
 }

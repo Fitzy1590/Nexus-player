@@ -69,7 +69,7 @@ object PlayerFactory {
         )
     }
 
-    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false)): ExoPlayer {
+    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false), fastSink: AudioSink? = null): ExoPlayer {
 
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
         // OkHttp: pooled keep-alive connections + HTTP/2, so seek range-requests skip TCP/TLS setup.
@@ -83,7 +83,7 @@ object PlayerFactory {
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = PcmOnlySink(DefaultAudioSink.Builder(context)
+            ): AudioSink = fastSink ?: PcmOnlySink(DefaultAudioSink.Builder(context)
                 .setAudioProcessors(arrayOf(NexusAudioProcessor(dsp)))
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
@@ -106,9 +106,9 @@ object PlayerFactory {
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                true,
+                fastSink == null, // the silent AI-subtitle decoder must not take audio focus from playback
             )
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(fastSink == null)
             .build()
     }
 }
