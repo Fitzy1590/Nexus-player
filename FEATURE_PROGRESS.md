@@ -319,3 +319,4 @@
 ## Phase 33 — MX-style single seek bar (2026-12-14)
 - [x] Seek bar is one continuous track (MX Player style): remaining dim, buffered-ahead extends from the playhead in the same bar (buffer colour), played in accent on top, taller tick at the buffer edge; `+m:ss ahead · to hh:mm:ss` label stays tied to the edge. Replaces the two-lane design of Phase 32. Theme cards use the same renderer. No version bump (release owned by the quality thread). Not device-tested.
 - [x] Version bumped to 0.4.22 for release (audio low-end fix + seek bar PR 44).
+- [x] App icon: adaptive launcher icon (Glass Play) + TV banner, replaces placeholder; untested on device
