@@ -311,3 +311,4 @@
 - [x] Vote §19.3 B (partial): stereo dialogue/presence/mud on mid only, TDF2 biquads, TPDF dither (non-neutral DSP, 16-bit); new test `stereoVoiceBoostLeavesSideSignalUntouched`. Look-ahead limiter and click-free delay not built. Not compiled locally, not listened to on a Shield.
 - [x] Version bumped to 0.4.18 for release (AFR bridge, DSP quality pass; 0.4.17 reserved for PR 40).
 - [x] Version bumped to 0.4.19 for release (supersedes unpublished 0.4.18: AFR bridge, DSP quality pass, drop diagnostics).
+- [x] Version bumped to 0.4.20 for release (seek bar legibility, picker, Settings layout; 0.4.19 shipped AFR/DSP).
