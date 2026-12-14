@@ -295,6 +295,13 @@
 - [ ] `./gradlew check` NOT run: this container cannot fetch AGP/Android SDK (Google Maven blocked), so none of this is compiled or tested locally. CI is the first compile. Not device-tested (Shield TV 2019): 4K frame pacing during a switch/seek, 300 ms fade, glass legibility over bright video, `tnum` digits in each font, font rendering on-device.
 - [x] Version bumped to 0.4.16 for release (theme engine, picker, seek bar).
 
+## Phase 32 — Seek bar legibility + settings layout fix (2026-12-14, device feedback on 0.4.16)
+- [x] Seek bar redone as two lanes: main track (played = theme accent, remaining = dim track, 4–8 dp) and a buffer lane beneath (0→edge faint, playhead→edge full) ending in an edge marker (tick + triangle). The `+m:ss ahead · to hh:mm:ss` label rides under the marker and moves with the animated edge. Times moved above the bar (elapsed / total left, `−remaining left` right). Fills grow in on first show, then glide; handle/line grow on focus. Minimal buffer colour is now amber (was sand) so played (white) and buffered are distinct.
+- [x] Theme cards draw the same renderer (two lanes, marker, label stub), so the picker shows the real bar of each theme; the live bar and picker already read the active theme token.
+- [x] Fix: with Settings open on a phone the panel took all the height and squeezed the transport row/bar (screenshots). Panel is now `weight(1f, fill=false)`, so the transport is measured first and the panel scrolls.
+- [x] Minimal panels 85 % black (were 60 %, unreadable over video); "ACTIVE" is a badge on the card, not beside the title.
+- [x] Version 0.4.19 (after 0.4.18 from main). [ ] Not device-tested: bar legibility on Shield, entrance animation.
+
 ## Phase 32 — Video/audio quality review (2026-12-14, SPEC §19)
 - [x] Audit of upscaling (none in app; Shield system upscaler not app-triggerable), DSP, AFR, A/V sync, 30→60 fps, AI subtitles written to SPEC §19 with sources and UNCERTAIN markers
 - [x] `FrameRateMatcher`: loose 0.15 % tier bridges 24 ↔ 23.976 when no stricter mode exists; exact-error tiebreak; `FrameRateMatcherTest` (5 tests)
@@ -304,3 +311,4 @@
 - [x] Vote §19.3 B (partial): stereo dialogue/presence/mud on mid only, TDF2 biquads, TPDF dither (non-neutral DSP, 16-bit); new test `stereoVoiceBoostLeavesSideSignalUntouched`. Look-ahead limiter and click-free delay not built. Not compiled locally, not listened to on a Shield.
 - [x] Version bumped to 0.4.18 for release (AFR bridge, DSP quality pass; 0.4.17 reserved for PR 40).
 - [x] Version bumped to 0.4.19 for release (supersedes unpublished 0.4.18: AFR bridge, DSP quality pass, drop diagnostics).
+- [x] Version bumped to 0.4.20 for release (seek bar legibility, picker, Settings layout; 0.4.19 shipped AFR/DSP).

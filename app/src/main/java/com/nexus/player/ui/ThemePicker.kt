@@ -3,6 +3,7 @@ package com.nexus.player.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +42,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -93,12 +95,17 @@ private fun ThemeCard(id: ThemeId, selected: Boolean, modifier: Modifier) {
                     if (focused) 3.dp else 1.dp,
                     if (focused) Hud.Cyan else if (selected) Hud.Selected else Hud.GlassLine, shape,
                 ),
-        ) { ThemePreview(p, Modifier.matchParentSize()) }
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(id.label, style = TextStyle(fontFamily = p.ui, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Hud.TextC), maxLines = 1)
-            Spacer(Modifier.weight(1f))
-            if (selected) Text("ACTIVE", style = Hud.Label.copy(color = Hud.Selected, fontSize = 11.sp))
+        ) {
+            ThemePreview(p, Modifier.matchParentSize())
+            if (selected) Text(
+                "ACTIVE", style = Hud.Label.copy(color = Hud.TextC, fontSize = 11.sp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Hud.Selected.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
+        Text(
+            id.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp),
+            style = TextStyle(fontFamily = p.ui, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Hud.TextC),
+        )
     }
 }
 
@@ -110,7 +117,7 @@ private fun ThemePreview(t: NexusTokens, modifier: Modifier) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF24384D), Color(0xFF0A0F18))))
         drawCircle(Color(0x33FFB86B), 46f * u, Offset(size.width * 0.72f, size.height * 0.30f))
         val pad = 18f * u
-        val barH = 62f * u
+        val barH = 78f * u
         val top = size.height - barH - pad
         if (t.scrim) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)), size.height * 0.45f, size.height))
@@ -125,11 +132,11 @@ private fun ThemePreview(t: NexusTokens, modifier: Modifier) {
         // Status badge (top-left).
         drawRoundRect(t.badge.copy(alpha = 0.85f), Offset(pad, pad), Size(54f * u, 12f * u), CornerRadius(6f * u))
         if (t.id == ThemeId.CYBER_TELEMETRY) drawRoundRect(t.buffer.copy(alpha = 0.85f), Offset(pad + 62f * u, pad), Size(54f * u, 12f * u), CornerRadius(2f * u))
-        // The real bar renderer, scaled so a 220 dp card shows true dp sizes (×1.6 to read on a small card).
-        drawNexusBar(t, pad * 2, size.width - pad * 4, top + barH * 0.36f, 0.38f, 0.66f, 0f, size.width / (density * 220f) * 1.6f)
-        // Timecode stubs.
-        drawRoundRect(t.text.copy(alpha = 0.9f), Offset(pad * 2, top + barH * 0.66f), Size(60f * u, 8f * u), CornerRadius(4f * u))
-        drawRoundRect(t.buffer.copy(alpha = 0.9f), Offset(size.width / 2 - 38f * u, top + barH * 0.66f), Size(76f * u, 8f * u), CornerRadius(4f * u))
-        drawRoundRect(t.text.copy(alpha = 0.6f), Offset(size.width - pad * 2 - 50f * u, top + barH * 0.66f), Size(50f * u, 8f * u), CornerRadius(4f * u))
+        // Times above, the real bar renderer in the middle (scaled so a 220 dp card shows true dp sizes, x1.6 to read
+        // on a small card), buffer label under the edge marker.
+        drawRoundRect(t.text.copy(alpha = 0.9f), Offset(pad * 2, top + barH * 0.10f), Size(54f * u, 8f * u), CornerRadius(4f * u))
+        drawRoundRect(t.text.copy(alpha = 0.6f), Offset(size.width - pad * 2 - 44f * u, top + barH * 0.10f), Size(44f * u, 8f * u), CornerRadius(4f * u))
+        drawNexusBar(t, pad * 2, size.width - pad * 4, top + barH * 0.42f, 0.38f, 0.66f, 0f, size.width / (density * 220f) * 1.6f)
+        drawRoundRect(t.buffer.copy(alpha = 0.9f), Offset(pad * 2 + (size.width - pad * 4) * 0.66f - 38f * u, top + barH * 0.82f), Size(76f * u, 8f * u), CornerRadius(4f * u))
     }
 }

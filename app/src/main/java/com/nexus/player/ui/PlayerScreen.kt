@@ -411,7 +411,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (panel != Panel.NONE && panel != Panel.SOUND) {
-                    Box(Modifier.fillMaxWidth().glass().padding(16.dp)) {
+                    Box(Modifier.weight(1f, fill = false).fillMaxWidth().glass().padding(16.dp)) {
                         when (panel) {
                             Panel.SOUND -> Unit
                             Panel.AUDIO -> TrackPanel(c, C.TRACK_TYPE_AUDIO)
