@@ -320,3 +320,20 @@ Status: **VOTED — 1A + 2A + 3A + 4B (2026-12-02).** No app code approved: spee
 - [ ] **Hold** no new code
 
 Status: **VOTED — A + B + H (2026-12-07).** Unlocked: external subtitles, audio delay, Rust CI snippet (workflow file stays user-applied). C–G not approved.
+
+## 17. Nuvio Progress Sync & Delayed Cache Reaper (Phase 1 audit, 2026-12-14)
+
+### 17.1 Audit vs request (static read; nothing run)
+- Room resume exists and autosaves every 10 s (`AUTOSAVE_MS`), not 3 s. [ESTABLISHED: PlaybackController.kt:463]
+- No Nuvio API client, no WorkManager dependency, no `NexusMemoryReaperWorker`. Nuvio appears only as a launching app. [ESTABLISHED: grep]
+- Memory: `DemuxerMemoryGovernor.onTrimMemory` exists; no time-based flush after backgrounding. [ESTABLISHED]
+- Request text names libmpv fallback, 120 s buffer, Space Grotesk: contradicted by code (libmpv removed 0.4.12; default buffer 10 min; fonts Outfit/Inter/JetBrains Mono). Not changed. [ESTABLISHED]
+- Nuvio sync API (endpoint, auth, schema): [UNKNOWN].
+
+### 17.2 Vote
+- [x] **A** Reaper only: 3-min delayed `WorkManager` flush on background; no remote sync
+- [ ] **B** A + Nuvio push on pause/exit (needs API details from the owner)
+- [ ] **C** Change autosave 10 s → 3 s
+- [ ] **Hold** no new code
+
+Status: **VOTED — A (2026-12-14).** Unlocked: 3-min delayed WorkManager reaper (`media/MemoryReaper.kt`). B/C not approved. Research: Nuvio documents no API or return contract [UNKNOWN]; report-back stays the existing MX/VLC result extras (`position`, `duration`, `end_by`) — whether Nuvio reads them is unverified.

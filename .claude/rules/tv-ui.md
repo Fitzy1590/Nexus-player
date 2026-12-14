@@ -1,3 +1,7 @@
+---
+paths:
+  - "app/src/**/ui/**"
+---
 # TV / UI Rules
 - Compose TV `androidx.tv:tv-material` 1.0.0. Focus: scale 1.05×, 3 dp border `#00F2FE`.
 - Transitions: `snap()` (0 ms) for tabs and overlays.

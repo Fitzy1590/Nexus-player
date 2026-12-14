@@ -1,3 +1,7 @@
+---
+paths:
+  - "app/src/**/audio/**"
+---
 # Audio DSP Rules
 - DSP runs as a Media3 `AudioProcessor` on PCM only; passthrough/bitstream and tunneled playback bypass it (`DspEngine.bypass`) → disable DSP UI, show `PASSTHROUGH`/`TUNNELED`. Settings: Passthrough Auto/Off (Off = PCM + DSP), Tunneled Off/On; both apply next playback.
 - Clarity 0–100 %: 80 Hz high-pass, 3.2 kHz presence (≤+6 dB) + 300 Hz mud cut (≤−3 dB), both centre ch when ≥3 ch, split-band de-esser (>5.5 kHz), gentle compressor when the preset has none; all 0 → transparent.

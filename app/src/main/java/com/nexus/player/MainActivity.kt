@@ -98,9 +98,23 @@ class MainActivity : ComponentActivity() {
         controller?.takeIf { it.request.external }?.let { setResult(RESULT_OK, it.resultIntent(completed)) }
     }
 
+    private var reapedRequest: StreamRequest? = null
+
+    override fun onStart() {
+        super.onStart()
+        com.nexus.player.media.MemoryReaper.cancel(this)
+        // Reaped while backgrounded: rebuild the player; Room resume restores the position.
+        reapedRequest?.let { reapedRequest = null; play(it) }
+    }
+
     override fun onStop() {
         super.onStop()
         controller?.let { it.pause(); it.save() }
+        com.nexus.player.media.MemoryReaper.onReap = {
+            controller?.let { reapedRequest = it.request; it.release() }
+            controller = null
+        }
+        com.nexus.player.media.MemoryReaper.schedule(this)
     }
 
     override fun onTrimMemory(level: Int) {
@@ -109,6 +123,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.nexus.player.media.MemoryReaper.onReap = null
         controller?.release()
         controller = null
         super.onDestroy()

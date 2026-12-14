@@ -272,3 +272,11 @@
 - [x] `assembleDebug testDebugUnitTest lintDebug` → BUILD SUCCESSFUL, 86 unit tests, 0 failures (Android SDK 36 installed in this container; Gradle online, not `--offline`).
 - [x] Vote 16.2 H: job snippet in `scripts/ci-rust-job.yml` (`cargo test --locked`, Windows-target `cargo check`). `.github/workflows/**` is deny-listed, so [ ] **User: append it under `jobs:` in `ci.yml`.**
 - [x] Version bumped to 0.4.14 for release (A, B).
+
+## Phase 30 — Governance audit (2026-12-14)
+- [x] Governance files already present; added `paths:` frontmatter to all `.claude/rules/*.md`, `nuvio-sync-reaper.md` (pending vote), SPEC §17 vote card
+- [ ] Nuvio progress sync to remote API (not in code; API [UNKNOWN])
+- [x] 3-min delayed WorkManager reaper (vote §17 A): `MemoryReaper` + `NexusMemoryReaperWorker`, scheduled in `onStop`, cancelled in `onStart`; releases player/buffers + `System.gc()` hint; Room rows untouched; player rebuilt from Room on return. Not compiled or tested locally (no Android SDK in container); no disk cache exists to clear; not device-tested
+- [x] Seeking: 15 s back-buffer, CLOSEST_SYNC for ≥15 s jumps, SeekAccumulator (code + tests)
+- [x] HUD: Cinema Glass tokens, 44 dp targets, `snap()` transitions (`tv-ui.md`)
+- [ ] `./gradlew check --offline` in this container: FAILED at configuration, `Plugin com.android.application:8.13.2 was not found` (no AGP/Android SDK in the offline Gradle cache; Gradle 8.14.3 wrapper downloaded). Not a code failure; earlier online run: 86 tests pass.

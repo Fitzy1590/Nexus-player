@@ -1,3 +1,8 @@
+---
+paths:
+  - "app/src/**/media/**"
+  - "src-tauri/src/media/**"
+---
 # Torrent Stream Rules (SPEC §11; pending vote)
 - Proxy binds `127.0.0.1` only, random port, per-session token in the path; reject requests whose `Host` is not the loopback address (DNS-rebinding guard). Never `0.0.0.0`.
 - HTTP `Range` required; serve 206. No `SEEK_SEQUENTIAL` flag exists: use sequential download plus raised piece priority/deadlines at the current read offset, and prefetch file head and tail (MKV cues / MP4 moov).

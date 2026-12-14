@@ -1,3 +1,8 @@
+---
+paths:
+  - "app/src/**/player/**"
+  - "app/src/**/intent/**"
+---
 # Player Core Rules
 - ExoPlayer (Media3) primary; libmpv fallback only on decoder failure or known-unsupported codec.
 - Buffer: continuous fill (min = max = 10 min default; Settings: 10/20/30 min), 15 s back-buffer, capped at heap/2 (≤768 MB) target bytes.

@@ -1,3 +1,7 @@
+---
+paths:
+  - "src-tauri/src/system/**"
+---
 # Hardware Profiler & Auto-Tuner Rules (`src-tauri/src/system/{profiler,auto_tuner}.rs`)
 - Profiler is read-only and returns a plain struct; tuner is a pure fn `Profile → MpvOptions` (unit-testable without hardware). Apply is a separate step.
 - Probes: CPU cores/threads + efficiency classes (`GetLogicalProcessorInformationEx`); X3D/CCD by L3 size per cache group (heuristic, flagged `inferred`); RAM (`GlobalMemoryStatusEx`); GPU + dedicated VRAM (DXGI); refresh rate (`EnumDisplaySettings`); decoders via D3D11 video device profile queries.
