@@ -48,10 +48,10 @@ class NexusTokens(
 
         private val minimal = NexusTokens(
             ThemeId.MINIMAL_CINEMA,
-            fill = Color(0x99000000), fillTop = Color(0x99000000), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
-            text = Color(0xFFF4F1EC), muted = Color(0xFFB0A89C), accent = Color(0xFFFFFFFF), buffer = Color(0xFFD9CDB8),
-            badge = Color(0xFFE8A33D), selected = Color(0xFFE8A33D), track = Color(0x33FFFFFF),
-            corner = 8.dp, pill = false, trackRest = 2.dp, trackFocus = 4.dp, handle = HandleStyle.DOT,
+            fill = Color(0xD9000000), fillTop = Color(0xD9000000), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
+            text = Color(0xFFF4F1EC), muted = Color(0xFFB0A89C), accent = Color(0xFFFFFFFF), buffer = Color(0xFFE8A33D),
+            badge = Color(0xFFE8A33D), selected = Color(0xFFE8A33D), track = Color(0x40FFFFFF),
+            corner = 8.dp, pill = false, trackRest = 4.dp, trackFocus = 6.dp, handle = HandleStyle.DOT,
             scrim = true, ui = manrope, num = manrope, fadeOutMs = 300,
         )
         private val glass = NexusTokens(

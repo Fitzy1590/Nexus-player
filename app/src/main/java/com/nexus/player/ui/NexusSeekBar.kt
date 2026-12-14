@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +33,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import kotlinx.coroutines.delay
 import com.nexus.player.ui.theme.HandleStyle
 import com.nexus.player.ui.theme.NexusThemeManager
 import com.nexus.player.ui.theme.NexusTokens
@@ -78,8 +82,9 @@ internal object SeekMath {
 
 /**
  * Draws one themed bar into the current [DrawScope]; shared by the live seek bar and the theme-card previews.
- * Layers back to front: track, everything buffered (faint), buffered-ahead of the playhead (strong) with an edge cap,
- * progress, handle. [u] scales dp-based sizes (1 = dp as px), [focus] 0..1.
+ * Two lanes so the three states never blend: the main track (played = accent over remaining = dim track) and, just
+ * below it, a slim buffer lane (0→edge faint, playhead→edge full) ending in an edge marker. [cy] is the main
+ * track's centre; the buffer lane sits below it. [u] scales dp sizes, [focus] is 0..1.
  */
 internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Float, p: Float, b: Float, focus: Float, u: Float) {
     val h = (t.trackRest.toPx() + (t.trackFocus.toPx() - t.trackRest.toPx()) * focus) * u
@@ -87,30 +92,45 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
     val top = cy - h / 2
     val px = x0 + w * p
     val bx = x0 + w * b
+    // Main lane: remaining, then played.
     drawRoundRect(t.track, Offset(x0, top), Size(w, h), r)
-    if (b > 0f) drawRoundRect(t.buffer.copy(alpha = 0.22f), Offset(x0, top), Size(bx - x0, h), r)
-    if (b > p) {
-        drawRoundRect(t.buffer.copy(alpha = 0.65f), Offset(px, top), Size(bx - px, h), r)
-        // Edge cap: where the buffered data ends.
-        drawRoundRect(t.buffer, Offset(bx - 1.5f * u, cy - h * 1.1f), Size(3f * u, h * 2.2f), CornerRadius(1.5f * u))
-    }
     if (p > 0f) {
-        val brush = if (t.handle == HandleStyle.DOT) null else Brush.horizontalGradient(listOf(t.accent.copy(alpha = 0.55f), t.accent), x0, px.coerceAtLeast(x0 + 1f))
-        if (brush != null) drawRoundRect(brush, Offset(x0, top), Size(px - x0, h), r)
-        else drawRoundRect(t.accent, Offset(x0, top), Size(px - x0, h), r)
+        val end = px.coerceAtLeast(x0 + 1f)
+        drawRoundRect(
+            if (t.handle == HandleStyle.DOT) SolidColor(t.accent) else Brush.horizontalGradient(listOf(t.accent.copy(alpha = 0.6f), t.accent), x0, end),
+            Offset(x0, top), Size(px - x0, h), r,
+        )
     }
+    // Buffer lane.
+    val lh = maxOf(3f * density * u, h * 0.5f)
+    val ly = cy + h / 2 + 3f * density * u
+    val lr = CornerRadius(lh / 2)
+    drawRoundRect(t.track.copy(alpha = t.track.alpha * 0.5f), Offset(x0, ly), Size(w, lh), lr)
+    if (b > 0f) drawRoundRect(t.buffer.copy(alpha = 0.35f), Offset(x0, ly), Size(bx - x0, lh), lr)
+    if (b > p) drawRoundRect(t.buffer, Offset(px, ly), Size(bx - px, lh), lr)
+    // Edge marker: tick through the lane + upward triangle under it, where the buffered data ends.
+    if (b > 0f && b < 1f) {
+        val tw = 3f * density * u
+        drawRoundRect(t.buffer, Offset(bx - tw / 2, ly - lh * 0.4f), Size(tw, lh * 1.8f), CornerRadius(tw / 2))
+        val tri = Path().apply {
+            val a = 5f * density * u
+            moveTo(bx, ly + lh * 1.4f); lineTo(bx - a, ly + lh * 1.4f + a * 1.3f); lineTo(bx + a, ly + lh * 1.4f + a * 1.3f); close()
+        }
+        drawPath(tri, t.buffer)
+    }
+    // Handle.
     when (t.handle) {
-        HandleStyle.DOT -> drawCircle(t.text, (3.5f + 2.5f * focus) * u, Offset(px, cy))
+        HandleStyle.DOT -> drawCircle(t.text, (5f + 2.5f * focus) * density * u, Offset(px, cy))
         // Fake glow: two translucent halos instead of a blur.
         HandleStyle.GLOW -> {
-            val core = (6f + 2f * focus) * u
-            drawCircle(t.accent.copy(alpha = 0.10f), core * 3.2f, Offset(px, cy))
-            drawCircle(t.accent.copy(alpha = 0.20f), core * 2f, Offset(px, cy))
+            val core = (7f + 2f * focus) * density * u
+            drawCircle(t.accent.copy(alpha = 0.12f), core * 3.0f, Offset(px, cy))
+            drawCircle(t.accent.copy(alpha = 0.25f), core * 1.9f, Offset(px, cy))
             drawCircle(t.text, core, Offset(px, cy))
         }
         HandleStyle.NOTCH -> {
-            val nw = (3f + focus) * u
-            val nh = (16f + 8f * focus) * u
+            val nw = (4f + focus) * density * u
+            val nh = (22f + 8f * focus) * density * u
             drawRoundRect(t.accent.copy(alpha = 0.35f), Offset(px - nw * 1.2f, cy - nh / 2 - 2 * u), Size(nw * 2.4f, nh + 4 * u), CornerRadius(nw))
             drawRoundRect(t.text, Offset(px - nw / 2, cy - nh / 2), Size(nw, nh), CornerRadius(nw / 2))
         }
@@ -133,14 +153,28 @@ internal fun NexusSeekBar(
     var focused by remember { mutableStateOf(false) }
     var dragX by remember { mutableFloatStateOf(0f) }
     val (pf, bf) = SeekMath.fractions(pos, buf, dur)
-    val posA = animateFloatAsState(pf, tween(if (scrubbing) 80 else 280, easing = LinearEasing), label = "pos")
-    val bufA = animateFloatAsState(bf, tween(450, easing = FastOutSlowInEasing), label = "buf")
+    // Entrance: the fills grow in from 0 once when the controls appear, then follow playback.
+    var entered by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true; delay(600); settled = true }
+    val posA = animateFloatAsState(if (entered) pf else 0f, if (!settled) tween(500, easing = FastOutSlowInEasing) else tween(if (scrubbing) 80 else 280, easing = LinearEasing), label = "pos")
+    val bufA = animateFloatAsState(if (entered) bf else 0f, tween(if (settled) 450 else 700, easing = FastOutSlowInEasing), label = "buf")
     val focusA = animateFloatAsState(if (focused) 1f else 0f, tween(140), label = "focus")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = INSET_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Text(tc(pos), style = Hud.Num.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (scrubbing) Hud.Amber else Hud.TextC))
+                Text("  /  ${tc(dur)}", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
+            }
+            Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+                Text("−${tc((dur - pos).coerceAtLeast(0))}", style = Hud.Num.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
+                Text(" left", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
+            }
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(48.dp)
                 .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Cyan else Color.Transparent, Hud.Shape)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent {
@@ -161,34 +195,31 @@ internal fun NexusSeekBar(
                 },
         ) {
             val inset = INSET_DP.dp.toPx()
-            drawNexusBar(t, inset, size.width - 2 * inset, size.height / 2, posA.value, bufA.value, focusA.value, 1f)
+            drawNexusBar(t, inset, size.width - 2 * inset, size.height * 0.34f, posA.value, bufA.value, focusA.value, 1f)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = INSET_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                Text(tc(pos), style = Hud.Num.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = if (scrubbing) Hud.Amber else Hud.TextC))
-                Text("  /  ${tc(dur)}", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
-            }
-            if (dur > 0) BufferChip(pos, buf, dur)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-                Text("−${tc((dur - pos).coerceAtLeast(0))}", style = Hud.Num.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))
-                Text(" left", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
-            }
-        }
+        // Buffer label rides under the edge marker; it moves with the animated edge (layout phase only).
+        if (dur > 0) Box(
+            Modifier.fillMaxWidth().layout { m, cons ->
+                val pl = m.measure(cons.copy(minWidth = 0, minHeight = 0))
+                val inset = INSET_DP.dp.roundToPx()
+                val x = (inset + (cons.maxWidth - 2 * inset) * bufA.value - pl.width / 2f).toInt().coerceIn(inset, (cons.maxWidth - inset - pl.width).coerceAtLeast(inset))
+                layout(cons.maxWidth, pl.height) { pl.place(x, 0) }
+            },
+        ) { BufferChip(pos, buf, dur) }
     }
 }
 
-/** "● +2:14 ahead · to 00:14:48"; amber when under 10 s ahead, "fully buffered" at the end. */
+/** "+2:14 ahead · to 00:14:48"; amber when under 10 s ahead, "fully buffered" at the end. */
 @Composable
 private fun BufferChip(pos: Long, buf: Long, dur: Long) {
     val t = NexusThemeManager.tokens
     val state = SeekMath.bufferState(pos, buf, dur)
     val color = if (state == SeekMath.Buffer.LOW) Hud.Amber else t.buffer
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        val text = if (state == SeekMath.Buffer.FULL) "fully buffered"
-        else "+${aheadLabel(buf - pos)} ahead · to ${tc(buf)}"
-        Text(text, style = Hud.Num.copy(fontSize = 14.sp, color = color))
-    }
+    val text = if (state == SeekMath.Buffer.FULL) "fully buffered" else "+${aheadLabel(buf - pos)} ahead · to ${tc(buf)}"
+    Text(
+        text, maxLines = 1, style = Hud.Num.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color),
+        modifier = Modifier.background(Color(0x66000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }
 
 private const val INSET_DP = 10

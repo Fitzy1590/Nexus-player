@@ -294,3 +294,10 @@
 - [x] Tests added (`NexusThemeTest`): theme keys, default fallback, DataStore round trip, seek geometry/buffer state.
 - [ ] `./gradlew check` NOT run: this container cannot fetch AGP/Android SDK (Google Maven blocked), so none of this is compiled or tested locally. CI is the first compile. Not device-tested (Shield TV 2019): 4K frame pacing during a switch/seek, 300 ms fade, glass legibility over bright video, `tnum` digits in each font, font rendering on-device.
 - [x] Version bumped to 0.4.16 for release (theme engine, picker, seek bar).
+
+## Phase 32 — Seek bar legibility + settings layout fix (2026-12-14, device feedback on 0.4.16)
+- [x] Seek bar redone as two lanes: main track (played = theme accent, remaining = dim track, 4–8 dp) and a buffer lane beneath (0→edge faint, playhead→edge full) ending in an edge marker (tick + triangle). The `+m:ss ahead · to hh:mm:ss` label rides under the marker and moves with the animated edge. Times moved above the bar (elapsed / total left, `−remaining left` right). Fills grow in on first show, then glide; handle/line grow on focus. Minimal buffer colour is now amber (was sand) so played (white) and buffered are distinct.
+- [x] Theme cards draw the same renderer (two lanes, marker, label stub), so the picker shows the real bar of each theme; the live bar and picker already read the active theme token.
+- [x] Fix: with Settings open on a phone the panel took all the height and squeezed the transport row/bar (screenshots). Panel is now `weight(1f, fill=false)`, so the transport is measured first and the panel scrolls.
+- [x] Minimal panels 85 % black (were 60 %, unreadable over video); "ACTIVE" is a badge on the card, not beside the title.
+- [x] Version 0.4.17. [ ] Not device-tested: bar legibility on Shield, entrance animation.
