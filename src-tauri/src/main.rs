@@ -8,6 +8,8 @@ mod shell {
     use nexus_core::diag::{self, Fix};
     use nexus_core::input::hotkeys::{self, Action, Profile, State};
     use nexus_core::media::mpv_engine::{self, Event, Mpv, OnEvent};
+    use nexus_core::media::{buffer, clarity, seek, stall::StallPolicy};
+    use nexus_core::subs;
     use nexus_core::playlist::{is_list_path, Playlist, Snapshot, Source};
     use nexus_core::system::{auto_tuner, profiler};
     use nexus_core::torrent::engine::Engine;
@@ -24,7 +26,11 @@ mod shell {
         afr: AtomicBool, cfg: PathBuf, engine: tokio::sync::OnceCell<Engine>, cache: PathBuf, mpv: Mutex<Option<Mpv>>, pl: Mutex<Playlist>,
         keys: Mutex<(Profile, State)>, video: isize, timer: TimerLock,
         update: Mutex<Option<Update>>, http: reqwest::Client, selftest: Mutex<String>, separate: AtomicBool, overlay: bool, hold: AtomicBool, diag_dir: PathBuf, tuned: auto_tuner::MpvOptions, step: Mutex<usize>, retries: AtomicU32, lib: Mutex<String>,
+        stall: Mutex<StallState>, ai_gen: std::sync::atomic::AtomicU64, ai_running: AtomicBool, ai_status: Mutex<String>,
     }
+
+    /// Adaptive stall recovery driver state (policy in `nexus_core::media::stall`). `armed` = playback was seen running for this file.
+    struct StallState { policy: StallPolicy, armed: bool, was_stalled: bool, path: Option<String>, t0: std::time::Instant }
 
     /// Separate window (default): mpv's own window, OSC and keys. Embedded (experimental, needs transparent WebView over a child HWND): our UI handles input.
     fn extras(separate: bool, overlay: bool) -> Vec<(&'static str, String)> {
@@ -105,7 +111,7 @@ mod shell {
         let _ = m.set("volume", &s.volume.to_string());
         let _ = m.set("mute", if s.mute { "yes" } else { "no" });
         let _ = m.set("sub-margin-y", &s.sub_margin.to_string());
-        if s.speech_on { let _ = m.set("af", &nexus_core::media::speech_dsp::af_chain(s.speech_db, 120.0)); }
+        if s.speech_on || s.clarity > 0 { let _ = m.set("af", &clarity::chain(s.speech_on.then_some(s.speech_db), s.clarity).unwrap_or_default()); }
     }
     /// Make mpv's own window use our hotkey profile: each bound key sends `script-message nexus-key <chord>` back to us, so every action
     /// (including stateful ones) runs through the same engine as keys pressed in this window. mpv's built-in bindings are off.
@@ -170,7 +176,7 @@ mod shell {
                 };
                 if let Err(e) = rebuild(h, step).await { return Err(format!("rebuild at step {step} failed: {e}")); }
             }
-            Fix::DisableSpeech => { app.keys.lock().unwrap().1.speech_on = false; if let Some(m) = app.mpv.lock().unwrap().as_ref() { let _ = m.command(&["af", "clr", ""]); } }
+            Fix::DisableSpeech => { app.keys.lock().unwrap().1.speech_on = false; let cl = app.settings.lock().unwrap().clarity; if let Some(m) = app.mpv.lock().unwrap().as_ref() { let _ = m.command(&clarity::command(None, cl)); } }
             Fix::DisableAfr => { app.afr.store(false, Ordering::Relaxed); display::restore(); }
             Fix::ResetHotkeys => {
                 let _ = std::fs::rename(&app.cfg, app.cfg.with_extension("json.bak"));
@@ -380,7 +386,11 @@ mod shell {
             st.sub_margin = k.1.sub_margin_px; st.speech_on = k.1.speech_on;
             c
         };
-        if changed { save_settings(&app); }
+        if changed {
+            save_settings(&app);
+            let (sp, db, cl) = { let st = app.settings.lock().unwrap(); (st.speech_on, st.speech_db, st.clarity) };
+            if cl > 0 { let g = app.mpv.lock().unwrap(); if let Some(m) = g.as_ref() { let _ = m.command(&clarity::command(sp.then_some(db), cl)); } }
+        }
         Ok(true)
     }
     /// Returns true when the chord is bound (JS then calls preventDefault).
@@ -449,8 +459,23 @@ mod shell {
         { let mut k = app.keys.lock().unwrap(); k.1.speech_on = on; k.1.speech_db = db.clamp(6.5, 12.0); }
         { let mut st = app.settings.lock().unwrap(); st.speech_on = on; st.speech_db = db.clamp(6.5, 12.0); }
         save_settings(&app);
-        let c = if on { vec!["af".into(), "set".into(), nexus_core::media::speech_dsp::af_chain(db, 120.0)] } else { vec!["af".into(), "clr".into(), "".into()] };
-        run_mpv(&app, vec![c])
+        let cl = app.settings.lock().unwrap().clarity;
+        run_mpv(&app, vec![clarity::command(on.then_some(db.clamp(6.5, 12.0)), cl)])
+    }
+    /// Clarity engine 0–100 (0 = off), combined with the speech isolator in one `af` chain.
+    #[tauri::command]
+    async fn set_clarity(app: tauri::State<'_, App>, pct: u8) -> Result<(), String> {
+        let (sp, db) = { let mut st = app.settings.lock().unwrap(); st.clarity = pct.min(100); (st.speech_on, st.speech_db) };
+        save_settings(&app);
+        let cl = pct.min(100);
+        run_mpv(&app, vec![clarity::command(sp.then_some(db), cl)])
+    }
+    #[tauri::command]
+    async fn set_theme(app: tauri::State<'_, App>, name: String) -> Result<(), String> {
+        if !nexus_core::settings::THEMES.contains(&name.as_str()) { return Err("unknown theme".into()); }
+        app.settings.lock().unwrap().theme = name;
+        save_settings(&app);
+        Ok(())
     }
     #[derive(serde::Serialize)]
     struct Tuned { cores: u32, ram_total_mb: u64, ram_avail_mb: u64, refresh_hz: Option<f32>, vram_mb: Option<u64>, vulkan: Option<bool>, options: Vec<(String, String)> }
@@ -565,9 +590,36 @@ mod shell {
         line(!modes.is_empty(), "display modes at current resolution", format!("{modes:?}"));
         out.join("\n")
     }
+    /// Buffer-ahead label for the seek bar, and adaptive stall recovery: a stall (mpv `paused-for-cache` rising edge while
+    /// playback was running and no seek is in progress) raises `cache-pause-wait` 2→5→10→20→40 s; reset after 90 s without one.
+    fn fill_buffer_and_stalls(app: &App, st: &mut Status) {
+        let g = app.mpv.lock().unwrap();
+        let Some(m) = g.as_ref() else { return };
+        let end = m.get("demuxer-cache-time").and_then(|v| v.parse::<f64>().ok());
+        st.buffered_to = end.unwrap_or(0.0);
+        st.buf_label = buffer::label(end, st.pos, st.dur);
+        let pfc = m.get("paused-for-cache").as_deref() == Some("yes");
+        let seeking = m.get("seeking").as_deref() == Some("yes");
+        let path = m.get("path");
+        let cap = f64::from(app.tuned.demuxer_readahead_secs);
+        let mut s = app.stall.lock().unwrap();
+        let now = s.t0.elapsed().as_secs_f64();
+        if s.path != path { s.path = path; s.armed = false; s.was_stalled = false; s.policy.reset(); let _ = m.set("cache-pause-wait", "1"); }
+        if let Some(d) = s.policy.tick(now) { let _ = m.set("cache-pause-wait", &d.to_string()); }
+        if !pfc && !seeking && !st.paused && st.pos > 0.0 { s.armed = true; }
+        if seeking { s.armed = false; }
+        if pfc && !s.was_stalled && s.armed && !seeking {
+            let t = s.policy.on_stall(now, cap);
+            let _ = m.set("cache-pause-wait", &t.to_string());
+            diag::log("stall", || format!("buffer stall #{}: resume target {t} s, {:.1} s ready", s.policy.count(), buffer::ahead(end, st.pos)));
+            st.stall_target = t;
+        }
+        s.was_stalled = pfc;
+        st.stalls = s.policy.count();
+    }
     /// True when no file is loaded (or in separate-window mode, where this window never shows video): UI shows a dark backdrop.
     #[derive(serde::Serialize, Default)]
-    struct Status { speech: bool, overlay: bool, loaded: bool, backdrop: bool, paused: bool, mute: bool, pos: f64, dur: f64, volume: f64, speed: f64, title: String }
+    struct Status { speech: bool, overlay: bool, loaded: bool, backdrop: bool, paused: bool, mute: bool, pos: f64, dur: f64, volume: f64, speed: f64, title: String, buffered_to: f64, buf_label: Option<String>, stall_target: f64, stalls: usize }
     /// Transport state for the UI (polled). `backdrop` = show the dark backdrop (nothing loaded, or separate-window mode).
     #[tauri::command]
     async fn player_status(app: tauri::State<'_, App>) -> Result<Status, String> {
@@ -579,8 +631,11 @@ mod shell {
             let f = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
             let loaded = m.get("idle-active").as_deref() == Some("no");
             Status { speech, overlay: app.overlay, loaded, backdrop: !app.overlay && (sep || !loaded), paused: m.get("pause").as_deref() == Some("yes"), mute: m.get("mute").as_deref() == Some("yes"),
-                pos: f("time-pos"), dur: f("duration"), volume: f("volume"), speed: f("speed"), title: m.get("media-title").unwrap_or_default() }
+                pos: f("time-pos"), dur: f("duration"), volume: f("volume"), speed: f("speed"), title: m.get("media-title").unwrap_or_default(),
+                ..Default::default() }
         };
+        let mut st = st;
+        if st.loaded { fill_buffer_and_stalls(&app, &mut st); }
         // Two-way sync: volume/mute changed in mpv's own window are persisted (and the UI sliders follow via this status).
         if st.volume > 0.0 || st.mute {
             let changed = {
@@ -611,8 +666,11 @@ mod shell {
         let c: Vec<String> = match cmd.as_str() {
             "toggle_pause" => vec!["cycle".into(), "pause".into()],
             "mute" => vec!["cycle".into(), "mute".into()],
-            "seek_abs" => vec!["seek".into(), v.max(0.0).to_string(), "absolute".into()],
-            "seek_rel" => vec!["seek".into(), v.to_string(), "relative".into()],
+            "seek_abs" => {
+                let pos = app.mpv.lock().unwrap().as_ref().and_then(|m| m.get("time-pos")).and_then(|t| t.parse::<f64>().ok()).unwrap_or(0.0);
+                vec!["seek".into(), v.max(0.0).to_string(), seek::absolute_flags(pos, v).into()]
+            }
+            "seek_rel" => vec!["seek".into(), v.to_string(), seek::relative_flags(v).into()],
             "fullscreen" if app.separate.load(Ordering::Relaxed) => vec!["cycle".into(), "fullscreen".into()],
             "fullscreen" => { // embedded: fullscreen our own window
                 if let Some(w) = h.get_webview_window("main") { let _ = w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)); }
@@ -754,9 +812,142 @@ mod shell {
         }
     }
 
+    // ---- AI English subtitles (opt-in; SPEC §21). A second headless libmpv decodes blocks to 16 kHz WAV, `whisper-cli` transcribes them. ----
+    fn ai_say(h: &tauri::AppHandle, m: impl Into<String>) {
+        let m = diag::redact(&m.into());
+        *h.state::<App>().ai_status.lock().unwrap() = m.clone();
+        diag::log("aisubs", || m.clone());
+        let _ = h.emit("nexus:aisubs", m);
+    }
+    fn ai_dirs(h: &tauri::AppHandle) -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).into_iter().collect();
+        if let Ok(d) = h.path().app_local_data_dir() { v.push(d); }
+        v
+    }
+    /// Decode `[start, start+len)` of `src` to a 16 kHz mono s16 WAV with a window-less libmpv (`ao=pcm`, decodes faster than real time).
+    fn decode_block(lib: &str, src: &str, start: f64, len: f64, wav: &std::path::Path) -> Result<(), String> {
+        let pairs: Vec<(&str, String)> = vec![("vo", "null".into()), ("vid", "no".into()), ("sid", "no".into()), ("ao", "pcm".into()), ("ao-pcm-file", wav.to_string_lossy().into()),
+            ("ao-pcm-waveheader", "yes".into()), ("audio-samplerate", "16000".into()), ("audio-channels", "mono".into()), ("audio-format", "s16".into()),
+            ("config", "no".into()), ("load-scripts", "no".into()), ("input-default-bindings", "no".into()), ("idle", "yes".into()), ("keep-open", "no".into())];
+        let (tx, rx) = std::sync::mpsc::channel::<Option<String>>();
+        let tx = Mutex::new(tx);
+        let cb: OnEvent = Arc::new(move |e| if let Event::EndFile { error } = e { let _ = tx.lock().unwrap().send(error); });
+        let m = Mpv::new(lib, 0, &pairs, cb)?;
+        m.command(&["loadfile", src, "replace", "-1", &format!("start={start:.3},length={len:.3}")])?;
+        match rx.recv_timeout(std::time::Duration::from_secs(900)) {
+            Ok(None) => Ok(()),
+            Ok(Some(e)) => Err(format!("decode failed: {e}")),
+            Err(_) => Err("decode timed out".into()),
+        }
+    }
+    async fn run_ai_subs(h: tauri::AppHandle, gen: u64) -> Result<(), String> {
+        let app = h.state::<App>();
+        let live = || app.ai_gen.load(Ordering::Relaxed) == gen;
+        let (key, model_key) = {
+            let pl = app.pl.lock().unwrap();
+            let uri = pl.cur.and_then(|i| pl.items.get(i)).map(|i| i.uri.clone()).ok_or("nothing is playing")?;
+            (subs::cache_key(&uri), app.settings.lock().unwrap().ai_model.clone())
+        };
+        let model = subs::Model::from_key(&model_key);
+        let dirs = ai_dirs(&h);
+        let bin = nexus_core::subs_io::find_whisper(&dirs).ok_or_else(|| format!("whisper-cli.exe not found. Put whisper.cpp's whisper-cli.exe (and its DLLs) in {}", dirs.iter().map(|d| d.join("whisper").display().to_string()).collect::<Vec<_>>().join(" or ")))?;
+        let model_path = h.path().app_local_data_dir().map_err(|e| e.to_string())?.join("models").join(model.file());
+        if !nexus_core::subs_io::model_ok(&model_path, model.sha1()) {
+            ai_say(&h, format!("Downloading {} (one time)...", model.file()));
+            let hh = h.clone();
+            nexus_core::subs_io::download_model(&app.http, &model.url(), model.sha1(), &model_path, move |d, t| ai_say(&hh, format!("Downloading model {} / {} MB", d >> 20, t >> 20))).await?;
+        }
+        let work = h.path().app_cache_dir().map_err(|e| e.to_string())?.join("ai_subs");
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        let srt = work.join(format!("{key}.srt"));
+        let mut cues = std::fs::read_to_string(&srt).map(|t| subs::parse_srt(&t)).unwrap_or_default();
+        let (mut covered, mut loaded, mut rtf) = (None::<(f64, f64)>, false, subs::Rtf::default());
+        let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4).to_string();
+        let load = |loaded: &mut bool| {
+            let g = app.mpv.lock().unwrap();
+            if let Some(m) = g.as_ref() {
+                let p = srt.to_string_lossy().to_string();
+                if *loaded { let _ = m.command(&["sub-reload"]); } else if m.command(&["sub-add", &p, "select", "AI English"]).is_ok() { *loaded = true; }
+            }
+        };
+        if !cues.is_empty() { load(&mut loaded); }
+        while live() {
+            let (pos, dur, src, lib) = {
+                let g = app.mpv.lock().unwrap();
+                let m = g.as_ref().ok_or("libmpv not loaded")?;
+                let f = |k: &str| m.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+                (f("time-pos"), f("duration"), m.get("path").ok_or("nothing is playing")?, app.lib.lock().unwrap().clone())
+            };
+            if dur > 0.0 && cues.last().map_or(false, |c| c.end >= dur - 60.0) && covered.is_none() { ai_say(&h, "AI subtitles ready (cached)"); return Ok(()); }
+            if let Some((_, to)) = covered { if subs::overtaken(pos, to) { return Err("playback overtook the transcript; stopped (subtitles so far stay)".into()); } }
+            let Some((start, len)) = subs::next_block(covered, pos, dur) else {
+                if covered.map_or(false, |(_, to)| dur > 0.0 && to >= dur - 0.5) { ai_say(&h, "AI subtitles complete"); return Ok(()); }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await; continue;
+            };
+            ai_say(&h, format!("AI subtitles: transcribing {}-{} ...", buffer::clock(start), buffer::clock(start + len)));
+            let t0 = std::time::Instant::now();
+            let (wav, prefix, bin2, mp, th) = (work.join(format!("{key}.wav")), work.join(format!("{key}.out")), bin.clone(), model_path.clone(), threads.clone());
+            let new = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<subs::Cue>, String> {
+                decode_block(&lib, &src, start, len, &wav)?;
+                let mut c = std::process::Command::new(&bin2);
+                c.args(["-m", &mp.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", "en", "-t", &th, "-osrt", "-np", "-of", &prefix.to_string_lossy()]);
+                { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); } // CREATE_NO_WINDOW
+                let out = c.output().map_err(|e| format!("whisper-cli failed to start: {e}"))?;
+                let _ = std::fs::remove_file(&wav);
+                if !out.status.success() { return Err(format!("whisper-cli exited with {}: {}", out.status, String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or(""))); }
+                let o = prefix.with_extension("out.srt");
+                let t = std::fs::read_to_string(&o).map_err(|e| format!("whisper output missing: {e}"));
+                let _ = std::fs::remove_file(&o);
+                Ok(subs::shift(subs::clean(subs::parse_srt(&t?)), start))
+            }).await.map_err(|e| e.to_string())??;
+            if !live() { return Ok(()); }
+            cues = subs::merge(cues, new, start, start + len);
+            let tmp = srt.with_extension("srt.tmp");
+            std::fs::write(&tmp, subs::to_srt(&cues)).and_then(|_| std::fs::rename(&tmp, &srt)).map_err(|e| e.to_string())?;
+            load(&mut loaded);
+            covered = Some(match covered { Some((a, b)) if (start - b).abs() < 0.5 => (a, start + len), _ => (start, start + len) });
+            let r = rtf.record(t0.elapsed().as_secs_f64(), len);
+            ai_say(&h, format!("AI subtitles: ready to {} (speed {r:.2}x real time)", buffer::clock(start + len)));
+            if rtf.too_slow() { return Err("too slow for real time (over 1.0x for 3 blocks); stopped. Try the Tiny model. Subtitles so far stay".into()); }
+        }
+        Ok(())
+    }
+    #[derive(serde::Serialize)]
+    struct AiInfo { whisper: Option<String>, model: String, model_ready: bool, running: bool, status: String }
+    #[tauri::command]
+    async fn ai_subs_info(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<AiInfo, String> {
+        let key = app.settings.lock().unwrap().ai_model.clone();
+        let m = subs::Model::from_key(&key);
+        let ready = h.path().app_local_data_dir().map(|d| nexus_core::subs_io::model_ok(&d.join("models").join(m.file()), m.sha1())).unwrap_or(false);
+        Ok(AiInfo { whisper: nexus_core::subs_io::find_whisper(&ai_dirs(&h)).map(|p| p.display().to_string()), model: key, model_ready: ready,
+            running: app.ai_running.load(Ordering::Relaxed), status: app.ai_status.lock().unwrap().clone() })
+    }
+    #[tauri::command]
+    async fn ai_subs_start(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<(), String> {
+        let gen = app.ai_gen.fetch_add(1, Ordering::Relaxed) + 1;
+        app.ai_running.store(true, Ordering::Relaxed);
+        tauri::async_runtime::spawn(async move {
+            let r = run_ai_subs(h.clone(), gen).await;
+            let app = h.state::<App>();
+            if app.ai_gen.load(Ordering::Relaxed) == gen { app.ai_running.store(false, Ordering::Relaxed); }
+            if let Err(e) = r { ai_say(&h, format!("AI subtitles: {e}")); }
+        });
+        Ok(())
+    }
+    #[tauri::command]
+    async fn ai_subs_stop(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<(), String> {
+        app.ai_gen.fetch_add(1, Ordering::Relaxed); app.ai_running.store(false, Ordering::Relaxed);
+        ai_say(&h, "AI subtitles stopped"); Ok(())
+    }
+    #[tauri::command]
+    async fn set_ai_model(app: tauri::State<'_, App>, model: String) -> Result<(), String> {
+        if !matches!(model.as_str(), "tiny" | "base") { return Err("unknown model".into()); }
+        app.settings.lock().unwrap().ai_model = model; save_settings(&app); Ok(())
+    }
+
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, set_clarity, set_theme, ai_subs_info, ai_subs_start, ai_subs_stop, set_ai_model, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -807,6 +998,8 @@ mod shell {
                     pl: Mutex::new(playlist),
                     keys: Mutex::new((keys, State { sub_margin_px: settings.sub_margin, speech_on: settings.speech_on, speech_db: settings.speech_db, aspect: 0 })), video, timer, update: Mutex::new(None), http: reqwest::Client::builder().user_agent(format!("NexusPlayer/{}", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())?, selftest: Mutex::new(String::new()), separate: AtomicBool::new(separate), overlay, hold: AtomicBool::new(false), diag_dir, tuned, step: Mutex::new(0), retries: AtomicU32::new(0), lib: Mutex::new(lib),
                     settings: Mutex::new(settings),
+                    stall: Mutex::new(StallState { policy: StallPolicy::default(), armed: false, was_stalled: false, path: None, t0: std::time::Instant::now() }),
+                    ai_gen: Default::default(), ai_running: AtomicBool::new(false), ai_status: Default::default(),
                 });
                 sync_keys(&app.state::<App>());
                 tauri::async_runtime::spawn(auto_check(app.handle().clone()));

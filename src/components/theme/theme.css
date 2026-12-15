@@ -1,0 +1,25 @@
+/* Theme tokens (SPEC §21; same four as Android). Applied as <html data-theme="...">; cards in the picker set data-theme locally. */
+:root,[data-theme=minimal-cinema]{--bg:#0B0E14;--panel:rgba(0,0,0,.88);--line:rgba(255,255,255,.12);--accent:#F2F4F7;--buf:#F59E0B;--text:#E6EDF3;--dim:rgba(255,255,255,.18);--ctl:#111317;--ctl-text:#E6EDF3;--radius:6px;--ui:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--edge:none;--btn-bg:#F2F4F7;--btn-text:#0B0E14}
+[data-theme=glassmorphism]{--bg:#0F141E;--panel:rgba(15,20,30,.72);--line:rgba(120,160,255,.35);--accent:#00F2FE;--buf:#6366F1;--text:#E6EDF3;--dim:rgba(255,255,255,.16);--ctl:rgba(255,255,255,.08);--ctl-text:#E6EDF3;--radius:16px;--ui:Outfit,Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--edge:inset 0 1px 0 rgba(0,242,254,.35);--btn-bg:rgba(0,242,254,.9);--btn-text:#0B0E14}
+[data-theme=obsidian-hud]{--bg:#0B0E14;--panel:rgba(11,14,20,.95);--line:rgba(255,255,255,.12);--accent:#00F2FE;--buf:#10B981;--text:#E6EDF3;--dim:rgba(255,255,255,.14);--ctl:#111722;--ctl-text:#E6EDF3;--radius:4px;--ui:'JetBrains Mono',Inter,monospace;--mono:'JetBrains Mono',monospace;--edge:none;--btn-bg:#00F2FE;--btn-text:#0B0E14}
+[data-theme=cyber-telemetry]{--bg:#07040F;--panel:rgba(10,5,22,.94);--line:rgba(255,43,214,.45);--accent:#FF2BD6;--buf:#00F2FE;--text:#F5E9FF;--dim:rgba(255,43,214,.18);--ctl:#150A2B;--ctl-text:#F5E9FF;--radius:0;--ui:'JetBrains Mono',Inter,monospace;--mono:'JetBrains Mono',monospace;--edge:inset 0 -1px 0 rgba(0,242,254,.5);--btn-bg:#FF2BD6;--btn-text:#07040F}
+
+/* Single-bar seek bar (MX style): remaining dim, buffered-ahead from the playhead in the buffer colour, played in accent, tick at the buffer edge. */
+#sb{position:relative;flex:1;min-width:120px;height:44px}
+#sb .trk{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:var(--radius);background:var(--dim);overflow:visible}
+#sb .trk i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:inherit}
+#sb .buf{background:var(--buf)}#sb .ply{background:var(--accent)}
+#sb .edge{left:0;width:2px!important;top:-4px!important;bottom:-4px!important;background:var(--buf);border-radius:0!important;display:none}
+#sb input{position:absolute;inset:0;width:100%;height:44px;margin:0;opacity:0;cursor:pointer}
+#sb input:focus-visible~.trk{outline:3px solid var(--accent);outline-offset:3px}
+#sb .bl{position:absolute;top:30px;font:600 11px var(--mono);color:var(--buf);white-space:nowrap;transform:translateX(-50%);pointer-events:none}
+#sb.warn .bl{color:#F59E0B}
+
+/* Theme picker cards: each card is its own data-theme scope, so it draws the real tokens. */
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#st .themes button.card{display:grid;gap:6px;min-height:76px;padding:8px;text-align:left;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);font:600 12px var(--ui);box-shadow:var(--edge)}
+#st .themes button.card[aria-pressed=true]{outline:2px solid var(--accent)}
+.card .mini{position:relative;height:6px;background:var(--dim);border-radius:var(--radius)}
+.card .mini i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit}
+.card .mini .b{width:70%;background:var(--buf)}.card .mini .p{width:40%;background:var(--accent)}
+.card .tag{font:600 10px var(--mono);color:var(--buf)}

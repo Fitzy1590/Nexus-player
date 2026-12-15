@@ -322,3 +322,10 @@
 - [x] Version bumped to 0.4.22 for release (audio low-end fix + seek bar PR 44).
 - [x] App icon: adaptive launcher icon (Glass Play) + TV banner, replaces placeholder; untested on device
 - [x] Version bumped to 0.4.23 for release (new Glass Play app icon + TV banner, PR 46).
+
+## Phase 34 — Windows parity with Android 0.4.24, 0.1.12 (2026-12-15, SPEC §21)
+- [x] Owner chose the full scope. Pure logic in `nexus_core` with tests: `media::{stall,seek,buffer,clarity}`, `subs` (SRT merge, block planning, RTF governor, model table), `subs_io` (SHA-1-verified download over loopback test, whisper discovery), settings `clarity`/`theme`/`ai_model`.
+- [x] Shell: stall driver in `player_status`, seek flags in `player_cmd` and hotkeys, `set_clarity`, `set_theme`, `ai_subs_*`; UI: single-bar seek bar with buffer edge + label, theme tokens + picker, clarity slider, AI subtitles section; Glass Play `icon.ico` (7 sizes); `scripts/ci/windows.yml` proposed.
+- [x] `cargo test` 59 passed (Linux); `cargo check --target x86_64-pc-windows-gnu` clean; UI checked in headless Chromium with a mocked `invoke` (theme preview/save, clarity, seek bar fill/label, 44 px targets, AI button).
+- [ ] Nothing run on Windows. `whisper-cli.exe` must be supplied by hand. CI workflow needs a person to copy it into `.github/workflows/`. No release built; merge/release not approved.
+

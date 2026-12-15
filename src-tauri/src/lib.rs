@@ -3,6 +3,8 @@ pub mod input;
 pub mod media;
 pub mod playlist;
 pub mod settings;
+pub mod subs;
+pub mod subs_io;
 pub mod system;
 pub mod torrent;
 pub mod update;

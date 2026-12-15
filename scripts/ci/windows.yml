@@ -1,0 +1,47 @@
+# Proposed workflow: copy to .github/workflows/windows.yml (workflow files are deny-listed for the assistant, so a person applies it).
+# Runs the platform-neutral Rust tests and builds the Windows exe on every PR that touches the Windows shell.
+# The exe is uploaded as a workflow artifact only. libmpv-2.dll is NOT bundled (licence, see WINDOWS.md); the installer is still
+# built by hand with scripts/windows-installer.nsi.
+name: Windows
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["src-tauri/**", "src/**", "scripts/windows-installer.nsi", "scripts/ci/windows.yml", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Unit tests (logic, proxy, subtitles, settings)
+        run: cargo test --locked
+      - name: Release build (MSVC)
+        run: cargo build --release --locked
+      - name: Stage portable folder
+        shell: bash
+        run: |
+          mkdir -p ../out/nexus-player-windows
+          cp target/release/nexus-player.exe ../out/nexus-player-windows/
+          cp ../LICENSE ../THIRD_PARTY_LICENSES.md ../WINDOWS.md ../WINDOWS_TEST.md ../out/nexus-player-windows/
+          (cd ../out/nexus-player-windows && sha256sum nexus-player.exe > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-player-windows
+          path: out/nexus-player-windows
+          if-no-files-found: error
