@@ -23,6 +23,34 @@ export function initSettings({ inv, listen }) {
   const sub = slider('Subtitle offset', 0, 250, 2, 48, (v) => v + ' px', (v) => call('set_sub_margin', { px: v }));
   const spDb = slider('Speech boost', 6.5, 12, 0.5, 8, (v) => '+' + v.toFixed(1) + ' dB', (v) => { speechDb = v; if (speechOn) call('set_speech', { on: true, db: v }); });
   const spBtn = el('button', { className: 't', textContent: 'Speech isolator', onclick: () => { speechOn = !speechOn; spBtn.setAttribute('aria-pressed', String(speechOn)); call('set_speech', { on: speechOn, db: speechDb }); } });
+  let clarityVal = 0;
+  const clr = slider('Clarity', 0, 100, 5, 0, (v) => v ? v + ' %' : 'off', (v) => { clarityVal = v; call('set_clarity', { pct: v }); });
+  // Themes: four cards, each drawn with its own tokens; focus/hover previews, click saves, leaving without a click restores the saved theme.
+  const THEMES = [['minimal-cinema', 'Minimal Cinema'], ['glassmorphism', 'Glassmorphism'], ['obsidian-hud', 'Obsidian HUD'], ['cyber-telemetry', 'Cyber Telemetry']];
+  let theme = THEMES[0][0];
+  const setTheme = (n) => { document.documentElement.dataset.theme = n; };
+  const cards = THEMES.map(([key, name]) => {
+    const b = el('button', { className: 'card', onclick: () => { theme = key; setTheme(key); mark(); call('set_theme', { name: key }); } },
+      el('span', { textContent: name }), el('span', { className: 'mini' }, el('i', { className: 'b' }), el('i', { className: 'p' })), el('span', { className: 'tag', textContent: '+0:42 ahead' }));
+    b.dataset.theme = key;
+    b.onfocus = b.onmouseenter = () => setTheme(key);
+    b.onblur = b.onmouseleave = () => setTheme(theme);
+    return b;
+  });
+  const mark = () => cards.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.theme === theme)));
+  // AI English subtitles (opt-in, on-device whisper.cpp; never automatic).
+  const aiNote = el('div', { className: 'note', role: 'status' }), aiInfo = el('pre');
+  const aiModel = el('select', { ariaLabel: 'AI subtitle model' }, ...[['tiny', 'Tiny.en (75 MB, fastest)'], ['base', 'Base.en (142 MB, better)']].map(([v, t]) => el('option', { value: v, textContent: t })));
+  aiModel.onchange = () => call('set_ai_model', { model: aiModel.value }).then(loadAi);
+  const aiGo = el('button', { className: 't', textContent: 'Generate English subtitles (AI)', onclick: () => { aiNote.textContent = 'Starting...'; inv('ai_subs_start').then(loadAi, (e) => { aiNote.textContent = String(e); }); } });
+  const aiStop = el('button', { className: 't', textContent: 'Stop', onclick: () => inv('ai_subs_stop').then(loadAi, say) });
+  async function loadAi() {
+    try {
+      const i = await inv('ai_subs_info'); aiModel.value = i.model;
+      aiInfo.textContent = (i.whisper ? 'whisper-cli: ' + i.whisper : 'whisper-cli.exe not found (see WINDOWS.md)') + '\nmodel: ' + (i.model_ready ? 'downloaded' : 'downloaded on first use');
+      if (i.status) aiNote.textContent = i.status;
+    } catch (e) { aiInfo.textContent = String(e); }
+  }
   let afr = true;
   const afrBtn = el('button', { className: 't', textContent: 'Auto frame rate', onclick: () => { afr = !afr; afrBtn.setAttribute('aria-pressed', String(afr)); call('set_afr', { on: afr }); } });
   afrBtn.setAttribute('aria-pressed', 'true');
@@ -62,7 +90,9 @@ export function initSettings({ inv, listen }) {
   const keys = el('div');
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
-    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, afrBtn, modeSel,
+    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, clr.row, afrBtn, modeSel,
+    el('h2', { textContent: 'Theme' }), el('div', { className: 'themes' }, ...cards),
+    el('h2', { textContent: 'AI subtitles (opt-in)' }), aiModel, aiGo, aiStop, aiNote, aiInfo,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
     el('h2', { textContent: 'Updates' }), updInfo, chkBtn, instBtn, autoBtn, updNote,
@@ -98,16 +128,18 @@ export function initSettings({ inv, listen }) {
       tuner.textContent = `cores ${t.cores} · RAM ${t.ram_avail_mb}/${t.ram_total_mb} MB · refresh ${t.refresh_hz ?? '?'} Hz · VRAM ${t.vram_mb ?? '?'} MB · Vulkan ${t.vulkan ?? '?'}\n` + t.options.map(([k, v]) => `--${k}=${v}`).join('\n');
     } catch (e) { tuner.textContent = String(e); }
   }
-  refresh(); loadTuner(); loadDiag(); inv('update_get').then(showUpd, () => {});
+  refresh(); loadTuner(); loadDiag(); loadAi(); inv('update_get').then(showUpd, () => {});
   // Restore the saved playback settings into the controls (the backend already applied them to mpv).
   inv('settings_get').then((s) => {
     vol.set(s.volume); sub.set(s.sub_margin); spDb.set(s.speech_db); speechDb = s.speech_db;
     speechOn = s.speech_on; spBtn.setAttribute('aria-pressed', String(speechOn));
     afr = s.afr; afrBtn.setAttribute('aria-pressed', String(afr));
+    clarityVal = s.clarity || 0; clr.set(clarityVal); theme = s.theme || THEMES[0][0]; setTheme(theme); mark(); aiModel.value = s.ai_model || 'tiny';
   }, () => {});
   return {
     toggle: () => { root.classList.toggle('open'); loadDiag(); },
     reload: loadDiag,
+    aiStatus: (m) => { aiNote.textContent = m; },
     // Follow changes made elsewhere (mpv's own window, hotkeys): volume slider and speech state.
     sync: (s) => {
       if (document.activeElement !== vol.r) vol.set(Math.round(s.volume));

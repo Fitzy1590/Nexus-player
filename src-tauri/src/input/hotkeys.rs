@@ -58,7 +58,7 @@ impl Action {
     pub fn commands(&self, st: &mut State) -> Vec<Vec<String>> {
         let c = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         match *self {
-            Action::Seek(s) => vec![c(&["seek", &s.to_string(), if s.abs() <= 2 { "relative+exact" } else { "relative" }])],
+            Action::Seek(s) => vec![c(&["seek", &s.to_string(), crate::media::seek::relative_flags(f64::from(s))])],
             Action::FrameStep => vec![c(&["frame-step"])],
             Action::FrameBackStep => vec![c(&["frame-back-step"])],
             Action::SpeedDelta(d) => vec![c(&["add", "speed", &d.to_string()])],
@@ -323,7 +323,7 @@ mod tests {
     fn commands() {
         let mut st = State::default();
         assert_eq!(Action::Seek(-2).commands(&mut st)[0], ["seek", "-2", "relative+exact"]);
-        assert_eq!(Action::Seek(30).commands(&mut st)[0][2], "relative");
+        assert_eq!(Action::Seek(30).commands(&mut st)[0][2], "relative+keyframes");
         for _ in 0..30 { Action::SubMargin(10).commands(&mut st); }
         assert_eq!(st.sub_margin_px, 250);
         assert_eq!(Action::SpeedToggle(1.5).commands(&mut st)[0], ["cycle-values", "speed", "1.5", "1"]);

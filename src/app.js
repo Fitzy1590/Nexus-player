@@ -36,6 +36,7 @@ setTimeout(() => inv('diag_get').then((d) => { if (d.errors.length) show('Startu
 const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 let dur = 0, dragging = false;
 const seek = $('seekbar');
+T.event?.listen('nexus:aisubs', (e) => st.aiStatus?.(e.payload));
 seek.oninput = () => { dragging = true; $('t').textContent = fmt(seek.value / 1000 * dur); };
 seek.onchange = () => { inv('player_cmd', { cmd: 'seek_abs', value: seek.value / 1000 * dur }).catch(say); dragging = false; };
 $('pp').onclick = () => inv('player_cmd', { cmd: 'toggle_pause' }).catch(say);
@@ -47,6 +48,12 @@ document.documentElement.classList.add('idle');
 setInterval(() => inv('player_status').then((s) => {
   dur = s.dur;
   if (!dragging) { seek.value = s.dur > 0 ? Math.round(s.pos / s.dur * 1000) : 0; $('t').textContent = fmt(s.pos); }
+  // Single bar: played (accent) over buffered-ahead (buffer colour) over the dim remaining track; label rides under the buffer edge.
+  const pc = s.dur > 0 ? Math.min(100, s.pos / s.dur * 100) : 0, bc = s.dur > 0 ? Math.min(100, Math.max(pc, s.buffered_to / s.dur * 100)) : 0;
+  const sb = $('sb'); sb.querySelector('.ply').style.width = pc + '%'; sb.querySelector('.buf').style.width = bc + '%';
+  const ed = sb.querySelector('.edge'); ed.style.display = bc > pc ? 'block' : 'none'; ed.style.left = bc + '%';
+  const bl = $('bl'); bl.textContent = s.buf_label || ''; bl.style.left = Math.min(88, Math.max(12, bc)) + '%';
+  sb.classList.toggle('warn', !!s.stall_target);
   $('d').textContent = fmt(s.dur);
   $('pp').textContent = s.paused ? 'Play' : 'Pause';
   $('mute').setAttribute('aria-pressed', String(s.mute));
