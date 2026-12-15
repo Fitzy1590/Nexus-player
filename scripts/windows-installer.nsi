@@ -3,9 +3,14 @@ Unicode true
 !include "x64.nsh"
 !define APP "Nexus Player"
 !define VER "0.1.13"
-!define SRC "..\nexus-player-windows-0.1.13"
+!ifndef SRC ; CI passes -DSRC=<absolute staged folder>
+  !define SRC "..\nexus-player-windows-0.1.13"
+!endif
 Name "${APP} ${VER}"
-OutFile "..\Nexus-Player-Setup-${VER}.exe"
+!ifndef OUTFILE ; CI passes -DOUTFILE=<absolute path>
+  !define OUTFILE "..\Nexus-Player-Setup-${VER}.exe"
+!endif
+OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "Software\NexusPlayer" "InstallDir"
 RequestExecutionLevel admin

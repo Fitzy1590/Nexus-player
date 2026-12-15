@@ -335,3 +335,8 @@
 - [x] Settings: Smooth motion (frame blending, default off) and Disk cache (default off) with persisted flags; export writes a file to Downloads and shows its path, Open folder button.
 - [x] Tests: tuner caps/pairs, smooth/disk pairs, export filename, settings round trip. Version 0.1.13.
 - [ ] Nothing run on Windows; merge/release not approved.
+
+## Phase 36 — Windows release job (2026-12-15)
+- [x] `scripts/ci/windows.yml`: `release` job on `win-v*` tags (mingw cross build, SHA-256 checks of libmpv archive/DLL and WebView2Loader.dll, NSIS installer + portable zip, pre-release, not latest). `scripts/windows/package.sh` + `README.txt` template + `WEBVIEW2_LICENSE.txt`; `windows-installer.nsi` takes `-DSRC`/`-DOUTFILE`.
+- [x] Checked locally: `cargo build --release --locked --target x86_64-pc-windows-gnu` (3m27s), package.sh produced installer and zip (with 0.1.12 exe), YAML parses.
+- [ ] Workflow never run on GitHub; a person must copy it to `.github/workflows/windows.yml`. SourceForge download from a runner untested.
