@@ -54,16 +54,19 @@ export function initSettings({ inv, listen }) {
   let afr = true;
   const afrBtn = el('button', { className: 't', textContent: 'Auto frame rate', onclick: () => { afr = !afr; afrBtn.setAttribute('aria-pressed', String(afr)); call('set_afr', { on: afr }); } });
   afrBtn.setAttribute('aria-pressed', 'true');
+  // Smooth motion = mpv frame blending to the display refresh (not generated frames). Disk cache = optional on-disk read-ahead, next file.
+  let smooth = false, diskOn = false;
+  const smoothBtn = el('button', { className: 't', textContent: 'Smooth motion (frame blending)', onclick: () => { smooth = !smooth; smoothBtn.setAttribute('aria-pressed', String(smooth)); call('set_smooth', { on: smooth }); } });
+  const diskBtn = el('button', { className: 't', textContent: 'Disk cache (next video)', onclick: () => { diskOn = !diskOn; diskBtn.setAttribute('aria-pressed', String(diskOn)); call('set_disk_cache', { on: diskOn }); } });
+  smoothBtn.setAttribute('aria-pressed', 'false'); diskBtn.setAttribute('aria-pressed', 'false');
   // Diagnostics: logging toggle, export package, error/auto-fix history.
   const logBtn = el('button', { className: 't', textContent: 'Logging', onclick: () => { logOn = !logOn; logBtn.setAttribute('aria-pressed', String(logOn)); call('diag_set', { on: logOn }).then(loadDiag); } });
   let logOn = false;
   const testOut = el('pre');
   const testBtn = el('button', { className: 't', textContent: 'Run self-test', onclick: () => { testOut.textContent = 'Running (about 5 s)...'; inv('self_test').then((t) => { testOut.textContent = t; }, (e) => { testOut.textContent = String(e); }); } });
   const diagInfo = el('pre'), expNote = el('div', { className: 'note' });
-  const expBtn = el('button', { className: 't', textContent: 'Export diagnostic package', onclick: () => inv('diag_export').then((t) => {
-    const a = el('a', { href: URL.createObjectURL(new Blob([t], { type: 'text/plain' })), download: 'nexus-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt' });
-    a.click(); URL.revokeObjectURL(a.href); expNote.textContent = 'Exported (' + t.length + ' chars, secrets redacted).';
-  }, say) });
+  const expBtn = el('button', { className: 't', textContent: 'Export diagnostic package', onclick: () => inv('diag_export').then((p) => { expNote.textContent = 'Saved (secrets redacted): ' + p; }, say) });
+  const openBtn = el('button', { className: 't', textContent: 'Open folder', onclick: () => inv('open_diag_folder').catch(say) });
   async function loadDiag() {
     try {
       const d = await inv('diag_get'); modeSel.value = d.mode; logOn = d.enabled; logBtn.setAttribute('aria-pressed', String(logOn));
@@ -90,13 +93,13 @@ export function initSettings({ inv, listen }) {
   const keys = el('div');
   const tuner = el('pre');
   const root = el('aside', { id: 'st', ariaLabel: 'Settings' },
-    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, clr.row, afrBtn, modeSel,
+    el('h2', { textContent: 'Playback' }), vol.row, sub.row, spBtn, spDb.row, clr.row, afrBtn, smoothBtn, diskBtn, modeSel,
     el('h2', { textContent: 'Theme' }), el('div', { className: 'themes' }, ...cards),
     el('h2', { textContent: 'AI subtitles (opt-in)' }), aiModel, aiGo, aiStop, aiNote, aiInfo,
     el('h2', { textContent: 'Hotkeys' }), el('label', {}, el('span', { textContent: 'Preset' }), preset), keys, note,
     el('h2', { textContent: 'Auto-tuner' }), tuner,
     el('h2', { textContent: 'Updates' }), updInfo, chkBtn, instBtn, autoBtn, updNote,
-    el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, testBtn, testOut, expNote, diagInfo);
+    el('h2', { textContent: 'Diagnostics' }), logBtn, expBtn, openBtn, testBtn, testOut, expNote, diagInfo);
   document.body.append(root);
 
   function renderKeys(k) {
@@ -134,6 +137,7 @@ export function initSettings({ inv, listen }) {
     vol.set(s.volume); sub.set(s.sub_margin); spDb.set(s.speech_db); speechDb = s.speech_db;
     speechOn = s.speech_on; spBtn.setAttribute('aria-pressed', String(speechOn));
     afr = s.afr; afrBtn.setAttribute('aria-pressed', String(afr));
+    smooth = !!s.smooth; smoothBtn.setAttribute('aria-pressed', String(smooth)); diskOn = !!s.disk_cache; diskBtn.setAttribute('aria-pressed', String(diskOn));
     clarityVal = s.clarity || 0; clr.set(clarityVal); theme = s.theme || THEMES[0][0]; setTheme(theme); mark(); aiModel.value = s.ai_model || 'tiny';
   }, () => {});
   return {

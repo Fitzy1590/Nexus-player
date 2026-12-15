@@ -329,3 +329,9 @@
 - [x] `cargo test` 59 passed (Linux); `cargo check --target x86_64-pc-windows-gnu` clean; UI checked in headless Chromium with a mocked `invoke` (theme preview/save, clarity, seek bar fill/label, 44 px targets, AI button).
 - [ ] Nothing run on Windows. `whisper-cli.exe` must be supplied by hand. CI workflow needs a person to copy it into `.github/workflows/`. No release built; merge/release not approved.
 
+
+## Phase 35 — Windows buffering, seeking, diagnostics path, 0.1.13 (2026-12-15, SPEC §22)
+- [x] Tuner: forward cache ¼ free RAM up to 2 GiB, 60 s back buffer, read-ahead ceiling 1800 s, seekable cache, 2 MiB stream buffer; proxy copy buffer 1 MiB; scalers `spline36`/`mitchell` (no shaders); `hwdec` unchanged.
+- [x] Settings: Smooth motion (frame blending, default off) and Disk cache (default off) with persisted flags; export writes a file to Downloads and shows its path, Open folder button.
+- [x] Tests: tuner caps/pairs, smooth/disk pairs, export filename, settings round trip. Version 0.1.13.
+- [ ] Nothing run on Windows; merge/release not approved.

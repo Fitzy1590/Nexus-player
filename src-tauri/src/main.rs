@@ -107,10 +107,16 @@ mod shell {
         if std::fs::write(&tmp, serde_json::to_string(&saved).unwrap_or_default()).and_then(|_| std::fs::rename(&tmp, &app.pl_path)).is_err() { diag::log("playlist", || "save failed".into()); }
     }
     /// Push persisted settings into a (new) libmpv instance.
-    fn apply_settings(m: &Mpv, s: &Settings) {
+    /// mpv's `cache-on-disk` file location: a fixed temp folder, emptied at startup (mpv deletes its file on close; a crash can leave one).
+    fn disk_cache_dir() -> PathBuf { std::env::temp_dir().join("nexus-player-cache") }
+    fn apply_settings(m: &Mpv, s: &Settings, ram_secs: u32) {
         let _ = m.set("volume", &s.volume.to_string());
         let _ = m.set("mute", if s.mute { "yes" } else { "no" });
         let _ = m.set("sub-margin-y", &s.sub_margin.to_string());
+        for (k, v) in auto_tuner::smooth_pairs(s.smooth) { let _ = m.set(k, v); }
+        // On-disk cache applies from the next file; the byte cap is metadata-only, so the forward window is time-limited (see auto_tuner).
+        if s.disk_cache { let d = disk_cache_dir(); let _ = std::fs::create_dir_all(&d); }
+        for (k, v) in auto_tuner::disk_cache_pairs(s.disk_cache, &disk_cache_dir().to_string_lossy(), ram_secs) { let _ = m.set(k, &v); }
         if s.speech_on || s.clarity > 0 { let _ = m.set("af", &clarity::chain(s.speech_on.then_some(s.speech_db), s.clarity).unwrap_or_default()); }
     }
     /// Make mpv's own window use our hotkey profile: each bound key sends `script-message nexus-key <chord>` back to us, so every action
@@ -146,7 +152,7 @@ mod shell {
         let old = app.mpv.lock().unwrap().take();
         tauri::async_runtime::spawn_blocking(move || drop(old)).await.map_err(|e| e.to_string())?;
         let (m, lib) = make_mpv(app.video, app.separate.load(Ordering::Relaxed), &pairs)?;
-        { let s = app.settings.lock().unwrap().clone(); apply_settings(&m, &s); }
+        { let s = app.settings.lock().unwrap().clone(); apply_settings(&m, &s, app.tuned.demuxer_readahead_secs); }
         for (k, v) in &view { let _ = m.set(k, v); }
         if let Some(p) = path {
             let r = match pos { Some(t) => m.command(&["loadfile", &p, "replace", "-1", &format!("start={t}")]), None => Err(String::new()) };
@@ -314,6 +320,21 @@ mod shell {
                 }
             }
         });
+    }
+    #[tauri::command]
+    async fn set_smooth(app: tauri::State<'_, App>, on: bool) -> Result<(), String> {
+        app.settings.lock().unwrap().smooth = on;
+        save_settings(&app);
+        if let Some(m) = app.mpv.lock().unwrap().as_ref() { for (k, v) in auto_tuner::smooth_pairs(on) { m.set(k, v)?; } }
+        Ok(())
+    }
+    /// Takes effect for the next file opened (mpv reads `cache-on-disk` when the demuxer starts).
+    #[tauri::command]
+    async fn set_disk_cache(app: tauri::State<'_, App>, on: bool) -> Result<(), String> {
+        let s = { let mut s = app.settings.lock().unwrap(); s.disk_cache = on; s.clone() };
+        save_settings(&app);
+        if let Some(m) = app.mpv.lock().unwrap().as_ref() { apply_settings(m, &s, app.tuned.demuxer_readahead_secs); }
+        Ok(())
     }
     #[tauri::command]
     async fn set_afr(app: tauri::State<'_, App>, on: bool) -> Result<(), String> {
@@ -528,7 +549,7 @@ mod shell {
     #[tauri::command]
     async fn diag_report(tag: String, msg: String) -> Result<(), String> { diag::error(&format!("ui-{tag}"), &msg.chars().take(2000).collect::<String>()); Ok(()) }
     #[tauri::command]
-    async fn diag_export(app: tauri::State<'_, App>) -> Result<String, String> {
+    async fn diag_export(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<String, String> {
         let p = profiler::probe();
         let (step, g) = (*app.step.lock().unwrap(), app.mpv.lock().unwrap());
         let q = |k: &str| g.as_ref().and_then(|m| m.get(k)).unwrap_or_else(|| "?".into());
@@ -539,7 +560,19 @@ mod shell {
             tauri::webview_version().unwrap_or_else(|_| "?".into()), app.lib.lock().unwrap(), q("mpv-version"), q("ffmpeg-version"), q("current-vo"), q("hwdec-current"), q("video-codec"), q("container-fps"), q("time-pos"), q("path"),
             app.tuned.pairs(), p.logical_cores, p.efficiency_cores, p.ram_avail_mb, p.ram_total_mb, p.refresh_hz, p.vram_mb, p.vulkan,
             app.timer.granted_100ns, app.afr.load(Ordering::Relaxed), app.keys.lock().unwrap().0.name, app.engine.get().is_some(), mode_name(&app), app.selftest.lock().unwrap());
-        Ok(diag::export(&meta))
+        let (dir, text) = (export_dir(&h, &app), diag::export(&meta));
+        std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        let file = dir.join(diag::export_filename(&diag::ts()));
+        std::fs::write(&file, text).map_err(|e| format!("write {}: {e}", file.display()))?;
+        Ok(file.to_string_lossy().into_owned())
+    }
+    /// Exports go to the Downloads folder (falls back to the diagnostics folder).
+    fn export_dir(h: &tauri::AppHandle, app: &App) -> PathBuf { h.path().download_dir().unwrap_or_else(|_| app.diag_dir.clone()) }
+    #[tauri::command]
+    async fn open_diag_folder(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<(), String> {
+        let dir = export_dir(&h, &app);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::process::Command::new("explorer.exe").arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 
     /// Headless checks of the pieces that cannot be verified off-Windows: library load, option names, event structs,
@@ -947,7 +980,7 @@ mod shell {
 
     pub fn run() {
         tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, set_clarity, set_theme, ai_subs_info, ai_subs_start, ai_subs_stop, set_ai_model, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
+            .invoke_handler(tauri::generate_handler![settings_get, overlay_hold, player_status, player_cmd, update_get, update_check, update_prefs, update_install, mpv_idle, self_test, set_video_mode, diag_get, diag_set, diag_report, diag_export, set_afr, set_smooth, set_disk_cache, open_diag_folder, keys_get, keys_preset, keys_bind, set_sub_margin, set_volume, set_speech, set_clarity, set_theme, ai_subs_info, ai_subs_start, ai_subs_stop, set_ai_model, tuner_info, pl_state, pl_add, pl_remove, pl_clear, pl_play, pl_next, pl_opts, pl_export, mpv_eof, hotkey])
             .setup(|app| {
                 let diag_dir = app.path().app_local_data_dir()?.join("diagnostics");
                 if diag_dir.join("diag_on").exists() { diag::set_file(Some(diag_dir.join("nexus.log"))); diag::set_enabled(true); }
@@ -979,7 +1012,8 @@ mod shell {
                 let overlay = overlay_req && mpv.is_some();
                 let cfgdir = app.path().app_config_dir()?;
                 let settings = Settings::load(&cfgdir.join("settings.json"));
-                if let Some(m) = &mpv { apply_settings(m, &settings); }
+                let _ = std::fs::remove_dir_all(disk_cache_dir());
+                if let Some(m) = &mpv { apply_settings(m, &settings, tuned.demuxer_readahead_secs); }
                 let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
                 let pl_path = cfgdir.join("playlist.json");
                 let (playlist, positions) = std::fs::read_to_string(&pl_path).ok().and_then(|t| serde_json::from_str(&t).ok())
