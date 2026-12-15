@@ -2,12 +2,18 @@
 # Runs the platform-neutral Rust tests and builds the Windows exe on every PR that touches the Windows shell.
 # The exe is uploaded as a workflow artifact only. libmpv-2.dll is NOT bundled (licence, see WINDOWS.md); the installer is still
 # built by hand with scripts/windows-installer.nsi.
+# Release: pushing a tag `win-vX.Y.Z` (not `v*`: that triggers the Android release) runs the `release` job below, which
+# cross-builds on Linux (x86_64-pc-windows-gnu, the same toolchain as every published 0.1.x build), downloads libmpv and
+# WebView2Loader.dll and verifies their SHA-256, builds the NSIS installer and the portable zip (scripts/windows/package.sh),
+# and publishes a PRE-RELEASE (never "latest", so the Android updater is unaffected, RELEASING_WINDOWS.md).
 name: Windows
 
 on:
   pull_request:
     branches: [main]
     paths: ["src-tauri/**", "src/**", "scripts/windows-installer.nsi", "scripts/ci/windows.yml", ".github/workflows/windows.yml"]
+  push:
+    tags: ["win-v*"]
   workflow_dispatch:
 
 permissions:
@@ -45,3 +51,72 @@ jobs:
           name: nexus-player-windows
           path: out/nexus-player-windows
           if-no-files-found: error
+
+  release:
+    # Only on a win-vX.Y.Z tag, after the Windows tests pass. Put the "release" environment behind a required reviewer
+    # (Settings -> Environments) if you want an approval click before anything is published.
+    if: startsWith(github.ref, 'refs/tags/win-v')
+    needs: windows
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      MPV_URL: https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20261108-git-55d3feb45c.7z/download
+      MPV_ARCHIVE_SHA256: 7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994
+      MPV_DLL_SHA256: cd99c0f06abd0090a4d216f24755aefa2d7cc594b623959dce961dc52333cd46
+      WV2_LOADER_SHA256: 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must be win-vX.Y.Z and match every version in the repo
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^win-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "Bad tag: $TAG"; exit 1; }
+          v="${BASH_REMATCH[1]}"
+          c=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          t=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' src-tauri/tauri.conf.json | head -1)
+          n=$(sed -n 's/^!define VER "\(.*\)"/\1/p' scripts/windows-installer.nsi)
+          [ "$c" = "$v" ] && [ "$t" = "$v" ] && [ "$n" = "$v" ] || { echo "tag $v, Cargo.toml $c, tauri.conf.json $t, installer $n"; exit 1; }
+          echo "VER=$v" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 nsis p7zip-full zip
+      - name: Build exe (mingw cross build, stripped)
+        working-directory: src-tauri
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-gnu
+          x86_64-w64-mingw32-strip target/x86_64-pc-windows-gnu/release/nexus-player.exe
+      - name: Fetch and verify libmpv-2.dll
+        run: |
+          mkdir -p dl && cd dl
+          curl -fsSL --retry 4 -o mpv.7z "$MPV_URL"
+          echo "$MPV_ARCHIVE_SHA256  mpv.7z" | sha256sum -c -
+          7z e -y mpv.7z libmpv-2.dll
+          echo "$MPV_DLL_SHA256  libmpv-2.dll" | sha256sum -c -
+      - name: Verify WebView2Loader.dll from the locked crate
+        run: |
+          f=$(ls ~/.cargo/registry/src/*/webview2-com-sys-*/x64/WebView2Loader.dll | head -1)
+          echo "$WV2_LOADER_SHA256  $f" | sha256sum -c -
+          cp "$f" dl/WebView2Loader.dll
+      - name: Package (installer + portable zip)
+        env:
+          EXE: src-tauri/target/x86_64-pc-windows-gnu/release/nexus-player.exe
+          MPV_DLL: dl/libmpv-2.dll
+          WV_DLL: dl/WebView2Loader.dll
+          OUT: out
+        run: scripts/windows/package.sh
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --prerelease --latest=false --verify-tag \
+            --title "Nexus Player for Windows $VER (test build)" \
+            --notes "Windows test build $VER, built by GitHub Actions from tag $TAG. Unsigned (SmartScreen will warn). Not verified on Windows unless WINDOWS_TEST.md says so. Checksums: SHA256SUMS.txt; GitHub also shows each asset's digest, which the in-app updater checks." \
+            "out/Nexus-Player-Setup-$VER.exe" "out/nexus-player-windows-$VER-portable.zip" out/SHA256SUMS.txt
