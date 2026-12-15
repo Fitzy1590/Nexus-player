@@ -101,7 +101,8 @@ async fn conn(mut s: TcpStream, port: u16, tok: String, open: Opener) -> io::Res
         if code == 206 { "Partial Content" } else { "OK" }, o.mime).as_bytes()).await?;
     if h.head_only || n == 0 { return Ok(()); }
     o.body.seek(io::SeekFrom::Start(start)).await?;
-    tokio::io::copy(&mut o.body.take(n), &mut s).await?;
+    // 1 MiB copy buffer (tokio's default is 8 KiB): fewer wake-ups per piece on the loopback hop to mpv.
+    tokio::io::copy_buf(&mut tokio::io::BufReader::with_capacity(1 << 20, o.body.take(n)), &mut s).await?;
     Ok(())
 }
 

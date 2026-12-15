@@ -144,6 +144,9 @@ pub fn diagnose(msg: &str) -> Option<Diagnosis> {
     None
 }
 
+/// File name for an exported package (`ts()` has `:` and `.`, which Windows file names cannot hold the former of).
+pub fn export_filename(ts: &str) -> String { format!("nexus-diagnostics-{}.txt", ts.replace([':', '.'], "-")) }
+
 /// The diagnostic package: sanitised text with metadata, recent errors, auto-fix history and the log.
 pub fn export(meta: &str) -> String {
     let s = store().lock().unwrap();
@@ -190,6 +193,12 @@ mod tests {
         let x = export("meta");
         assert!(x.contains("logging: ON") && x.contains("e119") && !x.contains("[t] e0\n"));
         set_enabled(false);
+    }
+    #[test]
+    fn export_file_name_is_windows_safe() {
+        let n = export_filename("2026-12-15T03:14:42.123Z");
+        assert_eq!(n, "nexus-diagnostics-2026-12-15T03-14-42-123Z.txt");
+        assert!(!n.contains([':', '/', '\\']));
     }
     #[test]
     fn timestamp_shape() {

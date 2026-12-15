@@ -63,7 +63,7 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 ## 7. Hardware profiler / tuner
 - [ ] Settings → Auto-tuner readout: cores, RAM, refresh, **VRAM**, **Vulkan** values plausible vs Task Manager / dxdiag.
 - [ ] Hybrid CPU: efficiency-core count correct (if shown); otherwise `0`.
-- [ ] Options shown: `vo=gpu-next`, `gpu-api` (vulkan if loader present else d3d11), `hwdec=auto-copy`, cache bytes within 100–500 MB. Check mpv actually decodes with hardware (`hwdec-current` or GPU decode % in Task Manager).
+- [ ] Options shown: `vo=gpu-next`, `gpu-api` (vulkan if loader present else d3d11), `hwdec=auto-copy`, cache bytes within 100 MB–2 GiB. Check mpv actually decodes with hardware (`hwdec-current` or GPU decode % in Task Manager).
 
 ## 8. Seek + buffering (record numbers; SPEC §7.2 targets are unmeasured)
 - [ ] Local file: backward seek 5 s inside the played range — time to first frame `____ ms` (target <30 ms is a goal, not a claim).
@@ -123,3 +123,10 @@ Run on Windows 10/11 x64. Mark each item Pass / Fail / N/A and paste results int
 - [ ] Icon: Explorer, taskbar, installer show the Glass Play icon.
 - [ ] AI subtitles: with `whisper-cli.exe` in place, a short file gets subtitles; status line shows speed (x real time); auto-stop above 1.0x.
 
+
+## 0.1.13 additions (all unverified)
+- [ ] Settings → Tuner readout: `demuxer-max-bytes` ≈ ¼ of free RAM (max 2 GiB), `demuxer-readahead-secs` 300–1800, `scale=spline36`.
+- [ ] Stream a URL for 2 minutes: seek bar buffer edge keeps extending far ahead; ±60 s seek inside the buffer is instant; backward seek within 60 s needs no re-buffer.
+- [ ] Smooth motion toggle: 24/30 fps file on a 60 Hz display looks smoother, no audio glitches, toggle off restores.
+- [ ] Disk cache toggle, then open a new file: file appears in `%TEMP%\nexus-player-cache`, deleted when closed; check size after 10 min.
+- [ ] Export diagnostic package: note shows full path in Downloads, file opens; Open folder opens Explorer there.
