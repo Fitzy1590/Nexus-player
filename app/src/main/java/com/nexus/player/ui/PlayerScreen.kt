@@ -161,7 +161,11 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     // 250 ms UI clock; also drives auto-hide.
     LaunchedEffect(Unit) {
         while (true) {
-            now = System.currentTimeMillis()
+            val t = System.currentTimeMillis()
+            // `now` is read in the body by every HUD timer: write it only while one can be live, so an idle
+            // player is not recomposed 4×/s next to the video decoder. The window outlasts the timeout by 2 ticks so the HUD still hides.
+            val lastHud = maxOf(volumeHudAt, brightnessHudAt, zoomHudAt, seekHudAt)
+            if (now == 0L || overlay || stats || pending != null || t - lastHud < HUD_TIMEOUT_MS + 500L) now = t
             position = c.positionMs
             buffered = c.bufferedMs
             duration = c.durationMs

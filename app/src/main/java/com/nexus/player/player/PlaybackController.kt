@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import com.nexus.player.afr.FrameRateEstimator
 import com.nexus.player.afr.FrameRateMatcher
 import com.nexus.player.afr.Mode
 import com.nexus.player.audio.DspEngine
@@ -96,6 +97,8 @@ class PlaybackController(
     /** On-device AI English subtitles (opt-in; offered only when the file has no subtitle track). */
     val aiSubs = AiSubtitleController(activity, prefs, key, { player.currentPosition }, { player.isPlaying }, { player.currentMediaItem }, request.headers)
     private var aiOffered = false
+
+    private val stats = com.nexus.player.diag.SessionStats()
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) save() }
@@ -198,12 +201,18 @@ class PlaybackController(
         }
         override fun onVideoInputFormatChanged(t: AnalyticsListener.EventTime, f: Format, e: DecoderReuseEvaluation?) {
             DiagLog.log("video") { "format ${f.width}x${f.height} ${f.sampleMimeType} fps=${f.frameRate}" }
-            if (prefs.afr) applyAfr(f.frameRate)
+            if (prefs.afr) {
+                applyAfr(f.frameRate)
+                // No fps in the container (VFR / some TS): measure it from rendered frames, once.
+                if (f.frameRate == Format.NO_VALUE.toFloat() && !afrApplied && fpsProbe == null) startFpsProbe()
+            }
         }
         override fun onDroppedVideoFrames(t: AnalyticsListener.EventTime, dropped: Int, elapsedMs: Long) {
+            stats.onDropped(dropped)
             DiagLog.log("video") { "dropped=$dropped in ${elapsedMs}ms pos=${t.currentPlaybackPositionMs}" }
         }
         override fun onAudioUnderrun(t: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+            stats.onUnderrun()
             DiagLog.log("audio") { "underrun buf=${bufferSizeMs}ms sinceFeed=${elapsedSinceLastFeedMs}ms pos=${t.currentPlaybackPositionMs}" }
         }
         override fun onBandwidthEstimate(t: AnalyticsListener.EventTime, loadMs: Int, bytes: Long, bitrate: Long) {
@@ -429,6 +438,22 @@ class PlaybackController(
     private fun currentDisplay(): Display? =
         if (Build.VERSION.SDK_INT >= 30) activity.display else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay
 
+    private var afrApplied = false
+    @Volatile private var fpsProbe: FrameRateEstimator? = null
+    private val frameListener = object : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
+        override fun onVideoFrameAboutToBeRendered(presentationTimeUs: Long, releaseTimeNs: Long, format: Format, mediaFormat: android.media.MediaFormat?) {
+            val fps = fpsProbe?.onFrame(presentationTimeUs) ?: return
+            fpsProbe = null
+            player.clearVideoFrameMetadataListener(this)
+            DiagLog.log("afr") { "measured fps=$fps" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { applyAfr(fps) }
+        }
+    }
+    private fun startFpsProbe() {
+        fpsProbe = FrameRateEstimator()
+        player.setVideoFrameMetadataListener(frameListener)
+    }
+
     /** Mode switch only; Media3 already calls Surface.setFrameRate for seamless changes. */
     private fun applyAfr(fps: Float) {
         if (fps == Format.NO_VALUE.toFloat()) return
@@ -438,6 +463,7 @@ class PlaybackController(
         val pick = FrameRateMatcher.pick(d.supportedModes.map(::m), m(cur), fps) ?: return
         DiagLog.log("afr") { "fps=$fps current=${cur.refreshRate} -> ${pick.refresh}" }
         activity.window.attributes = activity.window.attributes.also { it.preferredDisplayModeId = pick.id }
+        afrApplied = true
         displayHz = pick.refresh
     }
 
@@ -452,6 +478,7 @@ class PlaybackController(
         val measured = if (player.isPlaying && wall > 2000) "%.3f".format((player.currentPosition - ratePos).toFloat() / wall) else "n/a"
         appendLine("playerSpeed=${player.playbackParameters.speed} audioTrackEnc=$audioEnc measuredRate=$measured (media s per wall s since last seek/pause/speed change, ${wall}ms window)")
         appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
+        appendLine(stats.summary(player.currentPosition, governor.stall.stalls, decoderName, displayHz, com.nexus.player.diag.SessionStats.gcCount()))
         appendLine("error=$error")
     }
 
@@ -471,7 +498,7 @@ class PlaybackController(
         val t = seekStartedAt
         if (t == 0L) return
         DiagLog.log("seek") { "latency stage=$stage ms=${android.os.SystemClock.elapsedRealtime() - t}" }
-        if (stage == "first-frame") seekStartedAt = 0L
+        if (stage == "first-frame") { stats.onSeekLatency(android.os.SystemClock.elapsedRealtime() - t); seekStartedAt = 0L }
     }
 
     fun release() {
@@ -480,6 +507,8 @@ class PlaybackController(
         save()
         sprites?.release()
         aiSubs.release()
+        // Hand the display back to the system's UI mode (the Shield would otherwise stay at the film rate).
+        if (afrApplied) runCatching { activity.window.attributes = activity.window.attributes.also { it.preferredDisplayModeId = 0 } }
         player.release()
     }
 

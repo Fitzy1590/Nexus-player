@@ -340,3 +340,10 @@
 - [x] `scripts/ci/windows.yml`: `release` job on `win-v*` tags (mingw cross build, SHA-256 checks of libmpv archive/DLL and WebView2Loader.dll, NSIS installer + portable zip, pre-release, not latest). `scripts/windows/package.sh` + `README.txt` template + `WEBVIEW2_LICENSE.txt`; `windows-installer.nsi` takes `-DSRC`/`-DOUTFILE`.
 - [x] Checked locally: `cargo build --release --locked --target x86_64-pc-windows-gnu` (3m27s), package.sh produced installer and zip (with 0.1.12 exe), YAML parses.
 - [ ] Workflow never run on GitHub; a person must copy it to `.github/workflows/windows.yml`. SourceForge download from a runner untested.
+
+## Phase 37 — Performance audit F7 + F1 + F6 + F3 (owner vote, 2026-12-18)
+- [x] F7 `diag/SessionStats.kt`: dropped frames/events, underruns, stalls, seek p50/p95, decoder, displayHz, ART GC count → `session:` line in the diagnostics State.
+- [x] F1 `PlayerScreen` UI clock writes `now` only while overlay, stats, scrub or a HUD timer (+500 ms) is live; idle playback no longer recomposes 4×/s.
+- [x] F3 `afr/FrameRateEstimator.kt`: fps from 30 rendered-frame PTS deltas (median, snapped to a standard rate within 1 %) when the container has none; display mode id cleared in `release()`.
+- [x] F6 `scripts/ci-android-release-job.yml` (`assembleRelease lintVitalRelease`); DEVICE_TEST sections 5–8.
+- [ ] Not compiled locally (no Android SDK); CI is the first compile. Not run on a Shield. **User: append the F6 job to `ci.yml`.** Merge/release not approved.

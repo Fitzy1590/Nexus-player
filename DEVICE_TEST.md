@@ -22,3 +22,17 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 ## 4. Scrub thumbnails (local files only)
 1. Open a local video via the file picker; wait ~10 s. Look for `[sprites] frames=60/60 ms=…`.
 2. Hold seek or drag the bar: a 160×90 preview should appear above the timecode.
+
+## 5. Session summary (SPEC §23 F7)
+1. Play 5+ min with Diagnostics on; seek a few times; Export Diagnostic Package.
+2. Find the `session:` line under State: dropped frames/events, underruns, stalls, seek p50/p95, decoder, displayHz, `gc=` count. Record it in FEATURE_PROGRESS.md as the Shield baseline before any tuning.
+
+## 6. UI idle recomposition (F1)
+1. Start playback, leave the HUD hidden 60 s; compare `dropped=` and `gc=` against 0.4.24 on the same file. Volume/zoom/seek HUDs must still appear and hide after ~1.5 s.
+
+## 7. AFR without container fps (F3)
+1. Play a TS/VFR file whose log shows `format … fps=-1.0`. Expect `[afr] measured fps=…` after ~1 s, then `[afr] fps=… -> …`.
+2. Exit the player: the display must return to its UI mode (Shield: 60 Hz or your set UI rate).
+
+## 8. Release build smoke test (F6)
+1. Install the minified release APK; play one file, open Settings, export diagnostics, run AI subtitles if supported. Any crash with `ClassNotFoundException`/`NoSuchMethodError` means a missing R8 keep rule.

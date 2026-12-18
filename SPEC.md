@@ -398,3 +398,9 @@ Audit: Windows set only `demuxer-max-bytes` (100–500 MB), `demuxer-max-back-by
 - [x] Diagnostics: export writes `nexus-diagnostics-<timestamp>.txt` to Downloads (fallback: app diagnostics folder), shows the full path, plus **Open folder** (`explorer.exe`).
 - Not done: torrent inbound listener/UPnP stays off (deliberate, SPEC §11); librqbit look-ahead stays 32 MB.
 - Unverified on Windows: all of it. Measure with a slow HTTP stream: `demuxer-cache-time` growth, a ±60 s seek inside the buffer (should be near instant), backward seek after 5 min, RAM use at 2 GiB cap, disk cache file growth, smooth motion on a 24/30 fps file at 60 Hz.
+
+## 23. Android/Shield performance audit (owner request, 2026-12-18)
+Audit: static read, nothing compiled or run (report: project files `audit-2026-12-18/AUDIT_REPORT.md`). Ten findings F1–F10.
+- [x] **Option A [RECOMMENDED]** — F7 session summary + F1 idle UI clock + F6 release build in CI + F3 AFR unknown-fps / restore mode (owner tap, 2026-12-18).
+- [ ] F2 baseline profile · [ ] F4 async MediaCodec queueing · [ ] F5 lower Shield cap · [ ] F8 AI-subs thread cap · [ ] F9 disk read-ahead (all wait on F7 measurements or a vote).
+Status: **VOTED — F7 + F1 + F6 + F3 (2026-12-18).** Merge/release not approved.
