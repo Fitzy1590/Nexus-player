@@ -22,7 +22,7 @@ class SessionStats {
         private const val MAX_SEEKS = 500
         /** Nearest-rank percentile of an ascending list; -1 when empty. */
         fun percentile(sorted: List<Long>, p: Int): Long =
-            if (sorted.isEmpty()) -1 else sorted[((p / 100.0 * sorted.size).toInt()).coerceIn(1, sorted.size) - 1]
+            if (sorted.isEmpty()) -1 else sorted[kotlin.math.ceil(p / 100.0 * sorted.size).toInt().coerceIn(1, sorted.size) - 1]
 
         /** ART GC runs since process start (API 23+; string stat), null if unavailable. */
         fun gcCount(): Long? = runCatching { android.os.Debug.getRuntimeStat("art.gc.gc-count").toLong() }.getOrNull()
