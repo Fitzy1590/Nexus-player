@@ -29,7 +29,7 @@ class DbMigrationTest {
             db.execSQL("INSERT INTO playback_state VALUES ('k', 1234, 9000, 0, 'a1', NULL, 1.1, 77)")
             db.version = 1
         }
-        val room = Room.databaseBuilder(app, NexusDb::class.java, file.path).addMigrations(NexusDb.MIGRATION_1_2).allowMainThreadQueries().build()
+        val room = Room.databaseBuilder(app, NexusDb::class.java, file.path).addMigrations(NexusDb.MIGRATION_1_2, NexusDb.MIGRATION_2_3).allowMainThreadQueries().build()
         try {
             val dao = room.playbackState()
             val old = runBlocking { dao.get("k") }!!
