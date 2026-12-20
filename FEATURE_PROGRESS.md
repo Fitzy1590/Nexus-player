@@ -354,3 +354,7 @@
 - [x] Design skills `taste`, `unslop`, `impeccable` already installed as plugins; `ui-hud.md` sets the pass order.
 - [x] Vote SPEC §24: Option A (C1+C2 first, HUD in PR 2), 2026-12-20.
 - [ ] Verification build not run: no Android SDK in this container; CI is the first compile.
+- [x] C1+C2 code (SPEC §24 Option A): `cast/` (`CastRules`, `CastMessage` codec, `Pairing`, `CastServer` Ktor CIO, `CastProtocolEngine` client, `DeviceDiscoveryManager` NSD + ping, `CastBus`), `service/ShieldCastDaemon`, Room v3 `CastDeviceEntity`/`CastDeviceDao` + `MIGRATION_2_3`, MainActivity heartbeat + command hook + TV-only daemon start + PIN on Home. Ktor 3.3.3.
+- [x] Tests written: codec, rules, pairing, loopback server (auth, PIN→token, commands, heartbeat), DB 2→3.
+- [ ] Not compiled, not run (no Android SDK here); CI is the first compile. Unverified on device: background `startActivity` from the daemon, `connectedDevice` FGS permission set, NSD `resolveService` on API 34+, R8 with Ktor.
+- [ ] Not built yet: Cast bottom sheet + Remembered Devices UI, phone-side pairing UI, auto-start on boot, C3 HUD (next PR).

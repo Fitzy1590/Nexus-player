@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Text
+import com.nexus.player.cast.CastBus
+import com.nexus.player.cast.CastCommand
+import com.nexus.player.cast.CastRules
+import com.nexus.player.cast.Heartbeat
 import com.nexus.player.diag.CrashLog
 import com.nexus.player.diag.DiagLog
 import com.nexus.player.intent.IntentParser
@@ -60,8 +65,29 @@ class MainActivity : ComponentActivity() {
         DiagLog.enabled = Prefs(this).diagnostics
         com.nexus.player.ui.theme.NexusThemeManager.init(this)
         IntentParser.parse(intent)?.let(::play)
+        // TV only: the phone never runs the receiver (SPEC §24).
+        if ((getSystemService(android.app.UiModeManager::class.java)).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+            runCatching { startForegroundService(Intent(this, com.nexus.player.service.ShieldCastDaemon::class.java)) }
         // Keep the caller's result current, so an exit that skips finish() (task removed, system finish) still reports progress.
         lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }
+        lifecycleScope.launch { // SPEC §24: TV heartbeat + remote commands from the phone
+            while (true) {
+                CastBus.heartbeat = controller?.let { Heartbeat(it.positionMs, it.durationMs, it.playing) }
+                delay(CastRules.HEARTBEAT_MS)
+            }
+        }
+        lifecycleScope.launch {
+            CastBus.commands.collect { cmd ->
+                val c = controller ?: return@collect
+                when (cmd) {
+                    is CastCommand.Seek -> c.seekTo(CastRules.clampSeek(cmd.positionMs, c.durationMs))
+                    is CastCommand.Volume -> c.nudgeVolume(cmd.delta)
+                    CastCommand.Pause -> c.pause()
+                    CastCommand.Resume -> c.play()
+                    is CastCommand.Play -> Unit // handled by the daemon via VIEW intent
+                }
+            }
+        }
         setContent {
             val c = controller
             if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) })
@@ -150,6 +176,8 @@ private fun Home(onOpen: () -> Unit) {
         Column(Modifier.glass().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("NEXUS PLAYER", style = Hud.Label.copy(color = Hud.Cyan))
             Text("Open a stream from Stremio, Nuvio, a browser or a file manager.", style = Hud.Ui.copy(fontSize = 18.sp))
+            val castPin by CastBus.pin.collectAsState()
+            castPin?.let { Text("CAST PIN  $it", style = Hud.Mono.copy(fontSize = 16.sp, color = Hud.Cyan)) }
             HudButton(onOpen, Modifier.focusRequester(focus)) { Text("Open local file") }
             HudButton({ settings = !settings }, selected = settings) { Text("Settings") }
             var crash by remember { mutableStateOf(CrashLog.read(ctx)) }

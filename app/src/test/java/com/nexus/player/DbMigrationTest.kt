@@ -43,4 +43,28 @@ class DbMigrationTest {
 
     @Test fun newRowsDefaultToNoZoom() =
         assertNull(PlaybackState("k", 0, 0, false, null, null, null, 0).zoom)
+
+    @Test fun v2RowSurvivesCastDeviceMigration() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val file = app.getDatabasePath("migrate3.db").apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL(
+                "CREATE TABLE playback_state (mediaKey TEXT NOT NULL, positionMs INTEGER NOT NULL, durationMs INTEGER NOT NULL, " +
+                    "completed INTEGER NOT NULL, audioTrackId TEXT, subtitleTrackId TEXT, speed REAL, updatedAt INTEGER NOT NULL, zoom REAL, PRIMARY KEY(mediaKey))",
+            )
+            db.execSQL("INSERT INTO playback_state VALUES ('k', 1234, 9000, 0, NULL, NULL, NULL, 77, 1.5)")
+            db.version = 2
+        }
+        val room = Room.databaseBuilder(app, NexusDb::class.java, file.path)
+            .addMigrations(NexusDb.MIGRATION_1_2, NexusDb.MIGRATION_2_3).allowMainThreadQueries().build()
+        try {
+            assertEquals(1234L, runBlocking { room.playbackState().get("k") }!!.positionMs)
+            val d = com.nexus.player.data.CastDeviceEntity("id1", "SHIELD", "192.168.1.5", 8942, 1L, true, "tok")
+            runBlocking { room.castDevices().upsert(d) }
+            assertEquals(d, runBlocking { room.castDevices().get("id1") })
+            runBlocking { room.castDevices().updateAddress("id1", "192.168.1.9", 8942, "SHIELD") }
+            assertEquals("192.168.1.9", runBlocking { room.castDevices().get("id1") }!!.ipAddress)
+            assertEquals(true, runBlocking { room.castDevices().get("id1") }!!.isFavorite)
+        } finally { room.close() }
+    }
 }
