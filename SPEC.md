@@ -404,3 +404,16 @@ Audit: static read, nothing compiled or run (report: project files `audit-2026-1
 - [x] **Option A [RECOMMENDED]** — F7 session summary + F1 idle UI clock + F6 release build in CI + F3 AFR unknown-fps / restore mode (owner tap, 2026-12-18).
 - [ ] F2 baseline profile · [ ] F4 async MediaCodec queueing · [ ] F5 lower Shield cap · [ ] F8 AI-subs thread cap · [ ] F9 disk read-ahead (all wait on F7 measurements or a vote).
 Status: **VOTED — F7 + F1 + F6 + F3 (2026-12-18).** Merge/release not approved.
+
+## 24. Phone-to-Shield casting, Option B (owner request, 2026-12-20)
+Audit (Phase 1, static): one `app` module (`com.fitzy.nexusplayer`, minSdk 26) serves phone and TV; Room DB v2 (`PlaybackState` only); no Ktor, `NsdManager` or WebSocket code exists; double-tap seek (`DoubleTapZone`), seek bar (`NexusSeekBar`), software volume 0–200 % (P4) and AFR (P7) already exist and are reused, not rebuilt. [ESTABLISHED]
+- Roles: TV (Shield / Google TV) = renderer via existing `PlaybackController`; phone = remote. Phone sends commands, never media.
+- C1 Discovery: Cast button → bottom sheet → `NsdManager` `_nexusplayer._tcp`. "Remembered devices" from Room `CastDeviceEntity` (`device_id`, `display_name`, `ip_address`, `port`, `last_connected_timestamp`, `is_favorite`) with Online/Offline ping; tap connects without waiting for a scan. DB v2→v3 needs a tested `Migration`.
+- C2 Protocol: Ktor WebSocket, port `8942`, JSON. `CAST_PLAY` (`stream_url`, `headers`, `start_position_ms`, `audio_track_id`, `subtitles`), `SEEK` (`position_ms`), `VOLUME`, TV→phone `HEARTBEAT` every 1 s. Details in `.claude/rules/cast-engine.md`.
+- C3 Remote HUD: double-tap ∓10 s with haptic, `isScrubbing` seek bar, `mm:ss / mm:ss` heartbeat sync, volume-key interception while connected. Palette bg `#0F1522`, cyan `#00F2FE`, mint `#10B981`.
+- C4 Security (added by audit): pairing token required on every socket; `http`/`https` URL allowlist; `headers` redacted in all logs. An open LAN socket that accepts URLs + auth headers would otherwise let any device on the network drive the TV. [PLAUSIBLE: standard LAN-service threat]
+- Open items: Ktor version/engine and `resolveService` behaviour on API 34+ [UNCERTAIN — check docs at implementation]. Palette `#0F1522` differs from the app token `#0B0E14` (§4): used for the remote HUD only unless the owner says otherwise. "Volume" = app software gain; Shield has no system volume. Haptic `LongPress` on double-tap is as requested. `permissions.defaultMode: "auto"` in settings unverified against the installed Claude Code version.
+- Not done: no app code, nothing compiled (no Android SDK in this container).
+- [x] **Option A [RECOMMENDED]** — Phase 2: C1 + C2 (discovery, persistence, `CAST_PLAY`/`SEEK`/heartbeat, pairing token) first, HUD C3 in a second PR.
+- [ ] **Option B** — Phase 2: all of C1–C4 in one PR.
+Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 + C2 only; C3 HUD needs its own PR.

@@ -347,3 +347,16 @@
 - [x] F3 `afr/FrameRateEstimator.kt`: fps from 30 rendered-frame PTS deltas (median, snapped to a standard rate within 1 %) when the container has none; display mode id cleared in `release()`.
 - [x] F6 `scripts/ci-android-release-job.yml` (`assembleRelease lintVitalRelease`); DEVICE_TEST sections 5–8.
 - [ ] Not compiled locally (no Android SDK); CI is the first compile. Not run on a Shield. **User: append the F6 job to `ci.yml`.** Merge/release not approved.
+
+## Phase 38 — Phone-to-Shield casting, Phase 1 scaffold (2026-12-20, SPEC §24)
+- [x] Audit: no Ktor/NSD code; double-tap, seek bar, soft volume, AFR already exist and are reused.
+- [x] Rules: `.claude/rules/cast-engine.md`, `device-discovery.md`, `ui-hud.md`; `CLAUDE.md` pointers; settings: `defaultMode: auto`, Edit deny for workflows/keystores/.env (Stop build hook already existed).
+- [x] Design skills `taste`, `unslop`, `impeccable` already installed as plugins; `ui-hud.md` sets the pass order.
+- [x] Vote SPEC §24: Option A (C1+C2 first, HUD in PR 2), 2026-12-20.
+- [ ] Verification build not run: no Android SDK in this container; CI is the first compile.
+- [x] C1+C2 code (SPEC §24 Option A): `cast/` (`CastRules`, `CastMessage` codec, `Pairing`, `CastServer` Ktor CIO, `CastProtocolEngine` client, `DeviceDiscoveryManager` NSD + ping, `CastBus`), `service/ShieldCastDaemon`, Room v3 `CastDeviceEntity`/`CastDeviceDao` + `MIGRATION_2_3`, MainActivity heartbeat + command hook + TV-only daemon start + PIN on Home. Ktor 3.3.3.
+- [x] Tests written: codec, rules, pairing, loopback server (auth, PIN→token, commands, heartbeat), DB 2→3.
+- [x] CI green (assembleDebug, 146+ unit tests incl. loopback server, lint). Not run on a device. Unverified on device: background `startActivity` from the daemon, `connectedDevice` FGS permission set, NSD `resolveService` on API 34+, R8 with Ktor.
+- [ ] Not built yet: Cast bottom sheet + Remembered Devices UI, phone-side pairing UI, auto-start on boot, C3 HUD (next PR).
+- [x] Phone side (SPEC §24 C1 sheet + C3): `CastSession` (scan, remembered devices, ping, connect/PIN, cast, stop), `ui/cast/CastSheet` (Remembered Devices, Online/Offline), `ui/remote/SmartRemoteHUD` (double-tap halves ∓10 s + LongPress haptic, `isScrubbing` bar, `mm:ss / mm:ss` heartbeat clock, edge overlay), Cast button in `PlayerScreen` (phone only), volume keys → TV while casting, `RemoteLogicTest`.
+- [ ] Design skills `taste`/`unslop`/`impeccable` were NOT executed on the HUD; the rules were applied by hand (no emoji, no glow/gradient, 44 dp targets, mono timecode). Run them once on a device screenshot.

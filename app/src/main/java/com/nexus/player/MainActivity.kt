@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Text
+import com.nexus.player.cast.CastBus
+import com.nexus.player.cast.CastCommand
+import com.nexus.player.cast.CastRules
+import com.nexus.player.cast.CastSession
+import com.nexus.player.cast.RemoteLogic
+import com.nexus.player.ui.cast.CastSheet
+import com.nexus.player.ui.remote.SmartRemoteHUD
+import com.nexus.player.cast.Heartbeat
 import com.nexus.player.diag.CrashLog
 import com.nexus.player.diag.DiagLog
 import com.nexus.player.intent.IntentParser
@@ -49,6 +58,8 @@ import com.nexus.player.ui.glass
 class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<PlaybackController?>(null)
     private var completed = false
+    private val cast by lazy { CastSession(this, lifecycleScope) }
+    private var castSheet by mutableStateOf(false)
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) play(StreamRequest(uri.toString(), null, null, emptyMap()))
@@ -60,13 +71,49 @@ class MainActivity : ComponentActivity() {
         DiagLog.enabled = Prefs(this).diagnostics
         com.nexus.player.ui.theme.NexusThemeManager.init(this)
         IntentParser.parse(intent)?.let(::play)
+        // TV only: the phone never runs the receiver (SPEC §24).
+        if (isTv())
+            runCatching { startForegroundService(Intent(this, com.nexus.player.service.ShieldCastDaemon::class.java)) }
         // Keep the caller's result current, so an exit that skips finish() (task removed, system finish) still reports progress.
         lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }
+        lifecycleScope.launch { // SPEC §24: TV heartbeat + remote commands from the phone
+            while (true) {
+                CastBus.heartbeat = controller?.let { Heartbeat(it.positionMs, it.durationMs, it.playing) }
+                delay(CastRules.HEARTBEAT_MS)
+            }
+        }
+        lifecycleScope.launch {
+            CastBus.commands.collect { cmd ->
+                val c = controller ?: return@collect
+                when (cmd) {
+                    is CastCommand.Seek -> c.seekTo(CastRules.clampSeek(cmd.positionMs, c.durationMs))
+                    is CastCommand.Volume -> c.nudgeVolume(cmd.delta)
+                    CastCommand.Pause -> c.pause()
+                    CastCommand.Resume -> c.play()
+                    is CastCommand.Play -> Unit // handled by the daemon via VIEW intent
+                }
+            }
+        }
         setContent {
             val c = controller
-            if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) })
+            val casting by cast.casting.collectAsState()
+            if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
+            else if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
+                onCast = if (isTv()) null else ({ castSheet = true }))
             else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
+            if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
         }
+    }
+
+    private fun isTv() = getSystemService(android.app.UiModeManager::class.java).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+
+    /** While casting, the phone's volume keys drive the TV's software gain instead of the phone (SPEC §24). */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (cast.casting.value && (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            cast.volume(if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) RemoteLogic.VOLUME_STEP else -RemoteLogic.VOLUME_STEP)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -150,6 +197,8 @@ private fun Home(onOpen: () -> Unit) {
         Column(Modifier.glass().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("NEXUS PLAYER", style = Hud.Label.copy(color = Hud.Cyan))
             Text("Open a stream from Stremio, Nuvio, a browser or a file manager.", style = Hud.Ui.copy(fontSize = 18.sp))
+            val castPin by CastBus.pin.collectAsState()
+            castPin?.let { Text("CAST PIN  $it", style = Hud.Mono.copy(fontSize = 16.sp, color = Hud.Cyan)) }
             HudButton(onOpen, Modifier.focusRequester(focus)) { Text("Open local file") }
             HudButton({ settings = !settings }, selected = settings) { Text("Settings") }
             var crash by remember { mutableStateOf(CrashLog.read(ctx)) }

@@ -31,5 +31,6 @@ object HudIcons {
     val Subs = icon("subs", "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 12h4M13 12h4M7 15h10")
     val Speed = icon("speed", "M12 14l4-4M4.9 19a9 9 0 1 1 14.2 0")
     val Stats = icon("stats", "M4 20V10M10 20V4M16 20v-7M22 20H2")
+    val Cast = icon("cast", "M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01")
     val Settings = icon("settings", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2M16 4v4M10 10v4M18 16v4")
 }

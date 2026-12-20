@@ -37,20 +37,28 @@ interface PlaybackStateDao {
     suspend fun upsert(state: PlaybackState)
 }
 
-@Database(entities = [PlaybackState::class], version = 2, exportSchema = false)
+@Database(entities = [PlaybackState::class, CastDeviceEntity::class], version = 3, exportSchema = false)
 abstract class NexusDb : RoomDatabase() {
     abstract fun playbackState(): PlaybackStateDao
+    abstract fun castDevices(): CastDeviceDao
 
     companion object {
         @Volatile private var instance: NexusDb? = null
         fun get(ctx: Context): NexusDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, NexusDb::class.java, "nexus.db")
-                .addMigrations(MIGRATION_1_2).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
                 .also { instance = it }
         }
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE playback_state ADD COLUMN zoom REAL")
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+                "CREATE TABLE IF NOT EXISTS cast_device (device_id TEXT NOT NULL, display_name TEXT NOT NULL, ip_address TEXT NOT NULL, " +
+                    "port INTEGER NOT NULL, last_connected_timestamp INTEGER NOT NULL, is_favorite INTEGER NOT NULL, pair_token TEXT, PRIMARY KEY(device_id))",
+            )
         }
 
         private val VOLATILE = setOf("token", "access_token", "sig", "signature", "expires", "exp", "e", "st", "hdnts", "auth")
