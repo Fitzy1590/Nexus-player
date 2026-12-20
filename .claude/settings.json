@@ -17,8 +17,13 @@
       "Read(./.env*)",
       "Read(**/*.jks)",
       "Read(**/*.p12)",
-      "Read(**/*.keystore)"
-    ]
+      "Read(**/*.keystore)",
+      "Edit(.github/workflows/**)",
+      "Edit(**/*.jks)",
+      "Edit(**/*.keystore)",
+      "Edit(./.env*)"
+    ],
+    "defaultMode": "auto"
   },
   "hooks": {
     "Stop": [

@@ -347,3 +347,10 @@
 - [x] F3 `afr/FrameRateEstimator.kt`: fps from 30 rendered-frame PTS deltas (median, snapped to a standard rate within 1 %) when the container has none; display mode id cleared in `release()`.
 - [x] F6 `scripts/ci-android-release-job.yml` (`assembleRelease lintVitalRelease`); DEVICE_TEST sections 5–8.
 - [ ] Not compiled locally (no Android SDK); CI is the first compile. Not run on a Shield. **User: append the F6 job to `ci.yml`.** Merge/release not approved.
+
+## Phase 38 — Phone-to-Shield casting, Phase 1 scaffold (2026-12-20, SPEC §24)
+- [x] Audit: no Ktor/NSD code; double-tap, seek bar, soft volume, AFR already exist and are reused.
+- [x] Rules: `.claude/rules/cast-engine.md`, `device-discovery.md`, `ui-hud.md`; `CLAUDE.md` pointers; settings: `defaultMode: auto`, Edit deny for workflows/keystores/.env (Stop build hook already existed).
+- [x] Design skills `taste`, `unslop`, `impeccable` already installed as plugins; `ui-hud.md` sets the pass order.
+- [ ] **Vote in SPEC §24** (A/B). No cast code until `[x]`.
+- [ ] Verification build not run: no Android SDK in this container; CI is the first compile.
