@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import androidx.media3.common.util.UnstableApi
 import com.nexus.player.MainActivity
 import com.nexus.player.cast.CastBus
 import com.nexus.player.cast.CastCommand
@@ -21,6 +22,7 @@ import com.nexus.player.cast.Pairing
 import com.nexus.player.diag.DiagLog
 
 /** TV-side receiver: Ktor socket + mDNS advertisement. Starts MainActivity through the normal VIEW intent path for CAST_PLAY. */
+@UnstableApi
 class ShieldCastDaemon : Service() {
     private var server: CastServer? = null
     private var discovery: DeviceDiscoveryManager? = null
