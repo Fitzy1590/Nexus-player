@@ -414,6 +414,6 @@ Audit (Phase 1, static): one `app` module (`com.fitzy.nexusplayer`, minSdk 26) s
 - C4 Security (added by audit): pairing token required on every socket; `http`/`https` URL allowlist; `headers` redacted in all logs. An open LAN socket that accepts URLs + auth headers would otherwise let any device on the network drive the TV. [PLAUSIBLE: standard LAN-service threat]
 - Open items: Ktor version/engine and `resolveService` behaviour on API 34+ [UNCERTAIN — check docs at implementation]. Palette `#0F1522` differs from the app token `#0B0E14` (§4): used for the remote HUD only unless the owner says otherwise. "Volume" = app software gain; Shield has no system volume. Haptic `LongPress` on double-tap is as requested. `permissions.defaultMode: "auto"` in settings unverified against the installed Claude Code version.
 - Not done: no app code, nothing compiled (no Android SDK in this container).
-- [ ] **Option A [RECOMMENDED]** — Phase 2: C1 + C2 (discovery, persistence, `CAST_PLAY`/`SEEK`/heartbeat, pairing token) first, HUD C3 in a second PR.
+- [x] **Option A [RECOMMENDED]** — Phase 2: C1 + C2 (discovery, persistence, `CAST_PLAY`/`SEEK`/heartbeat, pairing token) first, HUD C3 in a second PR.
 - [ ] **Option B** — Phase 2: all of C1–C4 in one PR.
-Status: **AWAITING VOTE (2026-12-20).** Phase gate closed for cast code.
+Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 + C2 only; C3 HUD needs its own PR.

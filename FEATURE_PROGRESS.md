@@ -352,5 +352,5 @@
 - [x] Audit: no Ktor/NSD code; double-tap, seek bar, soft volume, AFR already exist and are reused.
 - [x] Rules: `.claude/rules/cast-engine.md`, `device-discovery.md`, `ui-hud.md`; `CLAUDE.md` pointers; settings: `defaultMode: auto`, Edit deny for workflows/keystores/.env (Stop build hook already existed).
 - [x] Design skills `taste`, `unslop`, `impeccable` already installed as plugins; `ui-hud.md` sets the pass order.
-- [ ] **Vote in SPEC §24** (A/B). No cast code until `[x]`.
+- [x] Vote SPEC §24: Option A (C1+C2 first, HUD in PR 2), 2026-12-20.
 - [ ] Verification build not run: no Android SDK in this container; CI is the first compile.
