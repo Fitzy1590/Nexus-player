@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,6 +48,7 @@ class DeviceDiscoveryManager(ctx: Context) {
 
     /** Phone side: emits each resolved device; stops discovery when the collector (the sheet) goes away. */
     fun discover(): Flow<DiscoveredDevice> = callbackFlow {
+        val scope = this
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(t: String) {}
             override fun onDiscoveryStopped(t: String) {}
@@ -54,7 +56,7 @@ class DeviceDiscoveryManager(ctx: Context) {
             override fun onStopDiscoveryFailed(t: String, e: Int) {}
             override fun onServiceLost(s: NsdServiceInfo) {}
             override fun onServiceFound(s: NsdServiceInfo) {
-                launch { resolve(s)?.let { trySend(it) } }
+                scope.launch { resolve(s)?.let { trySend(it) } }
             }
         }
         nsd.discoverServices(CastRules.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l)
