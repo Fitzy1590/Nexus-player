@@ -16,6 +16,7 @@ import com.nexus.player.cast.CastBus
 import com.nexus.player.cast.CastCommand
 import com.nexus.player.cast.CastRules
 import com.nexus.player.cast.CastServer
+import com.nexus.player.cast.Heartbeat
 import com.nexus.player.cast.DeviceDiscoveryManager
 import com.nexus.player.cast.PairStore
 import com.nexus.player.cast.Pairing
@@ -39,7 +40,7 @@ class ShieldCastDaemon : Service() {
                 set(v) { prefs.edit().putString("token", v).apply() }
         })
         CastBus.pin.value = pairing.pin
-        server = CastServer(CastRules.PORT, pairing, ::onCommand) { CastBus.heartbeat }.also { it.start() }
+        server = CastServer(CastRules.PORT, pairing, ::onCommand) { CastBus.heartbeat ?: Heartbeat(0, 0, false) }.also { it.start() }
         discovery = DeviceDiscoveryManager(this).also { it.register(CastRules.PORT, Build.MODEL ?: "Nexus Player") }
         return START_STICKY
     }

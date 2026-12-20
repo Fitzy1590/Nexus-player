@@ -358,3 +358,5 @@
 - [x] Tests written: codec, rules, pairing, loopback server (auth, PIN→token, commands, heartbeat), DB 2→3.
 - [x] CI green (assembleDebug, 146+ unit tests incl. loopback server, lint). Not run on a device. Unverified on device: background `startActivity` from the daemon, `connectedDevice` FGS permission set, NSD `resolveService` on API 34+, R8 with Ktor.
 - [ ] Not built yet: Cast bottom sheet + Remembered Devices UI, phone-side pairing UI, auto-start on boot, C3 HUD (next PR).
+- [x] Phone side (SPEC §24 C1 sheet + C3): `CastSession` (scan, remembered devices, ping, connect/PIN, cast, stop), `ui/cast/CastSheet` (Remembered Devices, Online/Offline), `ui/remote/SmartRemoteHUD` (double-tap halves ∓10 s + LongPress haptic, `isScrubbing` bar, `mm:ss / mm:ss` heartbeat clock, edge overlay), Cast button in `PlayerScreen` (phone only), volume keys → TV while casting, `RemoteLogicTest`.
+- [ ] Design skills `taste`/`unslop`/`impeccable` were NOT executed on the HUD; the rules were applied by hand (no emoji, no glow/gradient, 44 dp targets, mono timecode). Run them once on a device screenshot.

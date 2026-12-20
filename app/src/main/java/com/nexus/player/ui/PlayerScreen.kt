@@ -104,7 +104,7 @@ private const val SWIPE_SEEK_SPAN_MS = 120_000L
 
 @UnstableApi
 @Composable
-fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploadDiagnostics: (() -> Unit)? = null) {
+fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploadDiagnostics: (() -> Unit)? = null, onCast: (() -> Unit)? = null) {
     val player = c.player
     var overlay by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
@@ -481,6 +481,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                             item { HudButton({ toggle(Panel.SUBS) }, selected = panel == Panel.SUBS, icon = HudIcons.Subs, label = "Subs") }
                             item { HudButton({ toggle(Panel.SPEED) }, selected = panel == Panel.SPEED, icon = HudIcons.Speed, label = "${fmt2(c.speed)}×") }
                             if (zoom != 1f) item { HudButton({ zoom = 1f; zoomHudAt = System.currentTimeMillis() }) { Text("Zoom ${Math.round(zoom * 100)}% · Reset") } }
+                            onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
                             item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }
                             item { HudButton({ toggle(Panel.SETTINGS) }, selected = panel == Panel.SETTINGS, icon = HudIcons.Settings, label = "Settings") }
                         }

@@ -35,6 +35,10 @@ import androidx.tv.material3.Text
 import com.nexus.player.cast.CastBus
 import com.nexus.player.cast.CastCommand
 import com.nexus.player.cast.CastRules
+import com.nexus.player.cast.CastSession
+import com.nexus.player.cast.RemoteLogic
+import com.nexus.player.ui.cast.CastSheet
+import com.nexus.player.ui.remote.SmartRemoteHUD
 import com.nexus.player.cast.Heartbeat
 import com.nexus.player.diag.CrashLog
 import com.nexus.player.diag.DiagLog
@@ -54,6 +58,8 @@ import com.nexus.player.ui.glass
 class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<PlaybackController?>(null)
     private var completed = false
+    private val cast by lazy { CastSession(this, lifecycleScope) }
+    private var castSheet by mutableStateOf(false)
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) play(StreamRequest(uri.toString(), null, null, emptyMap()))
@@ -66,7 +72,7 @@ class MainActivity : ComponentActivity() {
         com.nexus.player.ui.theme.NexusThemeManager.init(this)
         IntentParser.parse(intent)?.let(::play)
         // TV only: the phone never runs the receiver (SPEC §24).
-        if ((getSystemService(android.app.UiModeManager::class.java)).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+        if (isTv())
             runCatching { startForegroundService(Intent(this, com.nexus.player.service.ShieldCastDaemon::class.java)) }
         // Keep the caller's result current, so an exit that skips finish() (task removed, system finish) still reports progress.
         lifecycleScope.launch { while (true) { delay(RESULT_HEARTBEAT_MS); reportResult() } }
@@ -90,9 +96,24 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val c = controller
-            if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) })
+            val casting by cast.casting.collectAsState()
+            if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
+            else if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
+                onCast = if (isTv()) null else ({ castSheet = true }))
             else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
+            if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
         }
+    }
+
+    private fun isTv() = getSystemService(android.app.UiModeManager::class.java).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+
+    /** While casting, the phone's volume keys drive the TV's software gain instead of the phone (SPEC §24). */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (cast.casting.value && (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            cast.volume(if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) RemoteLogic.VOLUME_STEP else -RemoteLogic.VOLUME_STEP)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
