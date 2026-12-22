@@ -59,6 +59,23 @@ object ShareLink {
         return uri.host.equals("fb.watch", true) || uri.path.orEmpty().startsWith("/share/")
     }
 
+    /**
+     * The address the video plugin accepts, from a redirect [location]: tracking parameters dropped
+     * (except the `v` video id), login walls unwrapped. Null when it leaves Facebook or is only the wall.
+     */
+    fun canonicalFacebook(location: String): String? {
+        val uri = runCatching { URI(location) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        if (uri.scheme != "https" || !isDomain(host, "facebook.com")) return null
+        val query = uri.rawQuery.orEmpty().split('&')
+        if (uri.path.orEmpty().startsWith("/login")) {
+            val next = query.firstOrNull { it.startsWith("next=") } ?: return null
+            return runCatching { URLDecoder.decode(next.substringAfter('='), "UTF-8") }.getOrNull()?.let(::canonicalFacebook)
+        }
+        val id = query.filter { q -> listOf("v=", "story_fbid=", "id=").any(q::startsWith) }.joinToString("&")
+        return "https://$host${uri.rawPath}" + if (id.isEmpty()) "" else "?$id"
+    }
+
     fun facebookEmbedUrl(url: String): String =
         "https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&href=" + URLEncoder.encode(url, "UTF-8")
 

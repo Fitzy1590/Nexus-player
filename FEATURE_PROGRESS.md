@@ -368,3 +368,5 @@
 ## Audit and 0.6.0 (SPEC §26, 2026-12-22)
 - [x] Playback, resume, AFR, memory-reaper and cast fixes; CI green.
 - [ ] Unverified on device: all of the above.
+- [x] 0.6.1: Facebook short links resolved with a non-browser User-Agent (0.6.0 showed "Video unavailable" on a shared Reel); Direct Share shortcut.
+- [ ] Unverified on a phone: the Reel fix (facebook.com is blocked in the build container) and top-row placement.
