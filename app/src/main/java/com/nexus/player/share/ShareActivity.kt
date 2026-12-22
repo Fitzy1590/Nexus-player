@@ -2,6 +2,10 @@ package com.nexus.player.share
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.res.Configuration
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -23,6 +27,7 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 private const val MAX_REDIRECTS = 4
+private const val DOUBLE_TAP_SEEK_S = 10
 
 /**
  * Entry point for "Share → Nexus Player" (SPEC §25). Media links and files go to [MainActivity];
@@ -32,6 +37,11 @@ class ShareActivity : Activity() {
     private var web: WebView? = null
     private var fullscreen: View? = null
     private var link: String? = null
+    private var area: FrameLayout? = null
+    private var reload: (() -> Unit)? = null // Facebook only: its plugin lays itself out once, at load
+    private var speed = 1f
+    private var startAt = 0.0
+    private var aspect = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,10 +114,13 @@ class ShareActivity : Activity() {
         return current
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun embed(target: ShareTarget, original: String) {
         link = original
         web?.destroy()
+        speed = 1f
+        startAt = 0.0
+        aspect = 0f
         val view = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
@@ -120,23 +133,55 @@ class ShareActivity : Activity() {
                     open(r.url)
                     return true
                 }
+
+                override fun onPageFinished(v: WebView, url: String) {
+                    if (target !is ShareTarget.Facebook) return
+                    v.evaluateJavascript(ShareLink.facebookScript(startAt, speed), null)
+                    watchAspect(v)
+                }
             }
         }
         web = view
+        // Double-tap the left or right third to seek. YouTube's own player already does this.
+        if (target is ShareTarget.Facebook) {
+            val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    if (e.x < view.width / 3f) seek(-DOUBLE_TAP_SEEK_S)
+                    else if (e.x > view.width * 2 / 3f) seek(DOUBLE_TAP_SEEK_S)
+                    return true
+                }
+            })
+            view.setOnTouchListener { _, e -> taps.onTouchEvent(e); false }
+        }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        // The button sits below the player, never over it (YouTube terms forbid overlays).
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
-            addView(view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(Button(this@ShareActivity).apply {
-                text = "Not playing? Open in original app"
+        // Controls sit below the player, never over it (YouTube terms forbid overlays).
+        val holder = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)) }
+        area = holder
+        val bar = LinearLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            fun button(label: String, onClick: (Button) -> Unit) = Button(this@ShareActivity).apply {
+                text = label
                 isAllCaps = false
                 minHeight = (48 * resources.displayMetrics.density).toInt()
                 setTextColor(Color.parseColor("#00F2FE"))
-                setBackgroundColor(Color.parseColor("#0F172A"))
-                setOnClickListener { link?.let { open(Uri.parse(it)) } }
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnClickListener { onClick(this) }
+                this@apply.addView(this, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            button("-10s") { seek(-DOUBLE_TAP_SEEK_S) }
+            button("Speed 1×") {
+                speed = ShareLink.nextSpeed(speed)
+                it.text = "Speed ${speed.toString().removeSuffix(".0")}×"
+                web?.evaluateJavascript("window.nxRate&&nxRate($speed)", null)
+            }
+            button("+10s") { seek(DOUBLE_TAP_SEEK_S) }
+            button("Open app") { link?.let { open(Uri.parse(it)) } }
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            addView(holder, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         root.addView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         view.webChromeClient = object : WebChromeClient() {
@@ -154,7 +199,57 @@ class ShareActivity : Activity() {
         }
         setContentView(root)
         val origin = "https://$packageName"
-        view.loadDataWithBaseURL(origin, ShareLink.embedHtml(target, origin), "text/html", "utf-8", null)
+        reload = null
+        when (target) {
+            is ShareTarget.YouTube -> view.loadDataWithBaseURL(origin, ShareLink.embedHtml(target, origin), "text/html", "utf-8", null)
+            is ShareTarget.Facebook -> {
+                val load = { view.loadUrl(ShareLink.facebookEmbedUrl(target.url), mapOf("Referer" to origin)) }
+                reload = load
+                load()
+            }
+            is ShareTarget.Direct -> error("direct links play natively")
+        }
+    }
+
+    private fun seek(seconds: Int) {
+        web?.evaluateJavascript("window.nxSeek&&nxSeek($seconds)", null)
+    }
+
+    /** The plugin zooms to the view's width, so size the view to the video's own shape once it is known. */
+    private fun watchAspect(view: WebView, tries: Int = 20) {
+        view.evaluateJavascript("(function(){var e=document.querySelector('video');return e&&e.videoHeight?e.videoWidth/e.videoHeight:0})()") { r ->
+            if (view !== web) return@evaluateJavascript
+            val found = r.toFloatOrNull() ?: 0f
+            if (found <= 0f) {
+                if (tries > 0) view.postDelayed({ if (view === web) watchAspect(view, tries - 1) }, 500)
+            } else if (aspect == 0f) {
+                aspect = found
+                resize()
+            }
+        }
+    }
+
+    /** Fits the view to the screen and, if that changed its size, reloads at the same position. */
+    private fun resize() {
+        val view = web ?: return
+        val holder = area ?: return
+        val load = reload ?: return
+        holder.post {
+            val (w, h) = ShareLink.fit(holder.width, holder.height, aspect)
+            if (view !== web || (w == view.width && h == view.height)) return@post
+            view.evaluateJavascript("(function(){var e=document.querySelector('video');return e?e.currentTime:0})()") { r ->
+                if (view !== web) return@evaluateJavascript
+                startAt = r.toDoubleOrNull() ?: 0.0
+                view.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
+                view.post(load)
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Wait for the rotated layout before measuring.
+        area?.let { holder -> holder.post { holder.post { resize() } } }
     }
 
     private fun open(uri: Uri) {

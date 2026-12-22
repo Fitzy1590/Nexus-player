@@ -43,6 +43,17 @@ class ShareLinkTest {
         assertNull(ShareLink.canonicalFacebook("https://evil.test/reel/1"))
     }
 
+    @Test fun videoFitsTheScreenInBothOrientations() {
+        assertEquals(1080 to 1920, ShareLink.fit(1080, 2200, 9f / 16f))
+        assertEquals(562 to 1000, ShareLink.fit(2200, 1000, 0.5625f))
+        assertEquals(2200 to 1000, ShareLink.fit(2200, 1000, 0f))
+    }
+
+    @Test fun speedButtonCycles() {
+        assertEquals(1.25f, ShareLink.nextSpeed(1f), 0f)
+        assertEquals(1f, ShareLink.nextSpeed(2f), 0f)
+    }
+
     @Test fun nothingPlayable() {
         assertNull(ShareLink.parse(null))
         assertNull(ShareLink.parse("no link here"))
@@ -50,7 +61,7 @@ class ShareLinkTest {
     }
 
     @Test fun embedCannotBeBrokenOutOfByTheSharedUrl() {
-        val html = ShareLink.embedHtml(ShareTarget.Facebook("https://facebook.com/x'\"><script>"), "https://app.id")
-        assertFalse("<script>" in html)
+        val url = ShareLink.facebookEmbedUrl("https://facebook.com/x'\"><script>")
+        assertFalse("<script>" in url || "'" in url)
     }
 }

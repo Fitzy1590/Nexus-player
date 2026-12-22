@@ -428,3 +428,4 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - Fixed: player UI kept the released player after a new VIEW intent; resume loaded from 0 before seeking; network retry un-paused a backgrounded player; behind-live-window ended in an error; AFR fps probe called the player off the main thread; memory-reaper rebuild restarted at the caller's old position; a dropped TV link could crash the phone; screen could dim during playback; constant-bitrate seeking off; diagnostic log timestamp race.
 - Not changed (need device measurements): async codec queueing, baseline profile, Shield buffer cap, AI-subtitle thread cap, disk read-ahead.
 - Not run on a device.
+- [x] Owner request after testing 0.6.1: speeds 1.5×, 1.75×, 2× in the native player; shared videos get autoplay, a speed button, ±10 s, double-tap seek (Facebook) and a fit-to-screen view.

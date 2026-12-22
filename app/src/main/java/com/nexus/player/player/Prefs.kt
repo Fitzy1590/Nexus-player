@@ -74,8 +74,8 @@ class Prefs(ctx: Context) {
 
     companion object {
         val SEEK_STEPS = listOf(2, 3, 5, 10)
-        /** 1.00×–1.30× in 0.05 steps. */
-        val SPEEDS = (20..26).map { it / 20f }
+        /** 1.00×–1.30× in 0.05 steps, then 1.5×, 1.75× and 2×. */
+        val SPEEDS = (20..26).map { it / 20f } + listOf(1.5f, 1.75f, 2f)
         /** Any value (stored, saved per-item, requested) → nearest of [SPEEDS]; NaN → 1×. */
         fun snapSpeed(v: Float): Float = if (v.isNaN()) 1f else SPEEDS.minBy { kotlin.math.abs(it - v) }
         val BUFFER_MINUTES = listOf(3, 10, 20, 30)
