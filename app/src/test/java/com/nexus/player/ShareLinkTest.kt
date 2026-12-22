@@ -1,0 +1,47 @@
+package com.nexus.player
+
+import com.nexus.player.share.ShareLink
+import com.nexus.player.share.ShareTarget
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShareLinkTest {
+    private fun youtube(id: String, start: Int = 0) = ShareTarget.YouTube(id, start)
+
+    @Test fun youtubeLinkShapes() {
+        val id = "dQw4w9WgXcQ"
+        assertEquals(youtube(id), ShareLink.parse("https://youtu.be/$id?si=abc"))
+        assertEquals(youtube(id), ShareLink.parse("https://www.youtube.com/watch?feature=share&v=$id"))
+        assertEquals(youtube(id), ShareLink.parse("Look: https://youtube.com/shorts/$id."))
+        assertEquals(youtube(id), ShareLink.parse("https://m.youtube.com/live/$id"))
+        assertEquals(youtube(id, 90), ShareLink.parse("https://youtu.be/$id?t=1m30s"))
+        assertEquals(youtube(id, 42), ShareLink.parse("https://youtu.be/$id?t=42"))
+    }
+
+    @Test fun facebookLinks() {
+        val reel = "https://www.facebook.com/reel/123456"
+        assertEquals(ShareTarget.Facebook(reel), ShareLink.parse(reel))
+        assertFalse(ShareLink.isFacebookShortLink(reel))
+        assertTrue(ShareLink.isFacebookShortLink("https://www.facebook.com/share/r/AbC123/"))
+        assertTrue(ShareLink.isFacebookShortLink("https://fb.watch/xyz/"))
+    }
+
+    @Test fun otherLinksPlayNativelyAndLookalikeHostsAreNotEmbedded() {
+        for (url in listOf("https://cdn.example.com/a.mp4?sig=1", "https://notyoutube.com/watch?v=dQw4w9WgXcQ", "https://facebook.com.evil.test/reel/1"))
+            assertEquals(ShareTarget.Direct(url), ShareLink.parse(url))
+    }
+
+    @Test fun nothingPlayable() {
+        assertNull(ShareLink.parse(null))
+        assertNull(ShareLink.parse("no link here"))
+        assertNull(ShareLink.parse("intent://x#Intent;end"))
+    }
+
+    @Test fun embedCannotBeBrokenOutOfByTheSharedUrl() {
+        val html = ShareLink.embedHtml(ShareTarget.Facebook("https://facebook.com/x'\"><script>"), "https://app.id")
+        assertFalse("<script>" in html)
+    }
+}

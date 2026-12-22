@@ -417,3 +417,8 @@ Audit (Phase 1, static): one `app` module (`com.fitzy.nexusplayer`, minSdk 26) s
 - [x] **Option A [RECOMMENDED]** — Phase 2: C1 + C2 (discovery, persistence, `CAST_PLAY`/`SEEK`/heartbeat, pairing token) first, HUD C3 in a second PR.
 - [ ] **Option B** — Phase 2: all of C1–C4 in one PR.
 Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 + C2 only; C3 HUD needs its own PR.
+
+## 25. Share to Nexus Player on Android phones (owner request, 2026-12-22)
+- [x] `ACTION_SEND` of text or a video/audio file (owner asked for it directly).
+- Direct media links and shared files play natively. YouTube links play in the official IFrame embed, Facebook video/Reel links in the official video plugin. No stream extraction (both sites' terms).
+- Limits: private, friends-only, age-restricted or embed-disabled videos cannot play in an embed. Embeds have no background play, casting, DSP, upscaling or resume.
