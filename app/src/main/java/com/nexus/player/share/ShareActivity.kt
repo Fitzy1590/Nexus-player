@@ -64,6 +64,7 @@ class ShareActivity : Activity() {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) // MainActivity is opt-in
     private fun native(uri: Uri, type: String?, source: Intent) {
         startActivity(
             Intent(Intent.ACTION_VIEW, null, this, MainActivity::class.java)
