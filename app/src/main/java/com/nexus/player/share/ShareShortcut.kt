@@ -14,6 +14,7 @@ object ShareShortcut {
     private const val ID = "share"
     private const val CATEGORY = "com.nexus.player.category.SHARE" // must match res/xml/shortcuts.xml
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) // MainActivity is opt-in
     fun publish(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val shortcut = ShortcutInfo.Builder(context, ID)
