@@ -422,3 +422,9 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - [x] `ACTION_SEND` of text or a video/audio file (owner asked for it directly).
 - Direct media links and shared files play natively. YouTube links play in the official IFrame embed, Facebook video/Reel links in the official video plugin. No stream extraction (both sites' terms).
 - Limits: private, friends-only, age-restricted or embed-disabled videos cannot play in an embed. Embeds have no background play, casting, DSP, upscaling or resume.
+
+## 26. Full code audit and release 0.6.0 (owner request, 2026-12-22)
+- [x] Owner asked for the audit, all fixes, merge and a new release.
+- Fixed: player UI kept the released player after a new VIEW intent; resume loaded from 0 before seeking; network retry un-paused a backgrounded player; behind-live-window ended in an error; AFR fps probe called the player off the main thread; memory-reaper rebuild restarted at the caller's old position; a dropped TV link could crash the phone; screen could dim during playback; constant-bitrate seeking off; diagnostic log timestamp race.
+- Not changed (need device measurements): async codec queueing, baseline profile, Shield buffer cap, AI-subtitle thread cap, disk read-ahead.
+- Not run on a device.

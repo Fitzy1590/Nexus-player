@@ -20,8 +20,10 @@ object DiagLog {
 
     fun log(tag: String, msg: () -> String) {
         if (!enabled) return
-        val line = "${ts.format(Date())} [$tag] ${Redactor.redact(msg())}"
-        synchronized(lines) { if (lines.size == MAX) lines.removeFirst(); lines.addLast(line) }
+        val text = "[$tag] ${Redactor.redact(msg())}"
+        synchronized(lines) { // SimpleDateFormat is not thread-safe and callers log from several threads
+            if (lines.size == MAX) lines.removeFirst(); lines.addLast("${ts.format(Date())} $text")
+        }
     }
 
     /** Writes one sanitised .txt and returns a share intent. [state] is redacted again on export. */

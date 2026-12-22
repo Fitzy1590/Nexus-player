@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -98,8 +99,11 @@ class MainActivity : ComponentActivity() {
             val c = controller
             val casting by cast.casting.collectAsState()
             if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
-            else if (c != null) PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
-                onCast = if (isTv()) null else ({ castSheet = true }))
+            // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
+            else if (c != null) key(c) {
+                PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
+                    onCast = if (isTv()) null else ({ castSheet = true }))
+            }
             else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
             if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
         }
@@ -159,7 +163,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         controller?.let { it.pause(); it.save() }
         com.nexus.player.media.MemoryReaper.onReap = {
-            controller?.let { reapedRequest = it.request; it.release() }
+            // Rebuild where playback was, not at the caller's original start position.
+            controller?.let { reapedRequest = it.request.copy(startPositionMs = it.positionMs); it.release() }
             controller = null
         }
         com.nexus.player.media.MemoryReaper.schedule(this)

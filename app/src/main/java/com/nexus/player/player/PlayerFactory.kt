@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.DefaultExtractorsFactory
 import com.nexus.player.audio.DspEngine
 import com.nexus.player.audio.NexusAudioProcessor
 import com.nexus.player.diag.DiagLog
@@ -104,7 +105,8 @@ object PlayerFactory {
         return ExoPlayer.Builder(ctx, renderers)
             .setLoadControl(loadControl)
             .setTrackSelector(DefaultTrackSelector(ctx).apply { setParameters(buildUponParameters().setTunnelingEnabled(tunneled)) })
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+            // Constant-bitrate seeking makes MP3/AAC/AMR files without a seek table seekable.
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 fastSink == null, // the silent AI-subtitle decoder must not take audio focus from playback

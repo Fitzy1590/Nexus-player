@@ -234,6 +234,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 }
             },
             update = { v ->
+                v.keepScreenOn = playing // no screen dim or Shield daydream mid-video
                 val s = c.subtitleStyle
                 (v as? PlayerView)?.subtitleView?.apply {
                     val edge = if (s.outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else if (s.shadow) CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW else CaptionStyleCompat.EDGE_TYPE_NONE
