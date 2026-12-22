@@ -157,7 +157,7 @@ class ShareActivity : Activity() {
         // Controls sit below the player, never over it (YouTube terms forbid overlays).
         val holder = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)) }
         area = holder
-        val bar = LinearLayout(this).apply {
+        val bar = LinearLayout(this).apply row@{
             setBackgroundColor(Color.parseColor("#0F172A"))
             fun button(label: String, onClick: (Button) -> Unit) = Button(this@ShareActivity).apply {
                 text = label
@@ -166,7 +166,7 @@ class ShareActivity : Activity() {
                 setTextColor(Color.parseColor("#00F2FE"))
                 setBackgroundColor(Color.TRANSPARENT)
                 setOnClickListener { onClick(this) }
-                this@apply.addView(this, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                this@row.addView(this, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
             button("-10s") { seek(-DOUBLE_TAP_SEEK_S) }
             button("Speed 1×") {
