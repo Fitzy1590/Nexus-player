@@ -89,6 +89,9 @@ class PlaybackController(
     var notice by mutableStateOf<String?>(null); private set
     private var pendingResumeMs: Long? = null
     private var resumeChecked = false
+    /** True when the resume position was handed to the player before prepare (no second load from a later seek). */
+    private var preSeeked = false
+    private var released = false
     /** Observable copies so the track panel recomposes when tracks or selection change. */
     var tracks by mutableStateOf(Tracks.EMPTY); private set
     /** Video zoom 1.0–3.0 (PlayerScreen pinch / reset); restored and saved per item. */
@@ -118,6 +121,7 @@ class PlaybackController(
             if (s != null && s.durationMs > 0 && kotlin.math.abs(d - s.durationMs) > s.durationMs / 10) {
                 DiagLog.log("player") { "resume ignored: duration $d != saved ${s.durationMs}" }
                 pendingResumeMs = null
+                if (preSeeked) player.seekTo(0)
                 if (resumePrompt != null) { resumePrompt = null; player.play() }
             } else pendingResumeMs?.let { player.seekTo(it) }
             pendingResumeMs = null
@@ -145,11 +149,13 @@ class PlaybackController(
         override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) { trackParams = parameters }
         override fun onPlayerError(e: PlaybackException) {
             DiagLog.log("player") { "error ${e.errorCodeName}: ${e.message} cause=${e.cause}" }
+            // A paused or slow live stream fell out of the server's window: rejoin at the live edge.
+            if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player.seekToDefaultPosition(); player.prepare(); return }
             if (RetryPolicy.shouldRetry(e.errorCode, retryAttempt)) {
                 val delayMs = RetryPolicy.delayMs(retryAttempt++)
                 DiagLog.log("player") { "network retry $retryAttempt/${RetryPolicy.MAX_ATTEMPTS} in ${delayMs}ms" }
                 notice = "Connection lost. Retrying ($retryAttempt/${RetryPolicy.MAX_ATTEMPTS})…"
-                retryJob = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch { delay(delayMs); player.prepare(); player.play() }
+                retryJob = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch { delay(delayMs); player.prepare() } // keeps playWhenReady: a retry must not un-pause a backgrounded player
                 return
             }
             // Surface the HTTP status (and server body type) even when diagnostic logging is off.
@@ -164,6 +170,7 @@ class PlaybackController(
 
     /** Exo STATE_ENDED. */
     private fun onEnded() {
+        if (player.playbackState != Player.STATE_ENDED) return // stale: a rejected resume already seeked back to 0
         // Addon placeholders ("not cached", "downloading"…) are short clips whose message is the video itself:
         // stay on the last frame instead of bouncing straight back to the caller.
         if (durationMs in 1 until SHORT_CLIP_MS) {
@@ -289,14 +296,19 @@ class PlaybackController(
         ioScope.launch {
             val s = dao.get(key)
             withContext(Dispatchers.Main) {
+                if (released) return@withContext
                 saved = s
                 s?.speed?.let { speed = Prefs.snapSpeed(it); perItemSpeed = true }
                 s?.zoom?.let { zoom = it.coerceIn(1f, 3f) }
                 player.setPlaybackSpeed(speed)
                 val resume = NexusDb.shouldResume(s)
                 if (request.startPositionMs > 0) player.seekTo(request.startPositionMs) // caller's progress wins
-                else if (resume && prefs.autoResume) pendingResumeMs = s!!.positionMs
-                else if (resume) resumePrompt = s
+                else if (resume) {
+                    // Known duration: start loading at the resume point. Unknown (live): wait for the timeline as before.
+                    if (s!!.durationMs > 0) { preSeeked = true; player.seekTo(s.positionMs) }
+                    else if (prefs.autoResume) pendingResumeMs = s.positionMs
+                    if (!prefs.autoResume) resumePrompt = s
+                }
                 player.prepare()
                 player.playWhenReady = resumePrompt == null
             }
@@ -318,7 +330,9 @@ class PlaybackController(
     }
 
     fun answerResume(resume: Boolean) {
-        resumePrompt?.let { if (resume) player.seekTo(it.positionMs) }
+        resumePrompt?.let {
+            if (!resume) { if (preSeeked) player.seekTo(0) } else if (!preSeeked) player.seekTo(it.positionMs)
+        }
         resumePrompt = null
         player.play()
     }
@@ -424,6 +438,8 @@ class PlaybackController(
         val dur = durationMs
         val pos = positionMs
         if (pos <= 0 && !completed) return
+        // Before the duration is known, keep the stored one: the next resume depends on it.
+        if (!completed && dur <= 0 && !resumeChecked && (saved?.durationMs ?: 0L) > 0) return
         if (dur in 1 until SHORT_CLIP_MS) return // never let a placeholder clip overwrite the real item's progress
         val state = PlaybackState(
             mediaKey = key, positionMs = if (completed) 0 else pos, durationMs = dur,
@@ -444,9 +460,14 @@ class PlaybackController(
         override fun onVideoFrameAboutToBeRendered(presentationTimeUs: Long, releaseTimeNs: Long, format: Format, mediaFormat: android.media.MediaFormat?) {
             val fps = fpsProbe?.onFrame(presentationTimeUs) ?: return
             fpsProbe = null
-            player.clearVideoFrameMetadataListener(this)
             DiagLog.log("afr") { "measured fps=$fps" }
-            android.os.Handler(android.os.Looper.getMainLooper()).post { applyAfr(fps) }
+            // Called on the playback thread; player methods must run on the main thread.
+            val listener = this
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (released) return@post
+                player.clearVideoFrameMetadataListener(listener)
+                applyAfr(fps)
+            }
         }
     }
     private fun startFpsProbe() {
@@ -502,6 +523,7 @@ class PlaybackController(
     }
 
     fun release() {
+        if (released) return
         autosave.cancel()
         retryJob?.cancel()
         save()
@@ -509,6 +531,7 @@ class PlaybackController(
         aiSubs.release()
         // Hand the display back to the system's UI mode (the Shield would otherwise stay at the film rate).
         if (afrApplied) runCatching { activity.window.attributes = activity.window.attributes.also { it.preferredDisplayModeId = 0 } }
+        released = true
         player.release()
     }
 

@@ -68,4 +68,14 @@ class CastServerTest {
             s2.close()
         }
     }
+
+    @Test fun sendingWithoutALiveLinkReturnsFalseInsteadOfThrowing() = runBlocking {
+        withTimeout(15_000) {
+            val engine = CastProtocolEngine(client)
+            assertEquals(false, engine.send(CastCommand.Pause))
+            engine.connect(this, "127.0.0.1", port, null, pairing.pin)
+            engine.close()
+            assertEquals(false, engine.send(CastCommand.Seek(1)))
+        }
+    }
 }

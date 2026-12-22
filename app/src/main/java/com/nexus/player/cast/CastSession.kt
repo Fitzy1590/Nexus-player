@@ -77,8 +77,9 @@ class CastSession(ctx: Context, private val scope: CoroutineScope) {
     /** Hand the current stream to the TV at [positionMs]. */
     fun cast(req: StreamRequest, positionMs: Long) {
         scope.launch {
-            engine.send(CastCommand.Play(req.uri, req.headers, positionMs, null, req.subtitles))
-            casting.value = true
+            val sent = engine.send(CastCommand.Play(req.uri, req.headers, positionMs, null, req.subtitles))
+            casting.value = sent
+            if (!sent) error.value = "Lost the TV connection. Try again."
         }
     }
 

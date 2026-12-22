@@ -1,5 +1,6 @@
 package com.nexus.player.cast
 
+import com.nexus.player.diag.DiagLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -9,6 +10,7 @@ import io.ktor.client.request.header
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +38,15 @@ class CastProtocolEngine(private val client: HttpClient = HttpClient(CIO) { inst
                     val t = f.readText()
                     CastCodec.decodePaired(t)?.let(onPaired) ?: CastCodec.decodeHeartbeat(t)?.let { _heartbeat.value = it }
                 }
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) { DiagLog.log("cast") { "link lost: ${e.javaClass.simpleName}" }
             } finally { _heartbeat.value = null }
         }
     }
 
-    suspend fun send(c: CastCommand) { session?.send(Frame.Text(CastCodec.encode(c))) }
+    /** False when there is no live link; a TV that went away must not crash the phone app. */
+    suspend fun send(c: CastCommand): Boolean =
+        runCatching { session?.send(Frame.Text(CastCodec.encode(c))) != null }.getOrDefault(false)
 
-    suspend fun close() { session?.close(); session = null; _heartbeat.value = null }
+    suspend fun close() { runCatching { session?.close() }; session = null; _heartbeat.value = null }
 }
