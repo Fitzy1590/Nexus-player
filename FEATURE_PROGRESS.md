@@ -364,3 +364,7 @@
 ## Share to player (SPEC §25, 2026-12-22)
 - [x] `ShareActivity` + `ShareLink` parser, `ShareLinkTest`.
 - [ ] Unverified on a phone: YouTube and Facebook embed playback, Facebook short-link redirect, shared-file permission hand-off.
+
+## Audit and 0.6.0 (SPEC §26, 2026-12-22)
+- [x] Playback, resume, AFR, memory-reaper and cast fixes; CI green.
+- [ ] Unverified on device: all of the above.
