@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
+        com.nexus.player.share.ShareShortcut.publish(this)
         DiagLog.enabled = Prefs(this).diagnostics
         com.nexus.player.ui.theme.NexusThemeManager.init(this)
         IntentParser.parse(intent)?.let(::play)

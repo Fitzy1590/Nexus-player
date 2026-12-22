@@ -22,6 +22,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
+private const val MAX_REDIRECTS = 4
+
 /**
  * Entry point for "Share → Nexus Player" (SPEC §25). Media links and files go to [MainActivity];
  * YouTube and Facebook page links play here in their official embeds. No stream extraction.
@@ -43,6 +45,7 @@ class ShareActivity : Activity() {
     }
 
     private fun handle(intent: Intent) {
+        ShareShortcut.used(this)
         @Suppress("DEPRECATION")
         val file = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
         // content:// only: a file:// path from another app could point into our own private storage.
@@ -75,19 +78,31 @@ class ShareActivity : Activity() {
         finish()
     }
 
-    /** One redirect hop, no page body read. Returns [url] unchanged if there is none. */
-    private fun redirectOf(url: String): String = runCatching {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.instanceFollowRedirects = false
-            c.requestMethod = "HEAD"
-            c.connectTimeout = 5_000
-            c.readTimeout = 5_000
-            c.getHeaderField("Location")?.takeIf { it.startsWith("https://") && "/login" !in it } ?: url
-        } finally {
-            c.disconnect()
+    /**
+     * Follows a Facebook short link's redirects without reading any page. Facebook redirects plain clients
+     * but answers browser-like agents (Android's default "Dalvik/… Android") with an error or login wall.
+     */
+    private fun redirectOf(url: String): String {
+        var current = url
+        runCatching {
+            repeat(MAX_REDIRECTS) {
+                val c = URL(current).openConnection() as HttpURLConnection
+                val location = try {
+                    c.instanceFollowRedirects = false
+                    c.setRequestProperty("User-Agent", "NexusPlayer")
+                    c.connectTimeout = 5_000
+                    c.readTimeout = 5_000
+                    c.getHeaderField("Location")
+                } finally {
+                    c.disconnect()
+                }
+                val next = location?.let { ShareLink.canonicalFacebook(URL(URL(current), it).toString()) }
+                if (next == null || next == current) return current
+                current = next
+            }
         }
-    }.getOrDefault(url)
+        return current
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun embed(target: ShareTarget, original: String) {

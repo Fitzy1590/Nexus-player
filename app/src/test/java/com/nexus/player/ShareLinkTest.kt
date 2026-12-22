@@ -34,6 +34,15 @@ class ShareLinkTest {
             assertEquals(ShareTarget.Direct(url), ShareLink.parse(url))
     }
 
+    @Test fun facebookRedirectsBecomePluginAddresses() {
+        val reel = "https://www.facebook.com/reel/1064357103048488/"
+        assertEquals(reel, ShareLink.canonicalFacebook("$reel?rdid=x&share_url=https%3A%2F%2Ffacebook.com"))
+        assertEquals("https://www.facebook.com/watch/?v=42", ShareLink.canonicalFacebook("https://www.facebook.com/watch/?v=42&mibextid=z"))
+        assertEquals(reel, ShareLink.canonicalFacebook("https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F1064357103048488%2F"))
+        assertNull(ShareLink.canonicalFacebook("https://www.facebook.com/login/"))
+        assertNull(ShareLink.canonicalFacebook("https://evil.test/reel/1"))
+    }
+
     @Test fun nothingPlayable() {
         assertNull(ShareLink.parse(null))
         assertNull(ShareLink.parse("no link here"))
