@@ -370,3 +370,5 @@
 - [ ] Unverified on device: all of the above.
 - [x] 0.6.1: Facebook short links resolved with a non-browser User-Agent (0.6.0 showed "Video unavailable" on a shared Reel); Direct Share shortcut.
 - [ ] Unverified on a phone: the Reel fix (facebook.com is blocked in the build container) and top-row placement.
+- [x] 0.6.2: speeds 1.5/1.75/2×; embed controls, Facebook autoplay, double-tap seek, rotation fit.
+- [ ] Unverified on a phone: every 0.6.2 embed behaviour (facebook.com and youtube.com are blocked in the build container).
