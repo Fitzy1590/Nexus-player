@@ -14,6 +14,8 @@ interface PairStore { var token: String? }
 class Pairing(
     private val store: PairStore,
     private val rng: SecureRandom = SecureRandom(),
+    /** Called with each new PIN: the TV must show the current one, not the one it started with. */
+    private val onPinChange: (String) -> Unit = {},
 ) {
     sealed interface Result {
         data object Denied : Result
@@ -23,7 +25,7 @@ class Pairing(
     @Volatile var pin: String = newPin(); private set
     private var fails = 0
 
-    fun rotatePin() { pin = newPin(); fails = 0 }
+    fun rotatePin() { pin = newPin(); fails = 0; onPinChange(pin) }
 
     @Synchronized
     fun authorize(token: String?, pinTry: String?): Result {

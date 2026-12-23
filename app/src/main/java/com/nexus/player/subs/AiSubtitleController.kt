@@ -47,7 +47,7 @@ class AiSubtitleController(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val store = AiSubtitleStore()
-    private val gov = RtfGovernor()
+    private var gov = RtfGovernor()
     private val cacheFile = File(File(ctx.filesDir, "ai_subs"), ModelStore.sha1Hex(uriKey.byteInputStream()) + ".txt")
     private val whisperExec = Executors.newSingleThreadExecutor { r ->
         Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "ai-subs-whisper")
@@ -118,6 +118,7 @@ class AiSubtitleController(
     }
 
     private suspend fun pipeline(item: MediaItem) {
+        gov = RtfGovernor() // a restart must not inherit the last run's "can't keep up" verdict
         val m = model
         val mf = ModelStore.fileFor(ctx.filesDir, m)
         if (!withContext(Dispatchers.IO) { ModelStore.isValid(mf, m) }) download(m, mf)

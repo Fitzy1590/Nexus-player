@@ -26,6 +26,14 @@ class PairingTest {
         assertEquals(false, again.fresh)
     }
 
+    /** Regression: the TV kept showing the used PIN after the first pairing. */
+    @Test fun newPinIsPublishedAfterPairing() {
+        var shown = ""
+        val q = Pairing(Mem(), onPinChange = { shown = it })
+        q.authorize(null, q.pin)
+        assertEquals(q.pin, shown)
+    }
+
     @Test fun wrongTokenDenied() {
         p.authorize(null, p.pin)
         assertEquals(Pairing.Result.Denied, p.authorize("deadbeef", null))

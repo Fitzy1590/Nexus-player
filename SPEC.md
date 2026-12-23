@@ -434,4 +434,5 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - [x] Owner asked for a full audit, bug fixes and faster buffering/seeking.
 - Faster: backward hops of 5–15 s use `PREVIOUS_SYNC` (was `EXACT`, which decodes from the keyframe to the target). Trade-off: can rewind up to one GOP further than asked. Replaces the §20 rule for that range.
 - Fixed: `SeekParameters` stayed on the last user seek, so later internal seeks (speed/passthrough re-prepare, start over) could snap to another keyframe; stall resume target could exceed the 15 s critical-memory loading cap; seek bar fell back to the old position for up to 250 ms after a seek.
+- Rest of the app, fixed: TV kept showing the used cast PIN after a pairing; a cancelled seek-bar drag left the scrub preview stuck; restarting AI subtitles reused the old speed verdict.
 - Not measured on a device.
