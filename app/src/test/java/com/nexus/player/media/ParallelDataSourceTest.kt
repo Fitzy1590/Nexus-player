@@ -19,7 +19,9 @@ class ParallelDataSourceTest {
     private val data = ByteArray(10_000) { (it % 251).toByte() }
     private val opened = CopyOnWriteArrayList<Long>()
 
-    private fun source(ranges: Boolean = true, failAt: Long = -1) = ParallelDataSource(
+    private val asked = CopyOnWriteArrayList<String>()
+
+    private fun source(ranges: Boolean = true, failAt: Long = -1, reuse: Boolean = false) = ParallelDataSource(
         DataSource.Factory {
             object : DataSource {
                 private var at = 0
@@ -27,6 +29,7 @@ class ParallelDataSourceTest {
                 override fun addTransferListener(transferListener: TransferListener) {}
                 override fun open(dataSpec: DataSpec): Long {
                     opened.add(dataSpec.position)
+                    asked.add(dataSpec.uri.host!!)
                     // Fails only the bounded worker request, so the single-connection retry succeeds.
                     if (dataSpec.position == failAt && dataSpec.length != C.LENGTH_UNSET.toLong() && opened.count { it == failAt } == 1) throw IOException("boom")
                     at = dataSpec.position.toInt()
@@ -40,12 +43,12 @@ class ParallelDataSourceTest {
                     at += n
                     return n
                 }
-                override fun getUri(): Uri = Uri.parse("http://host/video.mkv")
+                override fun getUri(): Uri = Uri.parse("http://cdn/video.mkv")
                 override fun getResponseHeaders() = if (ranges) mapOf("Accept-Ranges" to listOf("bytes")) else emptyMap()
                 override fun close() {}
             }
         },
-        chunkBytes = 1_000, minBytes = 2_000, ahead = 3,
+        chunkBytes = 1_000, minBytes = 2_000, ahead = 3, reuseRedirect = reuse,
     )
 
     private fun readAll(source: ParallelDataSource, from: Long = 0): ByteArray {
@@ -64,6 +67,17 @@ class ParallelDataSourceTest {
     @Test fun bytesArriveInOrderOverRanges() {
         assertArrayEquals(data, readAll(source()))
         assertEquals((0L until 10_000L step 1_000L).toList(), opened.sorted())
+    }
+
+    @Test fun laterChunksSkipTheRedirectWhenAllowed() {
+        assertArrayEquals(data, readAll(source(reuse = true)))
+        assertEquals(1, asked.count { it == "host" })
+        assertEquals(9, asked.count { it == "cdn" })
+    }
+
+    @Test fun customHeadersKeepTheOriginalAddress() {
+        readAll(source())
+        assertEquals(10, asked.count { it == "host" })
     }
 
     @Test fun startsMidFile() = assertArrayEquals(data.copyOfRange(4_321, data.size), readAll(source(), from = 4_321))
