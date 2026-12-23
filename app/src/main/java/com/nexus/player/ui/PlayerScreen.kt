@@ -652,6 +652,7 @@ private val FONT_MIME_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "appl
 internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> Unit)? = null) {
     var step by remember { mutableIntStateOf(prefs.seekStepSec) }
     var buf by remember { mutableIntStateOf(prefs.bufferMin) }
+    var par by remember { mutableStateOf(prefs.parallelDownload) }
     var tun by remember { mutableStateOf(prefs.tunneling) }
     var pass by remember { mutableStateOf(prefs.passthroughAuto) }
     var auto by remember { mutableStateOf(prefs.autoResume) }
@@ -673,6 +674,12 @@ internal fun SettingsPanel(prefs: Prefs, onExport: () -> Unit, onUpload: (() -> 
             Prefs.BUFFER_MINUTES.forEach { m -> HudButton({ buf = m; prefs.bufferMin = m }, selected = buf == m) { Text("$m min") } }
         }
         Hint("buffer", explain)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Download", style = Hud.Ui, modifier = Modifier.width(112.dp))
+            HudButton({ par = false; prefs.parallelDownload = false }, selected = !par) { Text("Single") }
+            HudButton({ par = true; prefs.parallelDownload = true }, selected = par) { Text("Parallel") }
+        }
+        Hint("parallel", explain)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Tunneled", style = Hud.Ui, modifier = Modifier.width(112.dp))
             HudButton({ tun = false; prefs.tunneling = false }, selected = !tun) { Text("Off") }

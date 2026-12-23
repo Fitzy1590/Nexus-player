@@ -20,6 +20,7 @@ import com.nexus.player.audio.DspEngine
 import com.nexus.player.audio.NexusAudioProcessor
 import com.nexus.player.diag.DiagLog
 import com.nexus.player.media.DemuxerMemoryGovernor
+import com.nexus.player.media.ParallelDataSource
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -51,6 +52,14 @@ object PlayerFactory {
             .build()
     }
 
+    /** HTTP/1.1 so each range gets its own connection (HTTP/2 would share one); the higher per-host limit keeps a seek from queueing behind requests still closing. */
+    private val okHttpParallel by lazy {
+        okHttp.newBuilder()
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 16 })
+            .build()
+    }
+
     /** [forwardMs] is a time ceiling; the governed byte cap (100–500 MB, ≤ heap/2) is the real limit for high-bitrate 4K. */
     fun cacheBytes(ctx: Context): Int {
         val am = ctx.getSystemService(ActivityManager::class.java)
@@ -71,14 +80,14 @@ object PlayerFactory {
         )
     }
 
-    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false), fastSink: AudioSink? = null): ExoPlayer {
+    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false), fastSink: AudioSink? = null, parallel: Boolean = false): ExoPlayer {
 
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
         // OkHttp: pooled keep-alive connections + HTTP/2, so seek range-requests skip TCP/TLS setup.
-        val http = OkHttpDataSource.Factory(okHttp)
+        val http = OkHttpDataSource.Factory(if (parallel) okHttpParallel else okHttp)
             .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", true) })
             .apply { if (ua != null) setUserAgent(ua) }
-        val dataSource = DefaultDataSource.Factory(ctx, http)
+        val dataSource = DefaultDataSource.Factory(ctx, if (parallel) ParallelDataSource.Factory(http) else http)
 
         val renderers = object : DefaultRenderersFactory(ctx) {
             override fun buildAudioSink(
