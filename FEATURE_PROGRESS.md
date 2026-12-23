@@ -378,3 +378,9 @@
 - [x] Windows: log rotation across restarts; redaction gap; AI subtitle temp files per run.
 - [x] `cargo test` 63 pass; `cargo check --target x86_64-pc-windows-gnu` passes; redaction tests run with standalone kotlinc (fail before, pass after).
 - [ ] No Android SDK here: CI is the first full compile. MainActivity, AI subtitle and upload-dialog fixes have no automated test. Nothing run on a device.
+
+## UI and performance pass (2026-12-23)
+- [x] Windows: playlist remove button was pushed off-screen by long titles; sliders were 16 px tall; inputs used the system font; 11 px gap under drawers. Screenshot with a mocked backend: all controls ≥ 44 px.
+- [x] Windows: settings no longer hashes the 75–142 MB AI model to show "downloaded" (use still verifies SHA-1).
+- [x] Android: seek bar touch strip 40 → 44 dp. Buttons, sliders, theme cards, cast sheet and share bar already ≥ 44 dp; idle HUD tick already guarded.
+- [ ] Not run on a device or on Windows.

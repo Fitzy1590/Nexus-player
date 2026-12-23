@@ -1,10 +1,10 @@
-#st{position:fixed;top:0;left:0;bottom:84px;width:min(400px,100%);display:none;flex-direction:column;gap:8px;padding:8px;overflow:auto;
+#st{position:fixed;top:0;left:0;bottom:73px;width:min(400px,100%);display:none;flex-direction:column;gap:8px;padding:8px;overflow:auto;
   background:var(--panel);border-right:1px solid var(--line)}
 #st.open{display:flex}
 #st h2{font:600 14px Outfit,Inter,sans-serif;margin:8px 0 0}
 #st label{display:flex;gap:8px;align-items:center;min-height:44px}
 #st label span:first-child{flex:0 0 120px}
-#st input[type=range]{flex:1;accent-color:var(--accent)}
+#st input[type=range]{flex:1;height:44px;accent-color:var(--accent)}
 #st output{font:600 12px 'JetBrains Mono',monospace;color:var(--buf);min-width:56px;text-align:right}
 #st select{min-height:44px;background:var(--ctl);color:var(--ctl-text);border:1px solid var(--line);border-radius:var(--radius);padding:0 8px}
 #st .keyrow{display:flex;gap:8px;align-items:center;min-height:44px}
