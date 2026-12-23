@@ -26,10 +26,12 @@ class ParallelDataSource(
     private val chunkBytes: Int = CHUNK_BYTES,
     private val minBytes: Long = MIN_BYTES,
     private val ahead: Int = AHEAD,
+    /** Ask the redirect target for later chunks. Only safe when there are no custom headers to carry to another host. */
+    private val reuseRedirect: Boolean = false,
 ) : BaseDataSource(true) {
 
-    class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
-        override fun createDataSource(): DataSource = ParallelDataSource(upstream)
+    class Factory(private val upstream: DataSource.Factory, private val reuseRedirect: Boolean) : DataSource.Factory {
+        override fun createDataSource(): DataSource = ParallelDataSource(upstream, reuseRedirect = reuseRedirect)
     }
 
     /** One per open(), so workers left over from a seek see their own flag and never the next request's. */
@@ -106,7 +108,9 @@ class ParallelDataSource(
             val start = nextStart
             val size = minOf(chunkBytes.toLong(), end - start).toInt()
             val s = session
-            val request = spec!!
+            // Resolving the redirect again for every chunk can cost more than the chunk itself.
+            val resolved = uri.takeIf { reuseRedirect }
+            val request = if (resolved == null) spec!! else spec!!.buildUpon().setUri(resolved).build()
             pending.addLast(pool.submit(Callable { fetch(s, request, start, size) }))
             nextStart += size
         }
@@ -134,7 +138,6 @@ class ParallelDataSource(
         val source = upstream.createDataSource()
         try {
             if (s.closed) throw IOException("closed")
-            // Same original URI, so custom headers follow the same redirect rules as the first request.
             source.open(request.buildUpon().setPosition(start).setLength(size.toLong()).build())
             val out = ByteArray(size)
             var done = 0

@@ -87,7 +87,7 @@ object PlayerFactory {
         val http = OkHttpDataSource.Factory(if (parallel) okHttpParallel else okHttp)
             .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", true) })
             .apply { if (ua != null) setUserAgent(ua) }
-        val dataSource = DefaultDataSource.Factory(ctx, if (parallel) ParallelDataSource.Factory(http) else http)
+        val dataSource = DefaultDataSource.Factory(ctx, if (parallel) ParallelDataSource.Factory(http, reuseRedirect = headers.keys.all { it.equals("User-Agent", true) }) else http)
 
         val renderers = object : DefaultRenderersFactory(ctx) {
             override fun buildAudioSink(
