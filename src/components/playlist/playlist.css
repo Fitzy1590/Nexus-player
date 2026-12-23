@@ -1,11 +1,11 @@
-#pl{position:fixed;top:0;right:0;bottom:84px;width:min(360px,100%);display:none;flex-direction:column;gap:8px;padding:8px;
+#pl{position:fixed;top:0;right:0;bottom:73px;width:min(360px,100%);display:none;flex-direction:column;gap:8px;padding:8px;
   background:var(--panel);border-left:1px solid var(--line)}
 #pl.open{display:flex}
 #pl .row{display:flex;gap:8px;flex-wrap:wrap}
 #pl .row input{min-width:0}
 #pl button.t{background:var(--ctl);color:var(--ctl-text);border:1px solid var(--line)}
 #pl button.t[aria-pressed=true]{border-color:var(--accent);color:#fff}
-#pl ul{list-style:none;margin:0;padding:0 2px 0 0;overflow:auto;flex:1;display:grid;align-content:start;gap:4px}
+#pl ul{list-style:none;margin:0;padding:0 2px 0 0;overflow:auto;flex:1;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px}
 #pl li{display:flex;gap:8px;align-items:center;border:1px solid transparent;border-radius:var(--radius)}
 #pl li.cur{border-color:var(--accent)}
 #pl li .go{flex:1;min-width:0;display:flex;gap:8px;align-items:center;text-align:left;background:transparent;color:var(--ctl-text);font-weight:500}

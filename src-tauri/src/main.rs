@@ -951,7 +951,7 @@ mod shell {
     async fn ai_subs_info(h: tauri::AppHandle, app: tauri::State<'_, App>) -> Result<AiInfo, String> {
         let key = app.settings.lock().unwrap().ai_model.clone();
         let m = subs::Model::from_key(&key);
-        let ready = h.path().app_local_data_dir().map(|d| nexus_core::subs_io::model_ok(&d.join("models").join(m.file()), m.sha1())).unwrap_or(false);
+        let ready = h.path().app_local_data_dir().map(|d| d.join("models").join(m.file()).is_file()).unwrap_or(false); // no 75–142 MB hash on the UI path: downloads land only after SHA-1, and use re-verifies
         Ok(AiInfo { whisper: nexus_core::subs_io::find_whisper(&ai_dirs(&h)).map(|p| p.display().to_string()), model: key, model_ready: ready,
             running: app.ai_running.load(Ordering::Relaxed), status: app.ai_status.lock().unwrap().clone() })
     }

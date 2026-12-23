@@ -161,7 +161,7 @@ internal fun NexusSeekBar(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(44.dp)
                 .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Cyan else Color.Transparent, Hud.Shape)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent {
