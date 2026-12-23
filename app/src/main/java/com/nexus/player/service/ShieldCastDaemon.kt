@@ -38,7 +38,7 @@ class ShieldCastDaemon : Service() {
             override var token: String?
                 get() = prefs.getString("token", null)
                 set(v) { prefs.edit().putString("token", v).apply() }
-        })
+        }, onPinChange = { CastBus.pin.value = it })
         CastBus.pin.value = pairing.pin
         server = CastServer(CastRules.PORT, pairing, ::onCommand) { CastBus.heartbeat ?: Heartbeat(0, 0, false) }.also { it.start() }
         discovery = DeviceDiscoveryManager(this).also { it.register(CastRules.PORT, Build.MODEL ?: "Nexus Player") }

@@ -178,6 +178,8 @@ internal fun NexusSeekBar(
                     detectHorizontalDragGestures(
                         onDragStart = { dragX = it.x },
                         onDragEnd = { if (dur > 0) onScrub(SeekMath.timeAt(dragX, size.width, INSET_DP * density, dur), true) },
+                        // A cancelled drag must still commit, or the scrub preview stays stuck.
+                        onDragCancel = { if (dur > 0) onScrub(SeekMath.timeAt(dragX, size.width, INSET_DP * density, dur), true) },
                     ) { change, _ -> dragX = change.position.x; if (dur > 0) onScrub(SeekMath.timeAt(dragX, size.width, INSET_DP * density, dur), false) }
                 },
         ) {

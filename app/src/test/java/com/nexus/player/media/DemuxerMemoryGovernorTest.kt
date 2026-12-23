@@ -25,6 +25,15 @@ class DemuxerMemoryGovernorTest {
         assertTrue(!g.isCritical(DemuxerMemoryGovernor.CRITICAL_HOLD_MS))
     }
 
+    /** Regression: under memory pressure loading stops at 15 s, so a 20–40 s stall target was unreachable. */
+    @Test fun stallTargetNeverAboveCriticalCeiling() {
+        val g = DemuxerMemoryGovernor(DefaultLoadControl.Builder().build(), 600_000)
+        repeat(5) { g.stall.onStallStart(0); g.stall.onResume(0) }
+        assertEquals(40_000L, g.requiredAheadMs(0))
+        g.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, 0)
+        assertEquals(DemuxerMemoryGovernor.TRIM_FORWARD_MS, g.requiredAheadMs(1))
+    }
+
     /** Regression: `LoadControl by inner` did not forward Java default methods; media3 1.11 threw at player build. */
     @Test fun forwardsRetainBackBufferFromKeyframe() {
         val g = DemuxerMemoryGovernor(DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
