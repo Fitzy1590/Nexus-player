@@ -62,7 +62,7 @@ class PlaybackController(
     private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(!(prefs.passthroughAuto && prefs.globalSpeed == 1f)) // PCM-only sink (passthrough blocked) at runtime-changeable state
     private var passthroughRetried = false
     private var pcmUnavailable = false // set once Exo proved this audio has no PCM decoder: speed ≠ 1× cannot work
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm)
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm, parallel = prefs.parallelDownload)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -500,7 +500,7 @@ class PlaybackController(
         val wall = android.os.SystemClock.elapsedRealtime() - rateWall
         val measured = if (player.isPlaying && wall > 2000) "%.3f".format((player.currentPosition - ratePos).toFloat() / wall) else "n/a"
         appendLine("playerSpeed=${player.playbackParameters.speed} audioTrackEnc=$audioEnc measuredRate=$measured (media s per wall s since last seek/pause/speed change, ${wall}ms window)")
-        appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} critical=${governor.critical}")
+        appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} parallel=${prefs.parallelDownload} critical=${governor.critical}")
         appendLine(stats.summary(player.currentPosition, governor.stall.stalls, decoderName, displayHz, com.nexus.player.diag.SessionStats.gcCount()))
         appendLine("error=$error")
     }

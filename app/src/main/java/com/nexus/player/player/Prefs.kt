@@ -22,6 +22,10 @@ class Prefs(ctx: Context) {
     var bufferMin: Int
         get() = sp.getInt("buffer_min", 10)
         set(v) = sp.edit().putInt("buffer_min", v).apply()
+    /** Download large files over several connections. Off by default; next playback. */
+    var parallelDownload: Boolean
+        get() = sp.getBoolean("parallel_dl", false)
+        set(v) = sp.edit().putBoolean("parallel_dl", v).apply()
     /** Tunneled video+audio (hardware A/V sync). Bypasses DSP; next playback. */
     var tunneling: Boolean
         get() = sp.getBoolean("tunneling", false)

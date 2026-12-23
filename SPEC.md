@@ -436,3 +436,9 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - Fixed: `SeekParameters` stayed on the last user seek, so later internal seeks (speed/passthrough re-prepare, start over) could snap to another keyframe; stall resume target could exceed the 15 s critical-memory loading cap; seek bar fell back to the old position for up to 250 ms after a seek.
 - Rest of the app, fixed: TV kept showing the used cast PIN after a pairing; a cancelled seek-bar drag left the scrub preview stuck; restarting AI subtitles reused the old speed verdict.
 - Not measured on a device.
+
+## 28. Faster buffer fill: parallel download (owner request, 2026-12-23)
+- [x] Owner asked for instant seeking and faster, longer buffering.
+- `ParallelDataSource` (Settings → Download → Parallel, default off): first chunk on the normal request, 3 × 4 MB ranges ahead over HTTP/1.1, only for range-capable responses ≥ 32 MB; any chunk failure drops back to one connection.
+- Longer buffer is bounded by the heap byte cap. A disk buffer is not built: waiting on Shield Stats and Diagnostics.
+- Not measured on a device.

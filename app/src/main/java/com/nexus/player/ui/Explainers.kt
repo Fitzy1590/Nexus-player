@@ -18,6 +18,7 @@ object Explainers {
         "volume" to "Software volume 0–200 %. Above 100 % the signal is boosted, and a limiter at −1 dBFS stops clipping. Very loud sources may sound compressed.",
         "seek" to "How far the on-screen back/forward buttons and Left/Right keys jump. Holding a key speeds up.",
         "buffer" to "How much video is downloaded ahead of the playhead (a ceiling; device memory can cap it sooner). The mint segment on the seek bar and “+m:ss ahead” show what is ready.",
+        "parallel" to "Parallel downloads a large file over several connections, which can fill the buffer faster when the server slows each one down. Some servers limit connections; playback then drops back to one. Applies next playback.",
         "tunneled" to "Hands decoding and audio sync to the TV hardware. Can reduce stutter on some boxes, but it bypasses all sound processing, so it stays off while any DSP is on. Applies next playback.",
         "passthrough" to "Auto sends Dolby/DTS bitstreams untouched to your receiver (no DSP). Off decodes to PCM so Voice Boost, Clarity and EQ work. Applies next playback.",
         "resume" to "Auto continues from where you stopped; Ask shows a prompt. AFR switches the TV to the video's frame rate for smoother motion.",
