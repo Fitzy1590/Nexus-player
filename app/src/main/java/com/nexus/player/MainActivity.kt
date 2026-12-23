@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
     private fun play(req: StreamRequest) {
         controller?.release()
         completed = false
+        reapedRequest = null // a new video replaces one waiting to be rebuilt in onStart
         controller = PlaybackController(this, req, onCompleted = {
             // Episode finished: hand control (and the "watched" result) back to the launching app.
             completed = true

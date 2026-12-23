@@ -67,6 +67,23 @@ class ParsingTest {
         assertEquals("https://h/v.mkv", NexusDb.keyFor("https://h/v.mkv?sig=zz"))
     }
 
+    @Test fun wholeCookieAndAuthorizationLinesAreRedacted() {
+        val r = Redactor.redact("Cookie: a=1; session=ZZTOP; b=2\nAuthorization: Digest user=\"x\", response=\"QQ42\"\nnext=ok")
+        listOf("ZZTOP", "QQ42").forEach { assertFalse("leak $it in $r", it in r) }
+        assertTrue("next=ok" in r)
+    }
+
+    @Test fun prefixedSecretParamsAreRedacted() {
+        val r = Redactor.redact("https://h/v?auth_token=A1x&refresh_token=B2x&client_secret=C3x&X-Amz-Signature=D4x&id=7")
+        listOf("A1x", "B2x", "C3x", "D4x").forEach { assertFalse("leak $it in $r", it in r) }
+        assertTrue("id=7" in r)
+    }
+
+    @Test fun resumeKeyKeepsEpisodeParamsUnlessTheUrlIsSigned() {
+        assertTrue(NexusDb.keyFor("https://h/play?id=1&e=1") != NexusDb.keyFor("https://h/play?id=1&e=2"))
+        assertEquals("https://h/v.mkv", NexusDb.keyFor("https://h/v.mkv?st=abc&e=99&token=t"))
+    }
+
     @Test fun resumeThreshold() {
         fun s(pos: Long, dur: Long, done: Boolean = false) = PlaybackState("k", pos, dur, done, null, null, null, 0)
         assertFalse(NexusDb.shouldResume(s(3_000, 100_000)))

@@ -919,7 +919,7 @@ mod shell {
             };
             ai_say(&h, format!("AI subtitles: transcribing {}-{} ...", buffer::clock(start), buffer::clock(start + len)));
             let t0 = std::time::Instant::now();
-            let (wav, prefix, bin2, mp, th) = (work.join(format!("{key}.wav")), work.join(format!("{key}.out")), bin.clone(), model_path.clone(), threads.clone());
+            let (wav, prefix, bin2, mp, th) = (work.join(format!("{key}.{gen}.wav")), work.join(format!("{key}.{gen}.out")), bin.clone(), model_path.clone(), threads.clone());
             let new = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<subs::Cue>, String> {
                 decode_block(&lib, &src, start, len, &wav)?;
                 let mut c = std::process::Command::new(&bin2);

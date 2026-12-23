@@ -1,4 +1,20 @@
-# Nexus Player — Architecture (Windows edition)
+# Nexus Player — Architecture
+
+## Android / Shield (`app/src/main/java/com/nexus/player`)
+| Package | Owns | State | Contract |
+|---|---|---|---|
+| `MainActivity` | one `PlaybackController` per request, caller result | `controller`, `reapedRequest` | `play()` replaces both |
+| `intent`, `share` | VIEW / SEND parsing | none | `StreamRequest`; http, https, content, file only |
+| `player` | ExoPlayer, seek, speed, prefs | `Prefs` (SharedPreferences `nexus`) | `IntentParser.resultIntent` (MX + VLC extras) |
+| `media` | buffers, retry, stall, parallel download, reaper | in memory | pure policy classes, unit-tested |
+| `audio`, `afr` | DSP processor, refresh matching | `DspParams` | `.claude/rules/audio-dsp.md` |
+| `cast`, `service` | TV server, phone client, pairing | prefs `cast`, Room `cast_device` | WebSocket :8942, JSON `action` |
+| `data` | resume and cast devices | Room `nexus.db` v3 | `NexusDb.keyFor` |
+| `subs` | on-device subtitles | per-item cache file | `AiSubtitleStore` text format |
+| `ui` | Compose HUD, themes | DataStore `nexus_theme` | reads controller state |
+| `diag`, `update` | logs, export, upload, self-update | prefs `nexus_gh` | all output redacted |
+
+## Windows
 
 Source of truth: `SPEC.md` (§10 suite, §11 playlist/torrent). Rules: `.claude/rules/`.
 

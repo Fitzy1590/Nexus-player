@@ -61,14 +61,20 @@ abstract class NexusDb : RoomDatabase() {
             )
         }
 
-        private val VOLATILE = setOf("token", "access_token", "sig", "signature", "expires", "exp", "e", "st", "hdnts", "auth")
+        private val SIGNATURE = setOf("token", "access_token", "sig", "signature", "hdnts", "auth")
+        private val VOLATILE = SIGNATURE + setOf("expires", "exp")
+        /** Expiry stamps only on a signed URL; elsewhere `e` can be the episode number. */
+        private val SIGNED_ONLY = setOf("e", "st")
 
         /** Drops fragment and volatile signed-URL params so token rotation maps to the same item. */
         fun keyFor(uri: String): String {
             val base = uri.substringBefore('#')
             val q = base.substringAfter('?', "")
             if (q.isEmpty()) return base
-            val kept = q.split('&').filter { it.substringBefore('=').lowercase() !in VOLATILE }
+            val params = q.split('&')
+            fun name(p: String) = p.substringBefore('=').lowercase()
+            val drop = if (params.any { name(it) in SIGNATURE }) VOLATILE + SIGNED_ONLY else VOLATILE
+            val kept = params.filter { name(it) !in drop }
             return base.substringBefore('?') + if (kept.isEmpty()) "" else "?" + kept.joinToString("&")
         }
 

@@ -372,3 +372,9 @@
 - [ ] Unverified on a phone: the Reel fix (facebook.com is blocked in the build container) and top-row placement.
 - [x] 0.6.2: speeds 1.5/1.75/2×; embed controls, Facebook autoplay, double-tap seek, rotation fit.
 - [ ] Unverified on a phone: every 0.6.2 embed behaviour (facebook.com and youtube.com are blocked in the build container).
+
+## Full review (SPEC §29, 2026-12-23)
+- [x] Android: video opened after a memory reap was replaced by the old one; AI subtitle stop/restart races; upload dialog on a closed screen; redaction gaps; credential backup; resume key collision.
+- [x] Windows: log rotation across restarts; redaction gap; AI subtitle temp files per run.
+- [x] `cargo test` 63 pass; `cargo check --target x86_64-pc-windows-gnu` passes; redaction tests run with standalone kotlinc (fail before, pass after).
+- [ ] No Android SDK here: CI is the first full compile. MainActivity, AI subtitle and upload-dialog fixes have no automated test. Nothing run on a device.
