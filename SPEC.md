@@ -429,3 +429,9 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - Not changed (need device measurements): async codec queueing, baseline profile, Shield buffer cap, AI-subtitle thread cap, disk read-ahead.
 - Not run on a device.
 - [x] Owner request after testing 0.6.1: speeds 1.5×, 1.75×, 2× in the native player; shared videos get autoplay, a speed button, ±10 s, double-tap seek (Facebook) and a fit-to-screen view.
+
+## 27. Audit: faster seeking and buffering fixes (owner request, 2026-12-23)
+- [x] Owner asked for a full audit, bug fixes and faster buffering/seeking.
+- Faster: backward hops of 5–15 s use `PREVIOUS_SYNC` (was `EXACT`, which decodes from the keyframe to the target). Trade-off: can rewind up to one GOP further than asked. Replaces the §20 rule for that range.
+- Fixed: `SeekParameters` stayed on the last user seek, so later internal seeks (speed/passthrough re-prepare, start over) could snap to another keyframe; stall resume target could exceed the 15 s critical-memory loading cap; seek bar fell back to the old position for up to 250 ms after a seek.
+- Not measured on a device.

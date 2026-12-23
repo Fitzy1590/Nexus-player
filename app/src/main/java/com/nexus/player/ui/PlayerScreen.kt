@@ -142,6 +142,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
         seekJob = scope.launch {
             delay(afterMs)
             seeker.take()?.let(c::seekTo)
+            position = c.positionMs // the bar must not fall back to the pre-seek position until the next tick
             pending = null
         }
     }

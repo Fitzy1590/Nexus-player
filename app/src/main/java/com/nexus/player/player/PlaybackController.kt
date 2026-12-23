@@ -230,7 +230,7 @@ class PlaybackController(
     val positionMs: Long get() = player.currentPosition
     val bufferedMs: Long get() = player.bufferedPosition
     /** Buffered-ahead target (ms) while recovering from a stall, else 0 (initial loads and seeks excluded). */
-    val stallResumeAheadMs: Long get() = if (governor.stall.stalling && player.playbackState == Player.STATE_BUFFERING) governor.stall.targetMs else 0L
+    val stallResumeAheadMs: Long get() = if (governor.stall.stalling && player.playbackState == Player.STATE_BUFFERING) governor.requiredAheadMs() else 0L
     val playing: Boolean get() = player.isPlaying
     fun play() = player.play()
     fun pause() = player.pause()
@@ -390,6 +390,8 @@ class PlaybackController(
         DiagLog.log("seek") { "to=$t far=$far inBuffer=${t in (player.currentPosition - PlayerFactory.BACK_BUFFER_MS)..player.bufferedPosition} aheadMs=${player.bufferedPosition - player.currentPosition}" }
         seekStartedAt = android.os.SystemClock.elapsedRealtime()
         player.seekTo(t)
+        // The parameter is sticky: internal seeks (speed/passthrough re-prepare, resume, start over) must stay exact.
+        player.setSeekParameters(SeekParameters.EXACT)
     }
 
     fun setSpeed(requested: Float, thisItemOnly: Boolean) {
@@ -538,11 +540,13 @@ class PlaybackController(
     companion object {
         const val LONG_JUMP_MS = 15_000L
         const val FWD_SNAP_MS = 5_000L
+        const val BACK_SNAP_MS = 5_000L
 
-        /** Forward hops ≥5 s land on the next keyframe (no pre-roll decode, never steps back); far backward jumps snap to the closest; short ones stay exact. */
+        /** Hops ≥5 s land on a keyframe (no pre-roll decode): forward on the next (never steps back), backward on the previous (never steps forward), ≥15 s back on the closest; shorter ones stay exact. */
         fun seekParams(deltaMs: Long): SeekParameters = when {
             deltaMs >= FWD_SNAP_MS -> SeekParameters.NEXT_SYNC
             -deltaMs >= LONG_JUMP_MS -> SeekParameters.CLOSEST_SYNC
+            -deltaMs >= BACK_SNAP_MS -> SeekParameters.PREVIOUS_SYNC
             else -> SeekParameters.EXACT
         }
         const val AUTOSAVE_MS = 10_000L

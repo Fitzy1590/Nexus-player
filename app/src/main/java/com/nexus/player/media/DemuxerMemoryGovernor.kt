@@ -27,6 +27,10 @@ class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L
         if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) criticalUntilMs = nowMs + CRITICAL_HOLD_MS
     }
 
+    /** Buffered-ahead needed to resume from a stall; never above what loading is allowed to reach under memory pressure. */
+    fun requiredAheadMs(nowMs: Long = System.currentTimeMillis()): Long =
+        if (isCritical(nowMs)) minOf(stall.targetMs, TRIM_FORWARD_MS) else stall.targetMs
+
     override fun shouldContinueLoading(loadParameters: LoadControl.Parameters): Boolean =
         !(critical && loadParameters.bufferedDurationUs >= TRIM_FORWARD_MS * 1000L) && delegate.shouldContinueLoading(loadParameters)
 
@@ -46,7 +50,7 @@ class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L
         val now = System.currentTimeMillis()
         if (!p.rebuffering) { stall.onResume(now); return delegate.shouldStartPlayback(p) }
         stall.onStallStart(now)
-        val ok = delegate.shouldStartPlayback(p) && p.bufferedDurationUs >= stall.targetMs * 1000L
+        val ok = delegate.shouldStartPlayback(p) && p.bufferedDurationUs >= requiredAheadMs(now) * 1000L
         if (ok) stall.onResume(now)
         return ok
     }

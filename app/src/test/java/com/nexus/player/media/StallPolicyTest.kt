@@ -56,7 +56,9 @@ class StallPolicyTest {
         assertEquals(SeekParameters.EXACT, PlaybackController.seekParams(4_000))
         assertEquals(SeekParameters.NEXT_SYNC, PlaybackController.seekParams(5_000))
         assertEquals(SeekParameters.NEXT_SYNC, PlaybackController.seekParams(600_000))
-        assertEquals(SeekParameters.EXACT, PlaybackController.seekParams(-14_999))
+        assertEquals(SeekParameters.EXACT, PlaybackController.seekParams(-4_999))
+        assertEquals(SeekParameters.PREVIOUS_SYNC, PlaybackController.seekParams(-5_000))
+        assertEquals(SeekParameters.PREVIOUS_SYNC, PlaybackController.seekParams(-14_999))
         assertEquals(SeekParameters.CLOSEST_SYNC, PlaybackController.seekParams(-15_000))
     }
 }
