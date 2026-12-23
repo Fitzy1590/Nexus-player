@@ -442,3 +442,10 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - `ParallelDataSource` (Settings → Download → Parallel, default off): first chunk on the normal request, 3 × 4 MB ranges ahead over HTTP/1.1, only for range-capable responses ≥ 32 MB; any chunk failure drops back to one connection.
 - Longer buffer is bounded by the heap byte cap. A disk buffer is not built: waiting on Shield Stats and Diagnostics.
 - Not measured on a device.
+
+## 29. Full review: bugs, redaction, backup, governance (owner request, 2026-12-23)
+- [x] Owner asked for an end-to-end review, fixes, tests and `.claude/` governance.
+- Redaction: whole cookie and Digest lists, and prefixed secret parameters (`auth_token`, `client_secret`, …), are removed.
+- Backup: `nexus_gh` and `cast` prefs are excluded from cloud backup and device transfer.
+- Resume key: `e` / `st` are ignored only on signed URLs.
+- Not measured or run on a device.

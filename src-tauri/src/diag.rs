@@ -22,7 +22,7 @@ pub fn set_enabled(on: bool) { ON.store(on, Ordering::Relaxed); if on { log("dia
 pub fn set_sink(f: Sink) { let _ = SINK.set(f); }
 /// Mirror log lines into `path` (rotated at 5 MB). `None` closes the file.
 pub fn set_file(path: Option<PathBuf>) {
-    store().lock().unwrap().file = path.and_then(|p| { let _ = p.parent().map(std::fs::create_dir_all); OpenOptions::new().create(true).append(true).open(&p).ok().map(|f| (f, p, 0)) });
+    store().lock().unwrap().file = path.and_then(|p| { let _ = p.parent().map(std::fs::create_dir_all); OpenOptions::new().create(true).append(true).open(&p).ok().map(|f| { let n = f.metadata().map(|m| m.len()).unwrap_or(0); (f, p, n) }) });
 }
 
 fn push(q: &mut VecDeque<String>, cap: usize, line: String) { if q.len() >= cap { q.pop_front(); } q.push_back(line); }
@@ -63,7 +63,7 @@ fn rules() -> &'static Vec<(Regex, &'static str)> {
         let r = |p: &str, to: &'static str| (Regex::new(p).unwrap(), to);
         vec![
             r(r#"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*[:=]\s*[^\r\n]*"#, "$1: [REDACTED]"),
-            r(r#"(?i)\b((?:api[_-]?key|apikey|access_token|token|secret|password|passwd|swid|espn_s2|signature|sig)=)[^&\s"']+"#, "$1[REDACTED]"),
+            r(r#"(?i)\b((?:[\w-]*(?:token|secret|password|passwd|signature)|api[_-]?key|apikey|swid|espn_s2|sig)=)[^&\s"']+"#, "$1[REDACTED]"),
             r(r#"(127\.0\.0\.1:\d+/)[0-9a-fA-F]{32}"#, "$1[REDACTED]"),
             r(r#"(?i)magnet:\?xt=urn:btih:([0-9a-z]{8})[^\s"']*"#, "magnet:?xt=urn:btih:$1…[REDACTED]"),
             r(r#"://[^/\s:@]+:[^/\s@]+@"#, "://[REDACTED]@"),
@@ -170,6 +170,12 @@ mod tests {
         assert!(r.contains("btih:01234567…[REDACTED]") && r.contains("a=1"));
     }
     #[test]
+    fn redacts_prefixed_secret_params() {
+        let r = redact("https://h/v?auth_token=A1&refresh_token=B2&client_secret=C3&id=7");
+        for bad in ["A1", "B2", "C3"] { assert!(!r.contains(bad), "{bad} leaked: {r}"); }
+        assert!(r.contains("id=7"), "{r}");
+    }
+    #[test]
     fn diagnoses_known_errors() {
         let f = |s: &str| diagnose(s).map(|d| d.fix);
         assert_eq!(f("Failed to initialize hardware decoder d3d11va"), Some(Fix::HwdecOff));
@@ -192,6 +198,16 @@ mod tests {
         assert_eq!(errors().len(), ERR_CAP);
         let x = export("meta");
         assert!(x.contains("logging: ON") && x.contains("e119") && !x.contains("[t] e0\n"));
+        // A log already full from the last run rotates on the next write (same test: the store is global).
+        let p = std::env::temp_dir().join(format!("nexus-rot-{}.log", std::process::id()));
+        std::fs::write(&p, vec![b'x'; FILE_CAP as usize]).unwrap();
+        set_file(Some(p.clone()));
+        log("t", || "after restart".into());
+        let rotated = p.with_extension("log.1");
+        let ok = rotated.exists();
+        set_file(None);
+        let _ = (std::fs::remove_file(&p), std::fs::remove_file(&rotated));
+        assert!(ok, "a full log left by the last run was not rotated");
         set_enabled(false);
     }
     #[test]

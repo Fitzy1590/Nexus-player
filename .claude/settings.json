@@ -21,7 +21,9 @@
       "Edit(.github/workflows/**)",
       "Edit(**/*.jks)",
       "Edit(**/*.keystore)",
-      "Edit(./.env*)"
+      "Edit(./.env*)",
+      "Read(**/*.env*)",
+      "Read(**/*.lock)"
     ],
     "defaultMode": "auto"
   },
@@ -35,7 +37,7 @@
           },
           {
             "type": "command",
-            "command": "bash -c '[ -f src-tauri/Cargo.toml ] && (cd src-tauri && cargo check --offline 2>&1 | head -50 >&2); exit 0'"
+            "command": "bash -c 'grep -Eq \"\\\"stop_hook_active\\\" *: *true\" && exit 0; command -v cargo >/dev/null && [ -n \"$(git status --porcelain -- src-tauri)\" ] || exit 0; cd src-tauri; set -o pipefail; cargo test --offline 2>&1 | tail -50 >&2 || exit 2'"
           }
         ]
       }

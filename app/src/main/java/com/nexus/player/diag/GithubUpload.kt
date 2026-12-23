@@ -40,6 +40,7 @@ object GithubUpload {
                 if (first is String || (first is Int && first != 401)) first else {
                     prefs(activity).edit().remove("token").apply()
                     val t = deviceFlow(activity) { msg -> activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         dialog?.dismiss()
                         dialog = AlertDialog.Builder(activity).setTitle("Upload to GitHub").setMessage(msg).show()
                     } }

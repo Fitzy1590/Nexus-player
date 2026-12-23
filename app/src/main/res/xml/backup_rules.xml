@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Credentials stay on this device: GitHub upload token and the TV cast pairing token. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="nexus_gh.xml" />
+    <exclude domain="sharedpref" path="cast.xml" />
+</full-backup-content>

@@ -91,7 +91,7 @@ class AiSubtitleController(
     fun toggle() { if (running) stopByUser() else request() }
 
     private fun stopByUser() {
-        job?.cancel(); say("AI subtitles stopped", false)
+        job?.cancel(); handle.takeIf { it != 0L }?.let { WhisperNative.nAbort(it) }; say("AI subtitles stopped", false)
     }
 
     private fun say(text: String?, attn: Boolean) {
@@ -113,7 +113,8 @@ class AiSubtitleController(
             try { pipeline(item) }
             catch (e: CancellationException) { throw e }
             catch (t: Throwable) { DiagLog.log("aisubs") { "failed ${t.javaClass.simpleName}: ${t.message}" }; say("AI subtitles failed: ${t.message}", true) }
-            finally { running = false }
+            // A stopped job can finish after its replacement started.
+            finally { if (job === coroutineContext[Job]) running = false }
         }
     }
 
@@ -160,8 +161,8 @@ class AiSubtitleController(
             say("AI subtitles · done (%.2f× real-time)".format(gov.rtf), false)
         } finally {
             s?.release(); session = null
+            if (handle == h) handle = 0 // before freeing, so release() cannot abort freed memory
             withContext(NonCancellable + whisperDispatcher) { WhisperNative.nFree(h) }
-            handle = 0
             withContext(NonCancellable + Dispatchers.IO) { saveCacheNow() }
         }
     }
