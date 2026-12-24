@@ -109,7 +109,6 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     val player = c.player
     var overlay by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
-    var more by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     var lastInput by remember { mutableLongStateOf(0L) }
     // OK opens the overlay; its key-up must not click the play button that grabs focus.
@@ -466,7 +465,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 Column(Modifier.fillMaxWidth().transportSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val booth = NexusThemeManager.current == ThemeId.PROJECTION_BOOTH
                     if (booth) c.request.title?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = Hud.Title.copy(fontSize = 32.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                        Text(it, style = Hud.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
                     }
                     NexusSeekBar(
                         pos = pending ?: position, buf = buffered, dur = duration, scrubbing = pending != null,
@@ -489,11 +488,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                             item { HudButton({ toggle(Panel.SUBS) }, selected = panel == Panel.SUBS, icon = HudIcons.Subs.takeUnless { booth }, label = if (booth) "Subtitles" else "Subs") }
                             item { HudButton({ toggle(Panel.SPEED) }, selected = panel == Panel.SPEED, icon = HudIcons.Speed.takeUnless { booth }, label = if (booth && c.speed == 1f) "Speed" else "${fmt2(c.speed)}×") }
                             if (zoom != 1f) item { HudButton({ zoom = 1f; zoomHudAt = System.currentTimeMillis() }) { Text("Zoom ${Math.round(zoom * 100)}% · Reset") } }
-                            // Projection Booth keeps the row short: Cast, Stats and Settings sit behind More.
-                            if (booth) item { HudButton({ more = !more }, selected = more, label = "More") }
-                            if (!booth || more) onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
-                            if (!booth || more) item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }
-                            if (!booth || more) item { HudButton({ toggle(Panel.SETTINGS) }, selected = panel == Panel.SETTINGS, icon = HudIcons.Settings, label = "Settings") }
+                            onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
+                            item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }
+                            item { HudButton({ toggle(Panel.SETTINGS) }, selected = panel == Panel.SETTINGS, icon = HudIcons.Settings, label = "Settings") }
                         }
                     }
                 }

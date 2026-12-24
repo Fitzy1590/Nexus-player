@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.nexus.player.R
 
 enum class ThemeId(val key: String, val label: String, val tagline: String) {
-    PROJECTION_BOOTH("theme-projection-booth", "Projection Booth", "Warm cinema, film-edge bar"),
+    PROJECTION_BOOTH("theme-projection-booth", "Projection Booth", "Warm cinema, serif titles"),
     MINIMAL_CINEMA("theme-minimal-cinema", "Minimalist Cinema", "Just the picture"),
     GLASSMORPHISM("theme-glassmorphism", "Frosted Glassmorphism", "Layered glass cards"),
     OBSIDIAN_HUD("theme-obsidian-hud", "Tactical Obsidian HUD", "Mono timecodes, cyan line"),
@@ -22,7 +22,7 @@ enum class ThemeId(val key: String, val label: String, val tagline: String) {
     }
 }
 
-enum class HandleStyle { DOT, GLOW, NOTCH, FILM }
+enum class HandleStyle { DOT, GLOW, NOTCH, BLOCK }
 
 /**
  * Everything that differs between themes. Android 11 (Shield TV 2019) has no backdrop blur, so "glass" is a
@@ -53,8 +53,8 @@ class NexusTokens(
             ThemeId.PROJECTION_BOOTH,
             fill = Color(0xF214100D), fillTop = Color(0xF214100D), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
             text = Color(0xFFF1E7D8), muted = Color(0xFFB5A894), accent = Color(0xFFF2A541), buffer = Color(0xFFB4532A),
-            badge = Color(0xFFF2A541), selected = Color(0xFFF2A541), track = Color(0x55F1E7D8),
-            corner = 4.dp, pill = false, trackRest = 8.dp, trackFocus = 10.dp, handle = HandleStyle.FILM,
+            badge = Color(0xFFF2A541), selected = Color(0xFFF2A541), track = Color(0x33F1E7D8),
+            corner = 4.dp, pill = false, trackRest = 6.dp, trackFocus = 8.dp, handle = HandleStyle.BLOCK,
             scrim = true, ui = family(R.font.notosans_400, R.font.notosans_600),
             num = FontFamily(Font(R.font.spacemono_400), Font(R.font.spacemono_700, FontWeight.SemiBold)), fadeOutMs = 0,
             title = FontFamily(Font(R.font.fraunces_600, FontWeight.SemiBold)),

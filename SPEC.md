@@ -471,3 +471,9 @@ Acceptance (Phase 2): chosen fonts bundled with licences; 44 dp targets; 8 dp gr
 Status: **VOTED: 2 Projection Booth (owner, 2026-12-24).** Phase 2 unlocked.
 
 Built: fifth theme `theme-projection-booth`, now the default (a theme chosen earlier stays). Android: serif title, film-edge seek bar, word controls with Cast/Stats/Settings behind More, ruled settings rows, warm remote, cast and share colours. Windows: same tokens, fonts and film-edge track. Focus ring stays cyan on Android (tv-ui rule). Not run on a device.
+
+## 31. Projection Booth tuning (owner vote, 2026-12-24)
+- [x] Focus ring tungsten in Projection Booth (other themes stay cyan).
+- [x] Every control in the player row; the More button is removed.
+- [x] Small video title.
+- [x] Solid seek bar (Android and Windows).
