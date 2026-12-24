@@ -1,5 +1,6 @@
 package com.nexus.player
 
+import com.nexus.player.ui.theme.NexusFonts
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -99,16 +100,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            val c = controller
-            val casting by cast.casting.collectAsState()
-            if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
-            // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
-            else if (c != null) key(c) {
-                PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
-                    onCast = if (isTv()) null else ({ castSheet = true }))
+            NexusFonts {
+                val c = controller
+                val casting by cast.casting.collectAsState()
+                if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
+                // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
+                else if (c != null) key(c) {
+                    PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
+                        onCast = if (isTv()) null else ({ castSheet = true }))
+                }
+                else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
+                if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
             }
-            else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
-            if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
         }
     }
 

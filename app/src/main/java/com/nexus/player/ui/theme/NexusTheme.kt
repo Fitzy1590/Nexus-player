@@ -49,14 +49,15 @@ class NexusTokens(
         private val mono = family(R.font.jetbrains_mono_400, R.font.jetbrains_mono_600)
         private val chakra = family(R.font.chakra_petch_400, R.font.chakra_petch_600)
 
+        /** One serif for every word and number in Projection Booth (SPEC §32); digits are fixed-width. */
+        private val frauncesText = family(R.font.fraunces_text_400, R.font.fraunces_text_600)
         private val projection = NexusTokens(
             ThemeId.PROJECTION_BOOTH,
             fill = Color(0xF214100D), fillTop = Color(0xF214100D), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
             text = Color(0xFFF1E7D8), muted = Color(0xFFB5A894), accent = Color(0xFFF2A541), buffer = Color(0xFFB4532A),
             badge = Color(0xFFF2A541), selected = Color(0xFFF2A541), track = Color(0x33F1E7D8),
             corner = 4.dp, pill = false, trackRest = 6.dp, trackFocus = 8.dp, handle = HandleStyle.BLOCK,
-            scrim = true, ui = family(R.font.notosans_400, R.font.notosans_600),
-            num = FontFamily(Font(R.font.spacemono_400), Font(R.font.spacemono_700, FontWeight.SemiBold)), fadeOutMs = 0,
+            scrim = true, ui = frauncesText, num = frauncesText, fadeOutMs = 0,
             title = FontFamily(Font(R.font.fraunces_600, FontWeight.SemiBold)),
         )
         private val minimal = NexusTokens(

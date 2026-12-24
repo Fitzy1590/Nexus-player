@@ -1,5 +1,6 @@
 package com.nexus.player.share
 
+import com.nexus.player.R
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.res.Configuration
@@ -162,6 +163,7 @@ class ShareActivity : Activity() {
             fun button(label: String, onClick: (Button) -> Unit) = Button(this@ShareActivity).apply {
                 text = label
                 isAllCaps = false
+                typeface = resources.getFont(R.font.fraunces_text_600)
                 minHeight = (48 * resources.displayMetrics.density).toInt()
                 setTextColor(Color.parseColor("#F2A541"))
                 setBackgroundColor(Color.TRANSPARENT)

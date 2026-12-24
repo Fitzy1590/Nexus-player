@@ -477,3 +477,6 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 - [x] Every control in the player row; the More button is removed.
 - [x] Small video title.
 - [x] Solid seek bar (Android and Windows).
+
+## 32. One serif throughout (owner request, 2026-12-24)
+- [x] Projection Booth uses Fraunces for all app text and numbers on Android and Windows (fixed-width digits). System dialogs, toasts and video subtitles keep their own fonts.
