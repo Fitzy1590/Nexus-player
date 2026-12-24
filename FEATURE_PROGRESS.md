@@ -384,3 +384,8 @@
 - [x] Windows: settings no longer hashes the 75–142 MB AI model to show "downloaded" (use still verifies SHA-1).
 - [x] Android: seek bar touch strip 40 → 44 dp. Buttons, sliders, theme cards, cast sheet and share bar already ≥ 44 dp; idle HUD tick already guarded.
 - [ ] Not run on a device or on Windows.
+
+## UI/UX overhaul (SPEC §30, 2026-12-24)
+- [x] Phase 1: audit and voting card (5 concepts + current).
+- [ ] Concept pick (owner).
+- [ ] Phase 2: theme, fonts and layout (Android, Windows).

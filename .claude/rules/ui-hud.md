@@ -1,7 +1,7 @@
 ---
 paths:
-  - "app/src/**/ui/remote/**"
-  - "app/src/**/ui/cast/**"
+  - "app/src/**/ui/**"
+  - "src/**"
 ---
 # Smart Remote HUD Rules (SPEC §24)
 - Design passes, in order, on every new remote component: `taste` (design-taste-frontend) → `unslop` → `impeccable`. Skills are installed as plugins; invoke with the Skill tool. They target web, so apply their principles to Compose.
@@ -10,3 +10,8 @@ paths:
 - Seek bar: local `isScrubbing` state; ignore heartbeat positions while dragging; send `SEEK` once on release. Timestamp `mm:ss / mm:ss`, mono font.
 - Volume keys: intercept `KEYCODE_VOLUME_UP/DOWN` only while the remote screen is foreground and connected; otherwise pass through.
 - 44 dp touch targets, 8 dp grid, vector icons via `HudIcons`; no emoji, glow blobs, gray boxes, purple-pink gradients.
+
+# App-wide overhaul (SPEC §30)
+- No app UI code until the §30 vote is checked. The remote rules above apply to `ui/remote` and `ui/cast` only.
+- Refine in order: spacing, colour, icons, copy, type, layout, details, visuals, motion.
+- Show only values the engine reports. 44 dp targets, 8 dp grid, `snap()` transitions.

@@ -449,3 +449,23 @@ Status: **VOTED — Option A (2026-12-20, owner tap).** Phase gate open for C1 +
 - Backup: `nexus_gh` and `cast` prefs are excluded from cloud backup and device transfer.
 - Resume key: `e` / `st` are ignored only on signed URLs.
 - Not measured or run on a device.
+
+## 30. UI/UX overhaul: design concept vote (Phase 1 audit, 2026-12-24)
+Audit:
+- Targets are Compose (phone, Shield TV) and Tauri 2 with plain HTML (Windows). The repo has no React, Next.js or WinUI code; no framework swap is planned.
+- Player controls are one `LazyRow` of up to 11 buttons (`ui/PlayerScreen.kt`), which scrolls off screen on narrow displays.
+- Four themes exist (§18); none is tied to what the app does. Settings (`SettingsPanel`) is a long list of button rows.
+- `.claude/settings.json` already has the requested deny rules, models and Stop hooks; left unchanged.
+
+Vote (mock-ups in `VOTING_CARD.html`):
+- [ ] 0 Keep current UI (four themes)
+- [ ] 1 [REC] Signal Path · Space Grotesk / Inter / JetBrains Mono · `#0F172A` `#00F2FE` `#10B981` `#F59E0B` · stream-route rail replaces the button row
+- [ ] 2 Projection Booth · Fraunces / Noto Sans / Space Mono · `#14100D` `#F2A541` `#F1E7D8` `#B4532A` · warm cinema, film-edge seek bar
+- [ ] 3 Timetable · Archivo / Inter / JetBrains Mono · `#0A0A0A` `#F5F4F0` `#FF4D4D` · Swiss grid, giant timecode
+- [ ] 4 Rack Unit · Barlow Condensed / Inter / JetBrains Mono · `#15181B` `#7CF29A` `#FFB020` `#9AA4AD` · side rack for audio tools
+- [ ] 5 Couch · Plus Jakarta Sans / Roboto / Space Mono · `#101426` `#FF8A70` `#E8ECF8` `#5EC8B5` · large sofa-distance controls
+
+Assumption: the pick becomes the new default theme and restyles player, settings, remote and share screens on Android and Windows; existing themes stay selectable.
+Acceptance (Phase 2): chosen fonts bundled with licences; 44 dp targets; 8 dp grid; 3 dp focus ring; D-pad reaches every control; 0 ms transitions; no decorative meters or values the engine does not report.
+
+Status: **AWAITING VOTE.** No app code until a box is checked.
