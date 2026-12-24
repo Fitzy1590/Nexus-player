@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,7 +203,7 @@ private fun Home(onOpen: () -> Unit) {
     var settings by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; Updater.check(ctx, force = false) }
     Box(Modifier.fillMaxSize().background(Hud.Obsidian), contentAlignment = Alignment.Center) {
-        Column(Modifier.glass().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.glass().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("NEXUS PLAYER", style = Hud.Label.copy(color = Hud.Cyan))
             Text("Open a stream from Stremio, Nuvio, a browser or a file manager.", style = Hud.Ui.copy(fontSize = 18.sp))
             val castPin by CastBus.pin.collectAsState()
@@ -219,8 +221,8 @@ private fun Home(onOpen: () -> Unit) {
             }
             if (settings) SettingsPanel(Prefs(ctx), {
                 saveDiag(ctx, "home screen (no active playback)")
-            }, { (ctx as? android.app.Activity)?.let { com.nexus.player.diag.GithubUpload.upload(it, "home screen (no active playback)") } })
-            UpdateRow()
+            }, { (ctx as? android.app.Activity)?.let { com.nexus.player.diag.GithubUpload.upload(it, "home screen (no active playback)") } }, Modifier)
+            else UpdateRow()
         }
     }
 }

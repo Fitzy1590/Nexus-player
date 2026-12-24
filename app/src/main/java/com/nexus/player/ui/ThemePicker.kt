@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,11 +61,16 @@ internal fun ThemePicker(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { NexusThemeManager.revert() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("THEME", style = Hud.Label)
-        Row(
+        val perRow = if (LocalConfiguration.current.screenWidthDp < NARROW_DP) 2 else ThemeId.entries.size
+        Column(
             Modifier.fillMaxWidth().padding(8.dp).onFocusChanged { if (!it.hasFocus) NexusThemeManager.revert() },
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ThemeId.entries.forEach { id -> ThemeCard(id, selected = id == saved, Modifier.weight(1f)) }
+            ThemeId.entries.chunked(perRow).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { id -> ThemeCard(id, selected = id == saved, Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }
