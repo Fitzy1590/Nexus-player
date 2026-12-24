@@ -422,4 +422,4 @@ Generated from `cargo metadata` (crate-declared SPDX expressions, not licence te
 ## whisper.cpp / ggml (AI subtitles)
 Vendored in `app/src/main/cpp/whisper` (v1.9.6, commit 96ec4d9). MIT licence, copyright the ggml authors; licence text in `app/src/main/cpp/whisper/LICENSE`. Whisper model weights (downloaded at runtime, not shipped) are MIT licensed by OpenAI.
 
-- Fraunces 600, Noto Sans 400/600 (static instances cut with fontTools) and Space Mono 400/700, added 2026-12-24, SIL OFL 1.1, from github.com/google/fonts `ofl/` (`res/font`, `src/fonts`).
+- Fraunces 600 and text 400/600 (static instances cut with fontTools, digits widened to a fixed width), added 2026-12-24, SIL OFL 1.1, from github.com/google/fonts `ofl/` (`res/font`, `src/fonts`).
