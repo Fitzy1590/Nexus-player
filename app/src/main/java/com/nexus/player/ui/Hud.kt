@@ -59,7 +59,7 @@ object Hud {
     private val T get() = NexusThemeManager.tokens
     val Obsidian = Color(0xFF0B0E14)
     val Panel = Color(0xCC121822)
-    val Line = Color(0x2900F2FE)
+    val Line get() = if (booth) T.text.copy(alpha = 0.16f) else Color(0x2900F2FE)
     // Theme-driven (NexusThemeManager snapshot state): reads recompose the HUD on a theme switch.
     val TextC get() = T.text
     val Muted get() = T.muted
@@ -70,8 +70,9 @@ object Hud {
     private val booth get() = T.id == ThemeId.PROJECTION_BOOTH
     val Mint get() = if (booth) T.accent else Color(0xFF10B981)
     val Amber get() = if (booth) Color(0xFFFF7A59) else Color(0xFFF59E0B)
-    /** Focus ring: the same electric cyan in every theme (tv-ui rule). */
     val Cyan = Color(0xFF00F2FE)
+    /** Focus ring: electric cyan, except tungsten in Projection Booth (SPEC §31). */
+    val Focus get() = if (booth) T.accent else Cyan
     val Violet = Color(0xFF7C3AED)
     /** Theme panel fill + hairline. Android has no backdrop blur over SurfaceView, and API 30 has no RenderEffect. */
     val Glass get() = T.fill
@@ -135,13 +136,13 @@ fun HudButton(
         glow = ButtonDefaults.glow(),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(1.dp, if (booth) Color.Transparent else if (selected) Hud.Selected else Hud.GlassLine), shape = Hud.Shape),
-            focusedBorder = Border(BorderStroke(3.dp, Hud.Cyan), shape = Hud.Shape),
+            focusedBorder = Border(BorderStroke(3.dp, Hud.Focus), shape = Hud.Shape),
         ),
         colors = ButtonDefaults.colors(
             containerColor = if (selected && !booth) Hud.Selected.copy(alpha = 0.22f) else Color.Transparent,
             contentColor = Hud.TextC,
-            focusedContainerColor = Color(0x1A00F2FE),
-            focusedContentColor = Hud.Cyan,
+            focusedContainerColor = Hud.Focus.copy(alpha = 0.1f),
+            focusedContentColor = Hud.Focus,
             disabledContainerColor = Color.Transparent,
             disabledContentColor = Hud.Muted,
         ),
@@ -184,7 +185,7 @@ fun StepSlider(
                 .weight(1f)
                 .heightIn(min = 44.dp)
                 .graphicsLayer { val s = if (focused) Hud.FOCUS_SCALE else 1f; scaleX = s; scaleY = s }
-                .border(if (focused) 3.dp else 1.dp, if (focused) Hud.Cyan else Hud.Line, Hud.Shape)
+                .border(if (focused) 3.dp else 1.dp, if (focused) Hud.Focus else Hud.Line, Hud.Shape)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent {
                     if (it.type != KeyEventType.KeyDown) return@onKeyEvent false

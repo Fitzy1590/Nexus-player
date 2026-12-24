@@ -25,11 +25,11 @@
 .card .mini .b{width:70%;background:var(--buf)}.card .mini .p{width:40%;background:var(--accent)}
 .card .tag{font:600 10px var(--mono);color:var(--buf)}
 
-/* Projection Booth (SPEC §30): no boxes on the bar, serif headings, film-edge seek track. */
+/* Projection Booth (SPEC §30): no boxes on the bar, serif headings, solid square seek track. */
 [data-theme=projection-booth] #bar{background:linear-gradient(transparent,rgba(20,16,13,.96) 40%);border-top:0;padding-top:24px}
 [data-theme=projection-booth] #st h2{font-family:Fraunces,serif;font-size:18px}
 [data-theme=projection-booth] #st label,[data-theme=projection-booth] #st .keyrow{border-bottom:1px dashed var(--line)}
-[data-theme=projection-booth] #sb .trk{top:18px;height:8px;border-radius:0;background:repeating-linear-gradient(90deg,var(--dim) 0 2px,transparent 2px 9px)}
+[data-theme=projection-booth] #sb .trk{top:18px;height:6px;border-radius:0}
 [data-theme=projection-booth] .tm{color:var(--accent)}
 [data-theme=projection-booth] #pp{color:var(--accent)}
 [data-theme=projection-booth] #st output,[data-theme=projection-booth] #sb .bl{color:var(--accent)}

@@ -99,7 +99,7 @@ private fun ThemeCard(id: ThemeId, selected: Boolean, modifier: Modifier) {
             Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape)
                 .border(
                     if (focused) 3.dp else 1.dp,
-                    if (focused) Hud.Cyan else if (selected) Hud.Selected else Hud.GlassLine, shape,
+                    if (focused) Hud.Focus else if (selected) Hud.Selected else Hud.GlassLine, shape,
                 ),
         ) {
             ThemePreview(p, Modifier.matchParentSize())

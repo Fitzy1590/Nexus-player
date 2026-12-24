@@ -91,13 +91,10 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
     val top = cy - h / 2
     val px = x0 + w * p
     val bx = x0 + w * b
-    if (t.handle == HandleStyle.FILM) {
-        // Film edge: frame ticks instead of a solid track; fills stay square.
-        val step = 9f * density * u
-        val tick = 2f * density * u
-        var x = x0
-        while (x <= x0 + w - tick) { drawRect(t.track, Offset(x, top), Size(tick, h)); x += step }
-        if (b > p) drawRect(t.buffer.copy(alpha = 0.7f), Offset(px, top), Size(bx - px, h))
+    if (t.handle == HandleStyle.BLOCK) {
+        // Projection Booth: solid square track, so the buffered part reads clearly.
+        drawRect(t.track, Offset(x0, top), Size(w, h))
+        if (b > p) drawRect(t.buffer, Offset(px, top), Size(bx - px, h))
         if (p > 0f) drawRect(t.accent, Offset(x0, top), Size(px - x0, h))
         val hw = (3f + focus) * density * u
         drawRect(t.text, Offset(px - hw / 2, cy - h * 1.2f), Size(hw, h * 2.4f))
@@ -119,7 +116,7 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
     }
     // Handle.
     when (t.handle) {
-        HandleStyle.FILM -> Unit // drawn above
+        HandleStyle.BLOCK -> Unit // drawn above
         HandleStyle.DOT -> drawCircle(t.text, (5f + 2.5f * focus) * density * u, Offset(px, cy))
         // Fake glow: two translucent halos instead of a blur.
         HandleStyle.GLOW -> {
@@ -175,7 +172,7 @@ internal fun NexusSeekBar(
             Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Cyan else Color.Transparent, Hud.Shape)
+                .border(if (focused) 3.dp else 0.dp, if (focused) Hud.Focus else Color.Transparent, Hud.Shape)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent {
                     if (it.type != KeyEventType.KeyDown || dur <= 0) return@onKeyEvent false
