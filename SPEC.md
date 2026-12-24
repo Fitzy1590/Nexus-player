@@ -477,3 +477,7 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 - [x] Every control in the player row; the More button is removed.
 - [x] Small video title.
 - [x] Solid seek bar (Android and Windows).
+
+## 32. Hold playback until buffered after a seek (owner request, 2026-12-24)
+- [x] Start after open or an unbuffered seek needs 3 s buffered (was 0.25 s). In-buffer seeks already have it and stay instant. 3 s over 5 s: shorter wait; a source slower than the bitrate stalls either way and the stall ladder (§20) covers it.
+- Not measured on a device.
