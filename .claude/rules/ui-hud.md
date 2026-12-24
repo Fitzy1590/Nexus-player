@@ -12,6 +12,6 @@ paths:
 - 44 dp touch targets, 8 dp grid, vector icons via `HudIcons`; no emoji, glow blobs, gray boxes, purple-pink gradients.
 
 # App-wide overhaul (SPEC §30)
-- No app UI code until the §30 vote is checked. The remote rules above apply to `ui/remote` and `ui/cast` only.
+- §30 voted: Projection Booth (default theme). Remote and cast colours follow it via `RemotePalette`; the palette above applies to other themes.
 - Refine in order: spacing, colour, icons, copy, type, layout, details, visuals, motion.
 - Show only values the engine reports. 44 dp targets, 8 dp grid, `snap()` transitions.

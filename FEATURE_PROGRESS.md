@@ -387,5 +387,6 @@
 
 ## UI/UX overhaul (SPEC §30, 2026-12-24)
 - [x] Phase 1: audit and voting card (5 concepts + current).
-- [ ] Concept pick (owner).
-- [ ] Phase 2: theme, fonts and layout (Android, Windows).
+- [x] Concept pick: 2 Projection Booth.
+- [x] Phase 2: theme, fonts and layout (Android, Windows); Windows bar screenshot with a mocked backend.
+- [ ] Not run on Shield, phone or Windows hardware.

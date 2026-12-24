@@ -1,5 +1,6 @@
-/* Theme tokens (SPEC §21; same four as Android). Applied as <html data-theme="...">; cards in the picker set data-theme locally. */
-:root,[data-theme=minimal-cinema]{--bg:#0B0E14;--panel:rgba(0,0,0,.88);--line:rgba(255,255,255,.12);--accent:#F2F4F7;--buf:#F59E0B;--text:#E6EDF3;--dim:rgba(255,255,255,.18);--ctl:#111317;--ctl-text:#E6EDF3;--radius:6px;--ui:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--edge:none;--btn-bg:#F2F4F7;--btn-text:#0B0E14}
+/* Theme tokens (SPEC §21; same five as Android). Applied as <html data-theme="...">; cards in the picker set data-theme locally. */
+:root,[data-theme=projection-booth]{--bg:#14100D;--panel:rgba(20,16,13,.95);--line:rgba(241,231,216,.18);--accent:#F2A541;--buf:#B4532A;--text:#F1E7D8;--dim:rgba(241,231,216,.18);--ctl:#1E1813;--ctl-text:#F1E7D8;--radius:4px;--ui:'Noto Sans',system-ui,sans-serif;--mono:'Space Mono',monospace;--edge:none;--btn-bg:transparent;--btn-text:#F1E7D8}
+[data-theme=minimal-cinema]{--bg:#0B0E14;--panel:rgba(0,0,0,.88);--line:rgba(255,255,255,.12);--accent:#F2F4F7;--buf:#F59E0B;--text:#E6EDF3;--dim:rgba(255,255,255,.18);--ctl:#111317;--ctl-text:#E6EDF3;--radius:6px;--ui:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--edge:none;--btn-bg:#F2F4F7;--btn-text:#0B0E14}
 [data-theme=glassmorphism]{--bg:#0F141E;--panel:rgba(15,20,30,.72);--line:rgba(120,160,255,.35);--accent:#00F2FE;--buf:#6366F1;--text:#E6EDF3;--dim:rgba(255,255,255,.16);--ctl:rgba(255,255,255,.08);--ctl-text:#E6EDF3;--radius:16px;--ui:Outfit,Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--edge:inset 0 1px 0 rgba(0,242,254,.35);--btn-bg:rgba(0,242,254,.9);--btn-text:#0B0E14}
 [data-theme=obsidian-hud]{--bg:#0B0E14;--panel:rgba(11,14,20,.95);--line:rgba(255,255,255,.12);--accent:#00F2FE;--buf:#10B981;--text:#E6EDF3;--dim:rgba(255,255,255,.14);--ctl:#111722;--ctl-text:#E6EDF3;--radius:4px;--ui:'JetBrains Mono',Inter,monospace;--mono:'JetBrains Mono',monospace;--edge:none;--btn-bg:#00F2FE;--btn-text:#0B0E14}
 [data-theme=cyber-telemetry]{--bg:#07040F;--panel:rgba(10,5,22,.94);--line:rgba(255,43,214,.45);--accent:#FF2BD6;--buf:#00F2FE;--text:#F5E9FF;--dim:rgba(255,43,214,.18);--ctl:#150A2B;--ctl-text:#F5E9FF;--radius:0;--ui:'JetBrains Mono',Inter,monospace;--mono:'JetBrains Mono',monospace;--edge:inset 0 -1px 0 rgba(0,242,254,.5);--btn-bg:#FF2BD6;--btn-text:#07040F}
@@ -23,3 +24,12 @@
 .card .mini i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit}
 .card .mini .b{width:70%;background:var(--buf)}.card .mini .p{width:40%;background:var(--accent)}
 .card .tag{font:600 10px var(--mono);color:var(--buf)}
+
+/* Projection Booth (SPEC §30): no boxes on the bar, serif headings, film-edge seek track. */
+[data-theme=projection-booth] #bar{background:linear-gradient(transparent,rgba(20,16,13,.96) 40%);border-top:0;padding-top:24px}
+[data-theme=projection-booth] #st h2{font-family:Fraunces,serif;font-size:18px}
+[data-theme=projection-booth] #st label,[data-theme=projection-booth] #st .keyrow{border-bottom:1px dashed var(--line)}
+[data-theme=projection-booth] #sb .trk{top:18px;height:8px;border-radius:0;background:repeating-linear-gradient(90deg,var(--dim) 0 2px,transparent 2px 9px)}
+[data-theme=projection-booth] .tm{color:var(--accent)}
+[data-theme=projection-booth] #pp{color:var(--accent)}
+[data-theme=projection-booth] #st output,[data-theme=projection-booth] #sb .bl{color:var(--accent)}

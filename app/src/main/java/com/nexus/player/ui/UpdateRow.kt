@@ -1,5 +1,11 @@
 package com.nexus.player.ui
 
+import androidx.compose.foundation.layout.padding
+import com.nexus.player.ui.theme.ThemeId
+import com.nexus.player.ui.theme.NexusThemeManager
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +29,11 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SettingRow(label: String, content: @Composable FlowRowScope.() -> Unit) {
     val narrow = LocalConfiguration.current.screenWidthDp < NARROW_DP
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Projection Booth rules off each setting with a dashed line.
+    val rule = if (NexusThemeManager.current == ThemeId.PROJECTION_BOOTH) Hud.TextC.copy(alpha = 0.25f) else null
+    FlowRow(modifier = Modifier.drawBehind {
+        rule?.let { drawLine(it, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) }
+    }.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = Hud.Ui, modifier = if (narrow) Modifier.fillMaxWidth() else Modifier.width(112.dp).align(Alignment.CenterVertically))
         content()
     }
