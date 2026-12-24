@@ -26,6 +26,8 @@ import java.util.concurrent.TimeUnit
 
 @UnstableApi
 object PlayerFactory {
+    /** Ahead needed to start after opening or seeking outside the buffer; at 250 ms large files stalled a split second later. */
+    const val START_AHEAD_MS = 3_000
     /** Covers several back-steps (10–30 s) so rewinds replay from memory instead of re-downloading. */
     const val BACK_BUFFER_MS = DemuxerMemoryGovernor.BACK_BUFFER_MS
     private const val MAX_TARGET_BYTES = 768L * 1024 * 1024
@@ -71,7 +73,7 @@ object PlayerFactory {
         DiagLog.log("governor") { "targetBytes=${cacheBytes(ctx)} fwdMs=$forwardMs backMs=$BACK_BUFFER_MS" }
         return DemuxerMemoryGovernor(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(forwardMs, forwardMs, 250, 500)
+                .setBufferDurationsMs(forwardMs, forwardMs, START_AHEAD_MS, 500)
                 .setBackBuffer(BACK_BUFFER_MS, true)
                 .setTargetBufferBytes(cacheBytes(ctx))
                 .setPrioritizeTimeOverSizeThresholds(false)

@@ -480,3 +480,7 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 
 ## 32. One serif throughout (owner request, 2026-12-24)
 - [x] Projection Booth uses Fraunces for all app text and numbers on Android and Windows (fixed-width digits). System dialogs, toasts and video subtitles keep their own fonts.
+
+## 33. Hold playback until buffered after a seek (owner request, 2026-12-24)
+- [x] Start after open or an unbuffered seek needs 3 s buffered (was 0.25 s). In-buffer seeks already have it and stay instant. 3 s over 5 s: shorter wait; a source slower than the bitrate stalls either way and the stall ladder (§20) covers it.
+- Not measured on a device.
