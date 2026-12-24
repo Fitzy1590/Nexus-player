@@ -158,12 +158,12 @@ class ShareActivity : Activity() {
         val holder = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)) }
         area = holder
         val bar = LinearLayout(this).apply row@{
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#14100D"))
             fun button(label: String, onClick: (Button) -> Unit) = Button(this@ShareActivity).apply {
                 text = label
                 isAllCaps = false
                 minHeight = (48 * resources.displayMetrics.density).toInt()
-                setTextColor(Color.parseColor("#00F2FE"))
+                setTextColor(Color.parseColor("#F2A541"))
                 setBackgroundColor(Color.TRANSPARENT)
                 setOnClickListener { onClick(this) }
                 this@row.addView(this, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))

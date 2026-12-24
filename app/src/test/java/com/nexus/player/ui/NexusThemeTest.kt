@@ -19,14 +19,14 @@ import org.junit.Test
 
 class NexusThemeTest {
     @Test fun unknownOrMissingKeyFallsBackToMinimalCinema() {
-        assertEquals(ThemeId.MINIMAL_CINEMA, ThemeId.fromKey(null))
-        assertEquals(ThemeId.MINIMAL_CINEMA, ThemeId.fromKey("theme-nope"))
+        assertEquals(ThemeId.PROJECTION_BOOTH, ThemeId.fromKey(null))
+        assertEquals(ThemeId.PROJECTION_BOOTH, ThemeId.fromKey("theme-nope"))
         ThemeId.entries.forEach { assertEquals(it, ThemeId.fromKey(it.key)) }
     }
 
     @Test fun specKeysAreStable() {
         assertEquals(
-            listOf("theme-minimal-cinema", "theme-glassmorphism", "theme-obsidian-hud", "theme-cyber-telemetry"),
+            listOf("theme-projection-booth", "theme-minimal-cinema", "theme-glassmorphism", "theme-obsidian-hud", "theme-cyber-telemetry"),
             ThemeId.entries.map { it.key },
         )
     }
@@ -49,7 +49,7 @@ class NexusThemeTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             val store = ThemeStore(PreferenceDataStoreFactory.create(scope = scope) { f })
-            assertEquals(ThemeId.MINIMAL_CINEMA, store.load())
+            assertEquals(ThemeId.PROJECTION_BOOTH, store.load())
             store.save(ThemeId.CYBER_TELEMETRY)
             assertEquals(ThemeId.CYBER_TELEMETRY, store.load())
         } finally { scope.cancel() }

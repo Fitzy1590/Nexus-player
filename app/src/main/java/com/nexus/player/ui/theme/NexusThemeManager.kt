@@ -34,9 +34,9 @@ object NexusThemeManager {
     private var store: ThemeStore? = null
 
     /** Last persisted choice. */
-    var saved by mutableStateOf(ThemeId.MINIMAL_CINEMA); private set
+    var saved by mutableStateOf(ThemeId.PROJECTION_BOOTH); private set
     /** What the HUD draws: [saved], or a focus preview of another theme. */
-    var current by mutableStateOf(ThemeId.MINIMAL_CINEMA); private set
+    var current by mutableStateOf(ThemeId.PROJECTION_BOOTH); private set
 
     val tokens: NexusTokens get() = NexusTokens.of(current)
 
@@ -44,7 +44,7 @@ object NexusThemeManager {
     fun init(ctx: Context) {
         if (store != null) return
         val s = ThemeStore(ctx.applicationContext.themeStore).also { store = it }
-        val id = runBlocking { runCatching { s.load() }.getOrDefault(ThemeId.MINIMAL_CINEMA) }
+        val id = runBlocking { runCatching { s.load() }.getOrDefault(ThemeId.PROJECTION_BOOTH) }
         saved = id; current = id
     }
 

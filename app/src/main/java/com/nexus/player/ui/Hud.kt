@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,6 +52,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import com.nexus.player.R
 import com.nexus.player.ui.theme.NexusThemeManager
+import com.nexus.player.ui.theme.ThemeId
 import androidx.tv.material3.Text
 
 object Hud {
@@ -62,8 +66,10 @@ object Hud {
     val Accent get() = T.accent
     val Badge get() = T.badge
     val Selected get() = T.selected
-    val Mint = Color(0xFF10B981)
-    val Amber = Color(0xFFF59E0B)
+    /** Projection Booth is warm: metrics use tungsten and warnings a red-orange that stays distinct from it. */
+    private val booth get() = T.id == ThemeId.PROJECTION_BOOTH
+    val Mint get() = if (booth) T.accent else Color(0xFF10B981)
+    val Amber get() = if (booth) Color(0xFFFF7A59) else Color(0xFFF59E0B)
     /** Focus ring: the same electric cyan in every theme (tv-ui rule). */
     val Cyan = Color(0xFF00F2FE)
     val Violet = Color(0xFF7C3AED)
@@ -75,7 +81,7 @@ object Hud {
     val OutfitFamily = FontFamily(Font(R.font.outfit_600, FontWeight.SemiBold))
     val MonoFamily = FontFamily(Font(R.font.jetbrains_mono_400), Font(R.font.jetbrains_mono_600, FontWeight.SemiBold))
     val Ui get() = TextStyle(fontFamily = T.ui, fontSize = 14.sp, color = T.text)
-    val Title get() = TextStyle(fontFamily = T.ui, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = T.text)
+    val Title get() = TextStyle(fontFamily = T.title, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = T.text)
     val Mono get() = TextStyle(fontFamily = T.num, fontSize = 13.sp, color = T.accent, fontFeatureSettings = "tnum")
     /** Timecodes and counters: the theme's number face with fixed-width digits so they do not jitter. */
     val Num get() = TextStyle(fontFamily = T.num, fontSize = 14.sp, color = T.text, fontFeatureSettings = "tnum")
@@ -111,21 +117,28 @@ fun HudButton(
     label: String? = null,
     content: @Composable RowScope.() -> Unit = {},
 ) {
+    // Projection Booth: no boxes over the picture; a selected word is underlined.
+    val booth = NexusThemeManager.current == ThemeId.PROJECTION_BOOTH
+    val underline = Hud.Selected
     Button(
         onClick = onClick,
         enabled = enabled,
         // tv-material handles only D-pad/Enter; add touch taps without adding a second focus target.
         modifier = modifier.heightIn(min = 44.dp)
+            .drawWithContent {
+                drawContent()
+                if (booth && selected) drawRect(underline, Offset(8.dp.toPx(), size.height - 3.dp.toPx()), Size(size.width - 16.dp.toPx(), 3.dp.toPx()))
+            }
             .pointerInput(enabled, onClick) { if (enabled) detectTapGestures { onClick() } },
         shape = ButtonDefaults.shape(Hud.Shape),
         scale = ButtonDefaults.scale(focusedScale = Hud.FOCUS_SCALE),
         glow = ButtonDefaults.glow(),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) Hud.Selected else Hud.GlassLine), shape = Hud.Shape),
+            border = Border(BorderStroke(1.dp, if (booth) Color.Transparent else if (selected) Hud.Selected else Hud.GlassLine), shape = Hud.Shape),
             focusedBorder = Border(BorderStroke(3.dp, Hud.Cyan), shape = Hud.Shape),
         ),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) Hud.Selected.copy(alpha = 0.22f) else Color.Transparent,
+            containerColor = if (selected && !booth) Hud.Selected.copy(alpha = 0.22f) else Color.Transparent,
             contentColor = Hud.TextC,
             focusedContainerColor = Color(0x1A00F2FE),
             focusedContentColor = Hud.Cyan,

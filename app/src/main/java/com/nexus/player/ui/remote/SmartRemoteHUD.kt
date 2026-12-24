@@ -80,7 +80,7 @@ fun SmartRemoteHUD(session: CastSession, title: String, onStop: () -> Unit, modi
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("CASTING TO ${device?.displayName.orEmpty().uppercase()}", style = Hud.Label.copy(color = RemotePalette.Cyan), maxLines = 1)
-                    Text(title, style = Hud.Ui.copy(fontSize = 18.sp), maxLines = 2)
+                    Text(title, style = Hud.Title.copy(fontSize = 22.sp), maxLines = 2)
                 }
                 HudButton(onStop) { Text("Stop") }
             }

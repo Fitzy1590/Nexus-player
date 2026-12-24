@@ -10,18 +10,19 @@ import androidx.compose.ui.unit.dp
 import com.nexus.player.R
 
 enum class ThemeId(val key: String, val label: String, val tagline: String) {
+    PROJECTION_BOOTH("theme-projection-booth", "Projection Booth", "Warm cinema, film-edge bar"),
     MINIMAL_CINEMA("theme-minimal-cinema", "Minimalist Cinema", "Just the picture"),
     GLASSMORPHISM("theme-glassmorphism", "Frosted Glassmorphism", "Layered glass cards"),
     OBSIDIAN_HUD("theme-obsidian-hud", "Tactical Obsidian HUD", "Mono timecodes, cyan line"),
     CYBER_TELEMETRY("theme-cyber-telemetry", "Cyberpunk Telemetry", "Live stream stats");
 
     companion object {
-        /** Unknown or missing key → the default, Minimalist Cinema. */
-        fun fromKey(key: String?): ThemeId = entries.firstOrNull { it.key == key } ?: MINIMAL_CINEMA
+        /** Unknown or missing key → the default, Projection Booth. */
+        fun fromKey(key: String?): ThemeId = entries.firstOrNull { it.key == key } ?: PROJECTION_BOOTH
     }
 }
 
-enum class HandleStyle { DOT, GLOW, NOTCH }
+enum class HandleStyle { DOT, GLOW, NOTCH, FILM }
 
 /**
  * Everything that differs between themes. Android 11 (Shield TV 2019) has no backdrop blur, so "glass" is a
@@ -38,6 +39,8 @@ class NexusTokens(
     val ui: FontFamily, val num: FontFamily,
     /** Overlay fade-out; 0 = snap (tv-ui rule), Minimal Cinema asks for 300 ms. */
     val fadeOutMs: Int,
+    /** Display face for headings and the video title; defaults to [ui]. */
+    val title: FontFamily = ui,
 ) {
     companion object {
         private fun family(r400: Int, r600: Int) = FontFamily(Font(r400), Font(r600, FontWeight.SemiBold))
@@ -46,6 +49,16 @@ class NexusTokens(
         private val mono = family(R.font.jetbrains_mono_400, R.font.jetbrains_mono_600)
         private val chakra = family(R.font.chakra_petch_400, R.font.chakra_petch_600)
 
+        private val projection = NexusTokens(
+            ThemeId.PROJECTION_BOOTH,
+            fill = Color(0xF214100D), fillTop = Color(0xF214100D), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
+            text = Color(0xFFF1E7D8), muted = Color(0xFFB5A894), accent = Color(0xFFF2A541), buffer = Color(0xFFB4532A),
+            badge = Color(0xFFF2A541), selected = Color(0xFFF2A541), track = Color(0x55F1E7D8),
+            corner = 4.dp, pill = false, trackRest = 8.dp, trackFocus = 10.dp, handle = HandleStyle.FILM,
+            scrim = true, ui = family(R.font.notosans_400, R.font.notosans_600),
+            num = FontFamily(Font(R.font.spacemono_400), Font(R.font.spacemono_700, FontWeight.SemiBold)), fadeOutMs = 0,
+            title = FontFamily(Font(R.font.fraunces_600, FontWeight.SemiBold)),
+        )
         private val minimal = NexusTokens(
             ThemeId.MINIMAL_CINEMA,
             fill = Color(0xD9000000), fillTop = Color(0xD9000000), edgeA = Color.Transparent, edgeB = Color.Transparent, edgeWidth = 0.dp,
@@ -80,6 +93,7 @@ class NexusTokens(
         )
 
         fun of(id: ThemeId): NexusTokens = when (id) {
+            ThemeId.PROJECTION_BOOTH -> projection
             ThemeId.MINIMAL_CINEMA -> minimal
             ThemeId.GLASSMORPHISM -> glass
             ThemeId.OBSIDIAN_HUD -> obsidian

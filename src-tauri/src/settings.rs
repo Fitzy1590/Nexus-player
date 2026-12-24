@@ -6,8 +6,8 @@ use std::{fs, io, path::Path};
 #[serde(default)]
 pub struct Settings { pub volume: f32, pub mute: bool, pub sub_margin: u16, pub speech_on: bool, pub speech_db: f32, pub afr: bool, pub clarity: u8, pub theme: String, pub ai_model: String, pub smooth: bool, pub disk_cache: bool }
 
-/// Theme keys (SPEC §21; same four as Android). The CSS tokens live in `src/components/theme/theme.css`.
-pub const THEMES: [&str; 4] = ["minimal-cinema", "glassmorphism", "obsidian-hud", "cyber-telemetry"];
+/// Theme keys (SPEC §21; same five as Android). The CSS tokens live in `src/components/theme/theme.css`.
+pub const THEMES: [&str; 5] = ["projection-booth", "minimal-cinema", "glassmorphism", "obsidian-hud", "cyber-telemetry"];
 
 impl Default for Settings {
     fn default() -> Self { Self { volume: 100.0, mute: false, sub_margin: 48, speech_on: false, speech_db: 8.0, afr: true, clarity: 0, theme: THEMES[0].into(), ai_model: "tiny".into(), smooth: false, disk_cache: false } }
@@ -51,7 +51,7 @@ mod tests {
         assert!(!l.smooth && !l.disk_cache);
         fs::write(&p, r#"{"clarity": 250, "theme": "nope", "ai_model": "huge"}"#).unwrap();
         let l = Settings::load(&p);
-        assert_eq!((l.clarity, l.theme.as_str(), l.ai_model.as_str()), (100, "minimal-cinema", "tiny"));
+        assert_eq!((l.clarity, l.theme.as_str(), l.ai_model.as_str()), (100, "projection-booth", "tiny"));
         fs::write(&p, "not json").unwrap();
         assert_eq!(Settings::load(&p), Settings::default());
         assert_eq!(Settings::load(&tmp("missing")), Settings::default());

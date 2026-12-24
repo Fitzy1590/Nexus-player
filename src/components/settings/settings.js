@@ -25,8 +25,8 @@ export function initSettings({ inv, listen }) {
   const spBtn = el('button', { className: 't', textContent: 'Speech isolator', onclick: () => { speechOn = !speechOn; spBtn.setAttribute('aria-pressed', String(speechOn)); call('set_speech', { on: speechOn, db: speechDb }); } });
   let clarityVal = 0;
   const clr = slider('Clarity', 0, 100, 5, 0, (v) => v ? v + ' %' : 'off', (v) => { clarityVal = v; call('set_clarity', { pct: v }); });
-  // Themes: four cards, each drawn with its own tokens; focus/hover previews, click saves, leaving without a click restores the saved theme.
-  const THEMES = [['minimal-cinema', 'Minimal Cinema'], ['glassmorphism', 'Glassmorphism'], ['obsidian-hud', 'Obsidian HUD'], ['cyber-telemetry', 'Cyber Telemetry']];
+  // Themes: five cards, each drawn with its own tokens; focus/hover previews, click saves, leaving without a click restores the saved theme.
+  const THEMES = [['projection-booth', 'Projection Booth'], ['minimal-cinema', 'Minimal Cinema'], ['glassmorphism', 'Glassmorphism'], ['obsidian-hud', 'Obsidian HUD'], ['cyber-telemetry', 'Cyber Telemetry']];
   let theme = THEMES[0][0];
   const setTheme = (n) => { document.documentElement.dataset.theme = n; };
   const cards = THEMES.map(([key, name]) => {

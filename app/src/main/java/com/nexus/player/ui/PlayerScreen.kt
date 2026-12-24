@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,6 +109,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     val player = c.player
     var overlay by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
+    var more by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     var lastInput by remember { mutableLongStateOf(0L) }
     // OK opens the overlay; its key-up must not click the play button that grabs focus.
@@ -462,6 +464,10 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                     }
                 }
                 Column(Modifier.fillMaxWidth().transportSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val booth = NexusThemeManager.current == ThemeId.PROJECTION_BOOTH
+                    if (booth) c.request.title?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = Hud.Title.copy(fontSize = 32.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                    }
                     NexusSeekBar(
                         pos = pending ?: position, buf = buffered, dur = duration, scrubbing = pending != null,
                         onNudge = { dir, repeat -> queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(repeat)) },
@@ -478,14 +484,16 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                             }
                             item { HudButton({ queueSeek(c.stepMs) }, icon = HudIcons.Forward, label = "${c.prefs.seekStepSec}s") }
                             fun toggle(p: Panel) { panel = if (panel == p) Panel.NONE else p }
-                            item { HudButton({ toggle(Panel.SOUND) }, selected = panel == Panel.SOUND, icon = HudIcons.Sound, label = "Sound") }
-                            item { HudButton({ toggle(Panel.AUDIO) }, selected = panel == Panel.AUDIO, icon = HudIcons.Audio, label = "Audio") }
-                            item { HudButton({ toggle(Panel.SUBS) }, selected = panel == Panel.SUBS, icon = HudIcons.Subs, label = "Subs") }
-                            item { HudButton({ toggle(Panel.SPEED) }, selected = panel == Panel.SPEED, icon = HudIcons.Speed, label = "${fmt2(c.speed)}×") }
+                            item { HudButton({ toggle(Panel.SOUND) }, selected = panel == Panel.SOUND, icon = HudIcons.Sound.takeUnless { booth }, label = "Sound") }
+                            item { HudButton({ toggle(Panel.AUDIO) }, selected = panel == Panel.AUDIO, icon = HudIcons.Audio.takeUnless { booth }, label = "Audio") }
+                            item { HudButton({ toggle(Panel.SUBS) }, selected = panel == Panel.SUBS, icon = HudIcons.Subs.takeUnless { booth }, label = if (booth) "Subtitles" else "Subs") }
+                            item { HudButton({ toggle(Panel.SPEED) }, selected = panel == Panel.SPEED, icon = HudIcons.Speed.takeUnless { booth }, label = if (booth && c.speed == 1f) "Speed" else "${fmt2(c.speed)}×") }
                             if (zoom != 1f) item { HudButton({ zoom = 1f; zoomHudAt = System.currentTimeMillis() }) { Text("Zoom ${Math.round(zoom * 100)}% · Reset") } }
-                            onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
-                            item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }
-                            item { HudButton({ toggle(Panel.SETTINGS) }, selected = panel == Panel.SETTINGS, icon = HudIcons.Settings, label = "Settings") }
+                            // Projection Booth keeps the row short: Cast, Stats and Settings sit behind More.
+                            if (booth) item { HudButton({ more = !more }, selected = more, label = "More") }
+                            if (!booth || more) onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
+                            if (!booth || more) item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }
+                            if (!booth || more) item { HudButton({ toggle(Panel.SETTINGS) }, selected = panel == Panel.SETTINGS, icon = HudIcons.Settings, label = "Settings") }
                         }
                     }
                 }
@@ -497,7 +505,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
 @Composable
 private fun Pill(text: String, color: Color) {
     // Minimal Cinema: every status badge is the same subtle warm amber.
-    val shown = if (NexusThemeManager.current == ThemeId.MINIMAL_CINEMA) Hud.Badge else color
+    val shown = if (NexusThemeManager.current == ThemeId.MINIMAL_CINEMA || NexusThemeManager.current == ThemeId.PROJECTION_BOOTH) Hud.Badge else color
     Text(text, style = Hud.Mono.copy(color = shown), modifier = Modifier.glass().padding(horizontal = 8.dp, vertical = 4.dp))
 }
 
@@ -667,6 +675,7 @@ internal fun SettingsPanel(
     var diag by remember { mutableStateOf(DiagLog.enabled) }
     var explain by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Settings", style = Hud.Title.copy(fontSize = 24.sp))
         ThemePicker()
         HudButton({ explain = !explain }, selected = explain, label = "? Explain settings")
         SettingRow("Seek step") {
