@@ -484,3 +484,8 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 ## 33. Hold playback until buffered after a seek (owner request, 2026-12-24)
 - [x] Start after open or an unbuffered seek needs 3 s buffered (was 0.25 s). In-buffer seeks already have it and stay instant. 3 s over 5 s: shorter wait; a source slower than the bitrate stalls either way and the stall ladder (§20) covers it.
 - Not measured on a device.
+
+## 34. Vetted repo skills and review (owner request, 2026-12-25)
+- [x] Vendor Apache-2.0 skills into `.claude/skills/` (sources in `SOURCES.md`); review the Android app and fix findings.
+- Fixes: speed/passthrough re-prepare no longer un-pauses; a pause during initial load is kept; a late Facebook short-link lookup no longer replaces a newer share; cast state is collected lifecycle-aware.
+- Out of scope: Windows (releases set aside). Device behaviour unverified.

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +30,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NexusFonts {
                 val c = controller
-                val casting by cast.casting.collectAsState()
+                val casting by cast.casting.collectAsStateWithLifecycle()
                 if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
                 // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
                 else if (c != null) key(c) {
@@ -209,7 +209,7 @@ private fun Home(onOpen: () -> Unit) {
         Column(Modifier.glass().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("NEXUS PLAYER", style = Hud.Label.copy(color = Hud.Cyan))
             Text("Open a stream from Stremio, Nuvio, a browser or a file manager.", style = Hud.Ui.copy(fontSize = 18.sp))
-            val castPin by CastBus.pin.collectAsState()
+            val castPin by CastBus.pin.collectAsStateWithLifecycle()
             castPin?.let { Text("CAST PIN  $it", style = Hud.Mono.copy(fontSize = 16.sp, color = Hud.Cyan)) }
             HudButton(onOpen, Modifier.focusRequester(focus)) { Text("Open local file") }
             HudButton({ settings = !settings }, selected = settings) { Text("Settings") }
