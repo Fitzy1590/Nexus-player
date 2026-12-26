@@ -30,6 +30,10 @@ class CastCodecTest {
         assertEquals(h, CastCodec.decodeHeartbeat(CastCodec.encode(h)))
     }
 
+    @Test fun rejectsNonNumericVolume() {
+        for (d in listOf("\"loud\"", "null", "{}")) assertNull(d, CastCodec.decode("""{"action":"VOLUME","delta":$d}"""))
+    }
+
     @Test fun rejectsNonHttpUrls() {
         for (u in listOf("file:///sdcard/a.mkv", "content://x/1", "javascript:alert(1)", "http://", "not a url"))
             assertNull(u, CastCodec.decode("""{"action":"CAST_PLAY","stream_url":"$u"}"""))

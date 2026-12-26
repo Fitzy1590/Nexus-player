@@ -9,6 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -76,5 +81,21 @@ class HudTouchTest {
         rule.waitForIdle()
         assertEquals(1, clicks)
         assertEquals(0, disabledClicks)
+    }
+
+    /** The slider's gesture block outlives recompositions; a tap must call the newest onChange, not the first one. */
+    @Test fun sliderTapUsesLatestOnChange() {
+        val generation = androidx.compose.runtime.mutableStateOf(1)
+        var seen = 0
+        rule.setContent {
+            val g = generation.value
+            StepSlider("Size", 0f, 0f, 10f, 1f, "0", { seen = g }, Modifier.testTag("slider"))
+        }
+        rule.waitForIdle()
+        generation.value = 2
+        rule.waitForIdle()
+        rule.onNodeWithTag("slider").performTouchInput { click(center) }
+        rule.waitForIdle()
+        assertEquals(2, seen)
     }
 }

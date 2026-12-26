@@ -48,5 +48,8 @@ class CastProtocolEngine(private val client: HttpClient = HttpClient(CIO) { inst
     suspend fun send(c: CastCommand): Boolean =
         runCatching { session?.send(Frame.Text(CastCodec.encode(c))) != null }.getOrDefault(false)
 
+    /** Frees the client's threads; the engine is unusable afterwards. */
+    fun shutdown() = client.close()
+
     suspend fun close() { runCatching { session?.close() }; session = null; _heartbeat.value = null }
 }

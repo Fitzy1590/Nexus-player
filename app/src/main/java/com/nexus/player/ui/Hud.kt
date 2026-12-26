@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,6 @@ object Hud {
     val Cyan = Color(0xFF00F2FE)
     /** Focus ring: electric cyan, except tungsten in Projection Booth (SPEC §31). */
     val Focus get() = if (booth) T.accent else Cyan
-    val Violet = Color(0xFF7C3AED)
     /** Theme panel fill + hairline. Android has no backdrop blur over SurfaceView, and API 30 has no RenderEffect. */
     val Glass get() = T.fill
     val GlassLine get() = T.text.copy(alpha = 0.14f)
@@ -172,7 +172,10 @@ fun StepSlider(
 ) {
     var focused by remember { mutableStateOf(false) }
     var widthPx by remember { mutableStateOf(1) }
-    fun set(v: Float) { if (enabled) onChange(((v / step).let { Math.round(it) } * step).coerceIn(min, max)) }
+    // The gesture blocks below are not restarted on recomposition, so they must read the latest callback.
+    val change = rememberUpdatedState(onChange)
+    val active = rememberUpdatedState(enabled)
+    fun set(v: Float) { if (active.value) change.value(((v / step).let { Math.round(it) } * step).coerceIn(min, max)) }
     fun fromX(x: Float) = set(min + (x / widthPx).coerceIn(0f, 1f) * (max - min))
     Row(
         modifier.fillMaxWidth().heightIn(min = 44.dp),

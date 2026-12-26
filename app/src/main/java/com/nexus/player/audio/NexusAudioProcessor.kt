@@ -42,7 +42,7 @@ class NexusAudioProcessor(private val engine: DspEngine) : BaseAudioProcessor() 
         engine.process(scratch, n / ch, ch)
         val out = replaceOutputBuffer(bytes)
         // TPDF dither only when DSP actually changes the signal; neutral 16-bit stays bit-exact.
-        val dither = pcm16 && !engine.bypass && engine.params != DspParams()
+        val dither = pcm16 && !engine.bypass && engine.params != DspEngine.NEUTRAL
         if (pcm16) for (i in 0 until n) out.putShort((scratch[i] * 32767f + if (dither) rnd() - rnd() else 0f).roundToInt().coerceIn(-32768, 32767).toShort())
         else for (i in 0 until n) out.putFloat(scratch[i])
         out.flip()

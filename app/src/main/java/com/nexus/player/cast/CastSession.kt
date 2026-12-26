@@ -94,6 +94,9 @@ class CastSession(ctx: Context, private val scope: CoroutineScope) {
     /** Stop button: pause the TV, then drop the link. */
     fun stop() { scope.launch { engine.send(CastCommand.Pause); engine.close(); connected.value = null; casting.value = false } }
 
+    /** Activity is going away: stop probing and free the socket client. */
+    fun release() { stopScan(); engine.shutdown() }
+
     fun disconnect() {
         scope.launch { engine.close(); connected.value = null; casting.value = false }
     }

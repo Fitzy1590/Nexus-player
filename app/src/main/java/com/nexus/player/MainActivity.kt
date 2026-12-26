@@ -62,7 +62,8 @@ import com.nexus.player.ui.glass
 class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<PlaybackController?>(null)
     private var completed = false
-    private val cast by lazy { CastSession(this, lifecycleScope) }
+    private val castLazy = lazy { CastSession(this, lifecycleScope) }
+    private val cast by castLazy
     private var castSheet by mutableStateOf(false)
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -186,6 +187,7 @@ class MainActivity : ComponentActivity() {
         com.nexus.player.media.MemoryReaper.onReap = null
         controller?.release()
         controller = null
+        if (castLazy.isInitialized()) cast.release()
         super.onDestroy()
     }
 }

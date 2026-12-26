@@ -1,5 +1,6 @@
 package com.nexus.player.ui.cast
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,7 +21,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,10 +46,10 @@ import com.nexus.player.ui.remote.RemotePalette
  */
 @Composable
 fun CastSheet(session: CastSession, onDismiss: () -> Unit, onConnected: () -> Unit, modifier: Modifier = Modifier) {
-    val devices by session.devices.collectAsState(initial = emptyList())
-    val online by session.online.collectAsState()
-    val busy by session.busy.collectAsState()
-    val error by session.error.collectAsState()
+    val devices by session.devices.collectAsStateWithLifecycle(initialValue = emptyList())
+    val online by session.online.collectAsStateWithLifecycle()
+    val busy by session.busy.collectAsStateWithLifecycle()
+    val error by session.error.collectAsStateWithLifecycle()
     var pairing by remember { mutableStateOf<CastDeviceEntity?>(null) }
     var pin by remember { mutableStateOf("") }
     DisposableEffect(Unit) { session.startScan(); onDispose { session.stopScan() } }
@@ -61,7 +61,7 @@ fun CastSheet(session: CastSession, onDismiss: () -> Unit, onConnected: () -> Un
             Modifier.fillMaxWidth().background(RemotePalette.Bg, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .border(1.dp, RemotePalette.Line, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("CAST TO", style = Hud.Label.copy(color = RemotePalette.Cyan))
             Text(if (devices.isEmpty()) "Scanning the network…" else "REMEMBERED DEVICES", style = Hud.Label.copy(color = RemotePalette.Muted))
@@ -69,7 +69,7 @@ fun CastSheet(session: CastSession, onDismiss: () -> Unit, onConnected: () -> Un
                 items(devices, key = { it.deviceId }) { d ->
                     val up = online[d.deviceId]
                     HudButton({ if (d.pairToken != null) go(d, null) else { pairing = d; pin = "" } }, Modifier.fillMaxWidth(), enabled = !busy) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Box(Modifier.size(10.dp).background(if (up == true) RemotePalette.Mint else if (up == false) RemotePalette.Amber else RemotePalette.Muted, CircleShape))
                             Column(Modifier.weight(1f)) {
                                 Text(d.displayName, style = Hud.Ui.copy(fontSize = 16.sp), maxLines = 1)
@@ -81,10 +81,10 @@ fun CastSheet(session: CastSession, onDismiss: () -> Unit, onConnected: () -> Un
                 }
             }
             pairing?.let { d ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     BasicTextField(
                         pin, { pin = it.filter(Char::isDigit).take(6) },
-                        Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, RemotePalette.Line, RoundedCornerShape(8.dp)).padding(12.dp),
+                        Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, RemotePalette.Line, RoundedCornerShape(8.dp)).padding(8.dp),
                         textStyle = Hud.Mono.copy(fontSize = 20.sp, color = RemotePalette.Cyan),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         cursorBrush = SolidColor(RemotePalette.Cyan), singleLine = true,

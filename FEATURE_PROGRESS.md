@@ -394,3 +394,6 @@
 ## Projection Booth tuning (SPEC §31, 2026-12-24)
 - [x] Tungsten focus ring, full button row, small title, solid seek bar.
 - [ ] Not run on a device.
+
+## Review pass (SPEC §35, 2026-12-26)
+- [x] Bug, memory and UI fixes with tests; governance and docs updated. Device behaviour unverified.

@@ -489,3 +489,9 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 - [x] Vendor Apache-2.0 skills into `.claude/skills/` (sources in `SOURCES.md`); review the Android app and fix findings.
 - Fixes: speed/passthrough re-prepare no longer un-pauses; a pause during initial load is kept; a late Facebook short-link lookup no longer replaces a newer share; cast state is collected lifecycle-aware.
 - Out of scope: Windows (releases set aside). Device behaviour unverified.
+
+## 35. Full review pass (owner request, 2026-12-26)
+- [x] Fix: non-numeric cast `VOLUME` is rejected; subtitle sliders use current settings when touched; manual retry cancels a pending automatic retry; cast socket client is closed with the activity; Windows playlist titles ignore the URL query.
+- [x] No per-buffer `DspParams` allocation; remote overlay fade reads its value in the draw layer; remote and cast sheet collect state lifecycle-aware; cast sheet on the 8 dp grid.
+- [x] `.claude/settings.json` denies `Library/**` and `Temp/**`; `ARCHITECTURE.md` lists state and cast contracts.
+- Not run on a device.

@@ -63,7 +63,7 @@ object CastCodec {
                 )
             }
             "SEEK" -> if (o.has("position_ms")) CastCommand.Seek(o.optLong("position_ms").coerceAtLeast(0)) else null
-            "VOLUME" -> if (o.has("delta")) CastCommand.Volume(o.optDouble("delta").toFloat().coerceIn(-1f, 1f)) else null
+            "VOLUME" -> o.optDouble("delta").toFloat().takeIf { it.isFinite() }?.let { CastCommand.Volume(it.coerceIn(-1f, 1f)) } // NaN passes coerceIn and would mute
             "PAUSE" -> CastCommand.Pause
             "RESUME" -> CastCommand.Resume
             else -> null

@@ -325,6 +325,7 @@ class PlaybackController(
         }
 
     fun retry() {
+        retryJob?.cancel()
         retryAttempt = 0
         error = null
         player.prepare()

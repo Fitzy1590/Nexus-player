@@ -10,6 +10,8 @@
       "Read(dist/**)",
       "Read(src-tauri/target/**)",
       "Read(build/**)",
+      "Read(Library/**)",
+      "Read(Temp/**)",
       "Read(**/build/intermediates/**)",
       "Read(**/build/tmp/**)",
       "Read(**/build/reports/**)",
