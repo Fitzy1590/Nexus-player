@@ -1,5 +1,6 @@
 package com.nexus.player.ui.remote
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,7 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,8 +43,8 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun SmartRemoteHUD(session: CastSession, title: String, onStop: () -> Unit, modifier: Modifier = Modifier) {
-    val hb by session.heartbeat.collectAsState()
-    val device by session.connected.collectAsState()
+    val hb by session.heartbeat.collectAsStateWithLifecycle()
+    val device by session.connected.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     var scrub by remember { mutableStateOf<Long?>(null) }
     var holdMs by remember { mutableStateOf<Long?>(null) }
@@ -64,7 +64,7 @@ fun SmartRemoteHUD(session: CastSession, title: String, onStop: () -> Unit, modi
     }
 
     LaunchedEffect(flashId) { if (flashId != 0) { delay(550); flash = 0 } }
-    val flashAlpha by animateFloatAsState(if (flash != 0) 1f else 0f, tween(if (flash != 0) 80 else 280), label = "edge")
+    val flashAlpha = animateFloatAsState(if (flash != 0) 1f else 0f, tween(if (flash != 0) 80 else 280), label = "edge")
 
     Box(
         modifier.fillMaxSize().background(RemotePalette.Bg).pointerInput(dur) {
@@ -99,7 +99,7 @@ fun SmartRemoteHUD(session: CastSession, title: String, onStop: () -> Unit, modi
             }
         }
         // Edge overlay: sits on the tapped half, fades out; no glow, no blur.
-        Row(Modifier.fillMaxSize().alpha(flashAlpha), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().graphicsLayer { alpha = flashAlpha.value }, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 if (flash < 0) EdgeLabel(HudIcons.Back, "−10 s")
             }
@@ -113,7 +113,7 @@ fun SmartRemoteHUD(session: CastSession, title: String, onStop: () -> Unit, modi
 @Composable
 private fun EdgeLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, contentDescription = text, tint = RemotePalette.Cyan, modifier = Modifier.padding(0.dp))
+        Icon(icon, contentDescription = text, tint = RemotePalette.Cyan)
         Text(text, style = Hud.Mono.copy(fontSize = 20.sp, color = RemotePalette.Cyan))
     }
 }

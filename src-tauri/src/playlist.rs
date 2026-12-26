@@ -25,7 +25,7 @@ pub fn valid_magnet(s: &str) -> bool {
 /// Allowlist: http, https, file, magnet, plus plain local paths. Anything else is rejected.
 pub fn classify(input: &str) -> Result<Item, String> {
     let s = input.trim();
-    let title = |u: &str| u.rsplit(['/', '\\']).next().unwrap_or(u).split('?').next().unwrap_or(u).to_string();
+    let title = |u: &str| { let p = u.split('?').next().unwrap_or(u); p.rsplit(['/', '\\']).next().unwrap_or(p).to_string() }; // query first: it may hold '/'
     let l = s.to_ascii_lowercase();
     if l.starts_with("magnet:") {
         return if valid_magnet(s) { Ok(Item { source: Source::Magnet, uri: s.into(), title: "Magnet".into() }) } else { Err("invalid magnet".into()) };
@@ -143,6 +143,7 @@ mod tests {
         assert_eq!(classify(H).unwrap().source, Source::Magnet);
         assert!(classify("magnet:?xt=urn:btih:zz").is_err());
         assert_eq!(classify("https://a/b/index.m3u8?t=1").unwrap().title, "index.m3u8");
+        assert_eq!(classify("https://a/v.mkv?src=x/y").unwrap().title, "v.mkv");
         assert_eq!(classify(r"C:\v\a.mkv").unwrap().source, Source::Local);
         assert!(classify("javascript:alert(1)").is_err() && classify("ftp://x/a").is_err());
         assert_eq!(Source::Magnet.badge(), "[Magnet]");

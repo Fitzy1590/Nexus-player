@@ -40,3 +40,8 @@ Magnet: `pl_play` → `Engine::add_magnet` → `http://127.0.0.1:<port>/<token>/
 Diagnostics: `diag.rs` (toggle, redaction, export, diagnosis rules) + `main.rs` recovery loop (ladder rebuild of libmpv).
 
 Untested on Windows: video embedding under WebView2, timer lock, AFR switch, probes, real swarm streaming (see FEATURE_PROGRESS Phases 8–10).
+
+## State and API contracts (keep these stable)
+- UI reads player state from `PlaybackController` Compose state and cast state from `CastSession` flows (`collectAsStateWithLifecycle`). Gesture and `pointerInput` blocks read callbacks through `rememberUpdatedState`.
+- Cast actions on :8942: `CAST_PLAY`, `SEEK`, `VOLUME` (`delta`, finite, -1..1), `PAUSE`, `RESUME`; unknown or invalid messages are dropped (`CastCodec.decode` returns null).
+- `MainActivity.onDestroy` releases the controller and, if casting was used, `CastSession.release()`.
