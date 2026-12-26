@@ -73,7 +73,7 @@ class ShareActivity : Activity() {
                 if (!ShareLink.isFacebookShortLink(target.url)) embed(target, target.url)
                 else thread {
                     val full = redirectOf(target.url)
-                    runOnUiThread { if (!isDestroyed) embed(ShareTarget.Facebook(full), full) }
+                    runOnUiThread { if (!isDestroyed && getIntent() === intent) embed(ShareTarget.Facebook(full), full) }
                 }
         }
     }

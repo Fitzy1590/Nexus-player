@@ -232,8 +232,10 @@ class PlaybackController(
     /** Buffered-ahead target (ms) while recovering from a stall, else 0 (initial loads and seeks excluded). */
     val stallResumeAheadMs: Long get() = if (governor.stall.stalling && player.playbackState == Player.STATE_BUFFERING) governor.requiredAheadMs() else 0L
     val playing: Boolean get() = player.isPlaying
-    fun play() = player.play()
-    fun pause() = player.pause()
+    /** A pause that arrives while the saved state is still loading must survive [start]. */
+    private var pauseRequested = false
+    fun play() { pauseRequested = false; player.play() }
+    fun pause() { pauseRequested = true; player.pause() }
 
     private var sprites: TrickplaySprites? = null
     private var spritesTried = false
@@ -254,7 +256,7 @@ class PlaybackController(
         if (!forcePcm.getAndSet(true)) {
             DiagLog.log("player") { "speed needs PCM: re-preparing Exo with passthrough blocked" }
             val pos = player.currentPosition
-            player.stop(); player.prepare(); player.seekTo(pos); player.play()
+            player.stop(); player.prepare(); player.seekTo(pos) // keeps playWhenReady: a paused video stays paused
             return
         }
         notice = "Speed needs PCM audio: staying at 1.00× (set Passthrough to Off for speed)."
@@ -268,7 +270,7 @@ class PlaybackController(
         notice = "No PCM decoder for this audio: using passthrough at 1.00× speed."
         if (speed != 1f) setSpeed(1f, true)
         val pos = player.currentPosition
-        player.stop(); player.prepare(); player.seekTo(pos); player.play()
+        player.stop(); player.prepare(); player.seekTo(pos)
     }
 
     // Periodic progress save so a crash / force-stop / power-off loses at most 10 s.
@@ -310,7 +312,7 @@ class PlaybackController(
                     if (!prefs.autoResume) resumePrompt = s
                 }
                 player.prepare()
-                player.playWhenReady = resumePrompt == null
+                player.playWhenReady = resumePrompt == null && !pauseRequested
             }
         }
     }
