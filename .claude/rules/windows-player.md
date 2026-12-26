@@ -2,7 +2,7 @@
 paths:
   - "src-tauri/**"
 ---
-# Windows Player Rules (SPEC §10; pending vote)
+# Windows Player Rules (SPEC §10, voted A)
 - Target: Tauri 2 (Rust) shell + libmpv, Windows 10/11 x64. Code under `src-tauri/src/{input,system,media}/`; Android rules (`player-core.md`, `media-engine.md`) stay Android-only.
 - libmpv via FFI (`libmpv-2.dll` next to the exe); one `Mpv` handle owned by a single Rust thread, commands sent over a channel; never call mpv from the WebView thread.
 - Embedding (`wid` child HWND vs render API) is an open risk (SPEC §5.2): spike first, decide with evidence.
