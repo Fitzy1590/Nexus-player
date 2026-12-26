@@ -13,11 +13,10 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 1. Start playback; check `[governor] targetBytes=… fwdMs=… backMs=15000` and the `engine=… cacheBytes=…` state line (100–500 MB, never above heap/2).
 2. Open several heavy apps, then return. Look for `[governor] trim level=… critical=true`. After that, buffer ahead should stop growing past ~15 s and back-buffer is released.
 
-## 3. libmpv fallback
-1. Open a file Exo cannot decode on your device (e.g. AV1 10-bit, VC-1, or DTS-HD MA/TrueHD where unsupported).
-2. Expect `[player] decoder/format error: falling back to libmpv`, then `[mpv] start …`, then the picture continues from the same position.
-3. Check: play/pause, seek, speed, volume (max 100 %), Audio and Subs menus list tracks, subtitles render, DSP shows PASSTHROUGH.
-4. Report: does the picture show? Does audio play? Do subtitles render (needs libass in the build)?
+## 3. Software audio (FFmpeg)
+1. Play a file with DTS, TrueHD or E-AC3 audio with **Passthrough** set to Off.
+2. Expect sound, and `[audio] track enc=… passthrough=false` in the log. Change speed to 1.25× and check the pitch and lip sync.
+3. Report any `No playable audio track` message with the format it names.
 
 ## 4. Scrub thumbnails (local files only)
 1. Open a local video via the file picker; wait ~10 s. Look for `[sprites] frames=60/60 ms=…`.

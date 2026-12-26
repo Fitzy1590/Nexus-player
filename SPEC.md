@@ -495,3 +495,47 @@ Built: fifth theme `theme-projection-booth`, now the default (a theme chosen ear
 - [x] No per-buffer `DspParams` allocation; remote overlay fade reads its value in the draw layer; remote and cast sheet collect state lifecycle-aware; cast sheet on the 8 dp grid.
 - [x] `.claude/settings.json` denies `Library/**` and `Temp/**`; `ARCHITECTURE.md` lists state and cast contracts.
 - Not run on a device.
+
+## 36. Phase 1 audit and next-step vote (owner request, 2026-12-26)
+Scope: static read of the Android player, intent, cast, buffer, download, update and UI code at `f02df5f` (0.7.4), plus the published 0.7.4 APK manifest. Nothing run on a device. `cargo test`: 63 pass. Windows was not audited (releases set aside).
+
+### 36.1 Findings
+- **N1 Plain `http://` streams are blocked.** The app targets API 35 and sets neither `usesCleartextTraffic` nor a network security config, in the source and in the 0.7.4 APK. Android disables cleartext by default from API 28 ([docs](https://developer.android.com/training/articles/security-config)), and the bundled OkHttp enforces it. SPEC P5 accepts `http`. [ESTABLISHED: manifest, APK] Failure on a device not reproduced; a caller serving from `http://127.0.0.1` would be hit too. [PLAUSIBLE]
+- **N2 Subtitles "Off" is not remembered.** `save()` stores null for Off and for "default", and `start()` prefers English text, so the English track returns when the video is reopened. [ESTABLISHED: `PlaybackController.save`, `restoreTracks`]
+- **N3 Pairing PIN locks for good.** After 5 wrong PINs the PIN stays refused until the receiver restarts, while the TV still shows it. [ESTABLISHED: `Pairing.authorize`]
+- **N4 Casting a local file opens a dead remote.** The TV rejects `content://` URLs, but the phone switches to the remote once the message is sent. [ESTABLISHED: `CastCodec.decode`, `CastSession.cast`]
+- **N5 Cast drops the title** (no field in `CAST_PLAY`). [ESTABLISHED]
+- **N6 Rewind memory crowds out read-ahead.** One byte cap covers both (Media3 `DefaultLoadControl` compares total allocated bytes). Example with a 256 MB cap: at 80 Mbps, 26 s fits in total, 15 s of it behind the playhead. [ESTABLISHED: Media3 1.11.1 source; example is arithmetic] The Shield's real cap is not measured. [UNKNOWN]
+- **N7 Player row hides controls on phones.** 10 buttons in one `LazyRow`; most are off screen in portrait with no cue. [ESTABLISHED: code; widths PLAUSIBLE]
+- **N8 Casting needs Nexus open on the TV.** Android blocks activity starts from the background; a foreground service is not in the list of exceptions, "display over other apps" is ([docs](https://developer.android.com/guide/components/activities/background-starts)). [PLAUSIBLE: not run on a Shield]
+- **N9 Pull-request CI** runs neither the Rust tests nor a release build. Snippets exist in `scripts/`; workflow files are deny-listed, so the owner applies them. [ESTABLISHED]
+- **N10 Cast link is unencrypted** (`ws://`): token and stream headers are readable on the home network. Recorded as an accepted limit unless the owner says otherwise. [ESTABLISHED]
+
+### 36.2 Token setup
+- Already in place before this request: `opusplan`, Haiku subagents, deny rules, Stop build hooks, concise output, path-scoped rules, `CLAUDE.md` far below 200 lines.
+- Fixed: stale phase gate and engine rules (libmpv, speed range, buffer cap, "pending vote"); rules that loaded for unrelated paths.
+- Reviewed, nothing vendored: BKproduct (`project-instructions-hygiene` is not in the repo; its two skills are marked Proprietary), valorisa `rescue-tokens`, leogallego, KINGSTAR-OMEGA, HermeticOrmus. Their useful advice is already applied here, and their savings figures are the authors' own claims.
+- Not set: `MAX_THINKING_TOKENS` (current models always use adaptive reasoning, [docs](https://code.claude.com/docs/en/model-config)) and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (earlier compaction can drop decisions).
+
+### 36.3 Vote (mock-ups in `VOTING_CARD.html`)
+Q1 Fixes
+- [ ] **1A [RECOMMENDED]** N1–N5, each with a failing test first where it can run on the JVM
+- [ ] **1B** N1 and N2 only
+
+Q2 Rewind and read-ahead
+- [ ] **2A** Keep 15 s of rewind
+- [ ] **2B [RECOMMENDED]** Rewind up to 60 s, limited to a third of the buffer memory
+- [ ] **2C** 2B plus a 2 GB buffer on device storage, off by default (heavy flash writes)
+
+Q3 Player controls
+- [ ] **3A** Keep one scrolling row
+- [ ] **3B [RECOMMENDED]** Two rows: playback on top, tools wrapped below
+- [ ] **3C** Touch: playback centred on the picture, tools below. TV as 3B
+
+Q4 Casting when Nexus is closed on the TV
+- [ ] **4A [RECOMMENDED]** Keep the limit; the phone says "Open Nexus on the TV"
+- [ ] **4B** Ask for "display over other apps" on the TV so a cast can open Nexus
+
+Acceptance: 44 dp targets, 8 dp grid, D-pad reaches every control, no control removed (§31), Projection Booth tokens; every seek and buffer claim measured on a Shield before it is stated.
+
+Status: **AWAITING VOTE.** No application code changed.

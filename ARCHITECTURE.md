@@ -14,6 +14,18 @@
 | `ui` | Compose HUD, themes | DataStore `nexus_theme` | reads controller state |
 | `diag`, `update` | logs, export, upload, self-update | prefs `nexus_gh` | all output redacted |
 
+### Playback path
+`VIEW`/`SEND`/cast command → `IntentParser` (scheme allowlist, header checks) → `PlaybackController` → `PlayerFactory`.
+- Network: OkHttp (pooled, HTTP/2) or `ParallelDataSource` (opt-in, HTTP/1.1 ranges) → Media3 extractors → `DemuxerMemoryGovernor` buffer → MediaCodec → Surface. There is no GL layer.
+- Audio: MediaCodec or FFmpeg → `NexusAudioProcessor` (PCM only) → sink. Passthrough and tunneled playback skip the DSP.
+- Seek: input → `SeekAccumulator` (80 ms settle) → `seekParams` (keyframe choice by hop size) → player. Inside the buffer there is no request.
+- One byte cap covers back-buffer and read-ahead together, so at a high bitrate the 15 s back-buffer takes space from read-ahead (SPEC §36.1).
+
+### Trust boundaries
+- `MainActivity` and `ShareActivity` are exported: every URI, header and subtitle extra is untrusted.
+- Cast socket: LAN, token or PIN required, plain `ws://`. Stream headers and the token are readable on the local network.
+- Updates: HTTPS from this repository; Android refuses an APK with another signing key.
+
 ## Windows
 
 Source of truth: `SPEC.md` (§10 suite, §11 playlist/torrent). Rules: `.claude/rules/`.
