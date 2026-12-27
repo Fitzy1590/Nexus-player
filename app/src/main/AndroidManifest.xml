@@ -77,14 +77,5 @@
 
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.diag"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/diag_paths" />
-        </provider>
     </application>
 </manifest>

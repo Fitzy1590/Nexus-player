@@ -46,6 +46,7 @@ import com.nexus.player.ui.remote.SmartRemoteHUD
 import com.nexus.player.cast.Heartbeat
 import com.nexus.player.diag.CrashLog
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.diag.GithubUpload
 import com.nexus.player.intent.IntentParser
 import com.nexus.player.intent.StreamRequest
 import com.nexus.player.player.PlaybackController
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
                 if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
                 // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
                 else if (c != null) key(c) {
-                    PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
+                    PlayerScreen(c, onExportDiagnostics = { sendDiagnostics(this, c.diagnosticState()) },
                         onCast = if (isTv()) null else ({
                             if (CastRules.isCastable(c.request.uri)) castSheet = true
                             else android.widget.Toast.makeText(this, "This video is on your phone, so the TV can't open it.", android.widget.Toast.LENGTH_LONG).show()
@@ -145,10 +146,6 @@ class MainActivity : ComponentActivity() {
             completed = true
             if (req.external) finish()
         }).also { it.start() }
-    }
-
-    private fun exportDiagnostics(c: PlaybackController) {
-        saveDiag(this, c.diagnosticState())
     }
 
     /** Every exit path (Back, completion) reports progress to the caller if it asked for a result. */
@@ -197,6 +194,12 @@ class MainActivity : ComponentActivity() {
 
 private const val RESULT_HEARTBEAT_MS = 5_000L
 
+/** Sends to GitHub in one press; saves on the device when this build has no client id or the send fails. */
+private fun sendDiagnostics(activity: android.app.Activity, state: String) {
+    if (GithubUpload.available) GithubUpload.upload(activity, state) { saveDiag(activity, state) }
+    else saveDiag(activity, state)
+}
+
 private fun saveDiag(ctx: android.content.Context, state: String) {
     val msg = runCatching { "Saved to ${DiagLog.saveLocal(ctx, state)}" }
         .getOrElse { "Save failed: ${it.javaClass.simpleName}" }
@@ -224,13 +227,13 @@ private fun Home(onOpen: () -> Unit) {
                 Text("LAST CRASH", style = Hud.Label.copy(color = Hud.Amber))
                 Text(c.lines().take(6).joinToString("\n"), style = Hud.Mono.copy(fontSize = 12.sp), maxLines = 6)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HudButton({ ctx.startActivity(Intent.createChooser(DiagLog.export(ctx, c), "Export Crash Report")) }) { Text("Export crash") }
+                    HudButton({ (ctx as? android.app.Activity)?.let { sendDiagnostics(it, "after crash (no active playback)") } }) { Text(if (GithubUpload.available) "Send crash" else "Save crash") }
                     HudButton({ CrashLog.clear(ctx); crash = null }) { Text("Clear") }
                 }
             }
             if (settings) SettingsPanel(Prefs(ctx), {
-                saveDiag(ctx, "home screen (no active playback)")
-            }, { (ctx as? android.app.Activity)?.let { com.nexus.player.diag.GithubUpload.upload(it, "home screen (no active playback)") } }, Modifier)
+                (ctx as? android.app.Activity)?.let { sendDiagnostics(it, "home screen (no active playback)") }
+            }, Modifier)
             else UpdateRow()
         }
     }

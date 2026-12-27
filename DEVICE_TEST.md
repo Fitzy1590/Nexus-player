@@ -1,6 +1,6 @@
 # Device test (phone or Android TV)
 
-Install the debug APK, then in Settings turn **Diagnostics** on. After each section use **Export Diagnostic Package** (Settings) and send the `.txt`.
+Install the debug APK, then in Settings turn **Diagnostics** on. After each section use **Send to GitHub** (Settings), or **Export Diagnostic Package** in a build without it and send the `.txt`.
 Tags below are what to look for in the log. Header values and tokens are redacted automatically.
 
 ## 1. Seek latency (target < 30 ms inside the buffer; unverified)

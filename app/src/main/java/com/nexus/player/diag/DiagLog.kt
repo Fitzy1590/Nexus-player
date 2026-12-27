@@ -1,9 +1,7 @@
 package com.nexus.player.diag
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
-import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -26,17 +24,6 @@ object DiagLog {
         }
     }
 
-    /** Writes one sanitised .txt and returns a share intent. [state] is redacted again on export. */
-    fun export(ctx: Context, state: String): Intent {
-        val dir = File(ctx.cacheDir, "diag").apply { mkdirs() }
-        val f = File(dir, "nexus-diag-${System.currentTimeMillis()}.txt")
-        val body = body(ctx, state)
-        f.writeText(body)
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.diag", f)
-        return Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-
     /** Saves the sanitised package to Downloads (API 29+) or app external files; returns a display path. */
     fun saveLocal(ctx: Context, state: String): String {
         val name = "nexus-diag-${System.currentTimeMillis()}.txt"
@@ -57,7 +44,7 @@ object DiagLog {
         return "${dir.absolutePath}/$name"
     }
 
-    /** The sanitised package text shared by export and GitHub upload. */
+    /** The sanitised package text shared by the saved file and the GitHub report. */
     fun body(ctx: Context, state: String): String {
         return buildString {
             appendLine("# Nexus Player diagnostic package")
@@ -65,7 +52,8 @@ object DiagLog {
             appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT}")
             appendLine("logging=${if (enabled) "on" else "off"}")
             appendLine("\n## State"); appendLine(Redactor.redact(state))
-            appendLine("\n## Log"); synchronized(lines) { lines.forEach(::appendLine) }
+            CrashLog.read(ctx)?.let { appendLine("\n## Last crash"); appendLine(Redactor.redact(it)) }
+            append(DiagText.LOG_HEADING); synchronized(lines) { lines.forEach(::appendLine) }
         }
     }
 }

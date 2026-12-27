@@ -24,7 +24,7 @@ object Explainers {
         "passthrough" to "Auto sends Dolby/DTS bitstreams untouched to your receiver (no DSP). Off decodes to PCM so Voice Boost, Clarity and EQ work. Applies next playback.",
         "resume" to "Auto continues from where you stopped; Ask shows a prompt. AFR switches the TV to the video's frame rate for smoother motion.",
         "aisubs" to "Off by default. When a file has no subtitle track, offers to write English subtitles on this device (a one-time 75 MB Tiny or 142 MB Base model download, then it works offline). It transcribes ahead of the picture on a background thread, shows its speed (under 1.00× keeps up), and stops itself if it falls behind. English speech only. Costs extra data on streams, as the audio is read a second time.",
-        "diag" to "Logs seeks, buffering and errors on demand (secrets are redacted). Export Diagnostic Package saves one .txt to share for troubleshooting.",
+        "diag" to "Logs seeks, buffering and errors on demand (secrets are redacted). Send to GitHub posts the report in one press; without it (or if sending fails) the report is saved to Downloads.",
     )
 }
 

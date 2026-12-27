@@ -24,3 +24,12 @@ release and installs its `.apk` (Home screen and player Settings → Updates). N
 ## Each release
 1. Raise `appVersion` in `app/build.gradle.kts` (versionCode is derived from it automatically).
 2. Merge to `main`, then run `NOTES="What changed" scripts/release.sh`.
+
+## Diagnostic reports to GitHub (one-time setup)
+
+1. Create a **private** repo `Fitzy1590/nexus-diagnostics` with Issues on.
+2. GitHub → Settings → Developer settings → GitHub Apps → New. Enable **Device Flow**, turn webhooks off,
+   set repository permission **Issues: Read and write** only, and opt out of user token expiration
+   (otherwise the app asks to sign in again after 8 hours).
+3. Install the app on `nexus-diagnostics` only.
+4. Put its Client ID in `gradle.properties` (`nexusGithubClientId=`) and cut a release.

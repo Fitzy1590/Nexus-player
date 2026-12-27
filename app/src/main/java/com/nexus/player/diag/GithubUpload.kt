@@ -17,11 +17,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /**
- * Posts the sanitised diagnostic package as an issue using the user's own GitHub token (OAuth device flow:
- * no secret ships in the APK). The token lives in app-private prefs and is never logged.
+ * Posts the sanitised diagnostic package as an issue using the user's own GitHub token (GitHub App device flow:
+ * no secret ships in the APK; the app's permissions, not an OAuth scope, limit the token). The token lives in app-private prefs and is never logged.
  */
 object GithubUpload {
-    private const val REPO = "Fitzy1590/Nexus-player"
+    private const val REPO = "Fitzy1590/nexus-diagnostics" // private: reports name what was playing
     private const val MAX_BODY = 60_000
     private val http = OkHttpClient()
 
@@ -29,8 +29,12 @@ object GithubUpload {
 
     private fun prefs(c: Context) = c.getSharedPreferences("nexus_gh", Context.MODE_PRIVATE)
 
-    fun upload(activity: Activity, state: String) {
-        if (!available) { toast(activity, "Upload not configured (no GitHub client id in this build)."); return }
+    @Volatile private var sending = false
+
+    /** [onFail] runs on the UI thread so the report can still be saved on the device. */
+    fun upload(activity: Activity, state: String, onFail: () -> Unit) {
+        if (sending) { toast(activity, "Already sending…"); return }
+        sending = true
         val text = DiagLog.body(activity, state)
         var dialog: AlertDialog? = null
         CoroutineScope(Dispatchers.IO).launch {
@@ -42,20 +46,23 @@ object GithubUpload {
                     val t = deviceFlow(activity) { msg -> activity.runOnUiThread {
                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         dialog?.dismiss()
-                        dialog = AlertDialog.Builder(activity).setTitle("Upload to GitHub").setMessage(msg).show()
+                        dialog = AlertDialog.Builder(activity).setTitle("Send to GitHub").setMessage(msg).show()
                     } }
                     prefs(activity).edit().putString("token", t).apply()
                     post(t, text)
                 }
-            }.onSuccess { r -> toast(activity, if (r is String) "Uploaded: $r" else "Upload failed (HTTP $r)") }
-             .onFailure { toast(activity, "Upload failed: ${it.javaClass.simpleName}") }
+            }.onSuccess { r ->
+                if (r is String) toast(activity, "Sent: $r")
+                else { toast(activity, "Send failed (HTTP $r)"); activity.runOnUiThread(onFail) }
+            }.onFailure { toast(activity, "Send failed: ${it.javaClass.simpleName}"); activity.runOnUiThread(onFail) }
+            sending = false
             activity.runOnUiThread { dialog?.dismiss() }
         }
     }
 
     /** Returns the issue URL on success, else the HTTP status. */
     private fun post(token: String, text: String): Any {
-        val body = text.takeLast(MAX_BODY)
+        val body = DiagText.clip(text, MAX_BODY)
         val json = JSONObject().put("title", "Diagnostic log " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()))
             .put("body", "```\n$body\n```").toString()
         val req = Request.Builder().url("https://api.github.com/repos/$REPO/issues")
@@ -67,7 +74,7 @@ object GithubUpload {
     }
 
     private suspend fun deviceFlow(ctx: Context, show: (String) -> Unit): String {
-        val d = form("https://github.com/login/device/code", "client_id" to BuildConfig.GITHUB_CLIENT_ID, "scope" to "public_repo")
+        val d = form("https://github.com/login/device/code", "client_id" to BuildConfig.GITHUB_CLIENT_ID)
         val device = d.getString("device_code")
         show("On your phone open ${d.getString("verification_uri")} and enter:\n\n${d.getString("user_code")}")
         var interval = d.optInt("interval", 5) * 1000L
