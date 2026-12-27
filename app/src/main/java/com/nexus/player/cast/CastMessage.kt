@@ -13,6 +13,7 @@ sealed interface CastCommand {
         val startPositionMs: Long,
         val audioTrackId: String?,
         val subtitles: List<SubtitleRef>,
+        val title: String? = null,
     ) : CastCommand {
         /** Never print headers. */
         override fun toString() = "Play(url=$streamUrl, headers=${CastRules.redactHeaders(headers)}, start=$startPositionMs)"
@@ -34,6 +35,7 @@ object CastCodec {
                 put("action", "CAST_PLAY"); put("stream_url", c.streamUrl)
                 put("headers", JSONObject(c.headers)); put("start_position_ms", c.startPositionMs)
                 c.audioTrackId?.let { put("audio_track_id", it) }
+                c.title?.let { put("title", it) }
                 put("subtitles", JSONArray(c.subtitles.map { JSONObject().put("uri", it.uri).put("name", it.name ?: JSONObject.NULL) }))
             }
             is CastCommand.Seek -> { put("action", "SEEK"); put("position_ms", c.positionMs) }
@@ -60,6 +62,7 @@ object CastCodec {
                     o.optLong("start_position_ms", 0).coerceAtLeast(0),
                     o.optString("audio_track_id").takeIf { it.isNotEmpty() },
                     subs(o.optJSONArray("subtitles")),
+                    o.optString("title").take(CastRules.MAX_TITLE).takeIf { it.isNotBlank() },
                 )
             }
             "SEEK" -> if (o.has("position_ms")) CastCommand.Seek(o.optLong("position_ms").coerceAtLeast(0)) else null

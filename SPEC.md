@@ -519,23 +519,32 @@ Scope: static read of the Android player, intent, cast, buffer, download, update
 
 ### 36.3 Vote (mock-ups in `VOTING_CARD.html`)
 Q1 Fixes
-- [ ] **1A [RECOMMENDED]** N1–N5, each with a failing test first where it can run on the JVM
+- [x] **1A [RECOMMENDED]** N1–N5, each with a failing test first where it can run on the JVM
 - [ ] **1B** N1 and N2 only
 
 Q2 Rewind and read-ahead
-- [ ] **2A** Keep 15 s of rewind
+- [x] **2A** Keep 15 s of rewind
 - [ ] **2B [RECOMMENDED]** Rewind up to 60 s, limited to a third of the buffer memory
 - [ ] **2C** 2B plus a 2 GB buffer on device storage, off by default (heavy flash writes)
 
 Q3 Player controls
-- [ ] **3A** Keep one scrolling row
+- [x] **3A** Keep one scrolling row
 - [ ] **3B [RECOMMENDED]** Two rows: playback on top, tools wrapped below
 - [ ] **3C** Touch: playback centred on the picture, tools below. TV as 3B
 
 Q4 Casting when Nexus is closed on the TV
 - [ ] **4A [RECOMMENDED]** Keep the limit; the phone says "Open Nexus on the TV"
-- [ ] **4B** Ask for "display over other apps" on the TV so a cast can open Nexus
+- [x] **4B** Ask for "display over other apps" on the TV so a cast can open Nexus
 
 Acceptance: 44 dp targets, 8 dp grid, D-pad reaches every control, no control removed (§31), Projection Booth tokens; every seek and buffer claim measured on a Shield before it is stated.
 
-Status: **AWAITING VOTE.** No application code changed.
+Status: **VOTED: 1A, 2A, 3A, 4B (owner, 2026-12-26).** N6 and N7 stay as they are.
+
+### 36.4 Built (1A + 4B)
+- N1 `usesCleartextTraffic="true"`: the player must open any host the caller names. The app's own endpoints (updates, AI models, diagnostics upload) are fixed `https://` addresses.
+- N2 Off is stored as `PlaybackState.SUBS_OFF`; no database change. Videos turned off before this version need Off once more.
+- N3 The fifth wrong PIN shows a new one and pauses PIN pairing for 30 s. Saved phones still connect.
+- N4 Cast refuses phone files and loopback URLs with a message.
+- N5 `CAST_PLAY` carries `title` (max 200 characters).
+- 4B The TV home screen offers "Display over other apps" until it is allowed. Some Android TVs lack that screen; then it shows the `adb` command. The receiver still starts only after Nexus has been opened once since the TV booted.
+- Not run on a device.

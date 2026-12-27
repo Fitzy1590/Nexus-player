@@ -403,5 +403,6 @@
 - [x] Rules corrected and re-scoped; `ARCHITECTURE.md` playback path and trust boundaries; DEVICE_TEST section 3 (libmpv was removed in 0.4.12).
 - [x] Token-skill repositories reviewed, nothing vendored.
 - [x] `VOTING_CARD.html` and `.claude/VOTING_CARD.md`.
-- [ ] **Owner vote** Q1–Q4. No application code until then.
+- [x] Owner vote: 1A, 2A, 3A, 4B (2026-12-26).
+- [x] Phase 2 code and tests for 1A and 4B (SPEC §36.4).
 - [ ] Nothing run on a device; no Android SDK in this container.

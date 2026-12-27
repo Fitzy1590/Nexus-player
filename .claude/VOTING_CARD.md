@@ -1,12 +1,12 @@
 # Visual Voting Card: next steps (2026-12-26), SPEC §36.3
 
 Mock-ups: `VOTING_CARD.html`. Pick one per question.
-- [ ] 1A [REC] All five fixes · [ ] 1B http and subtitles only
-- [ ] 2A Keep 15 s rewind · [ ] 2B [REC] Up to 60 s, a third of buffer memory · [ ] 2C 2B plus 2 GB on storage
-- [ ] 3A One scrolling row · [ ] 3B [REC] Two rows · [ ] 3C Playback centred on the picture
-- [ ] 4A [REC] Phone says "Open Nexus on the TV" · [ ] 4B "Display over other apps" permission
+- [x] 1A [REC] All five fixes · [ ] 1B http and subtitles only
+- [x] 2A Keep 15 s rewind · [ ] 2B [REC] Up to 60 s, a third of buffer memory · [ ] 2C 2B plus 2 GB on storage
+- [x] 3A One scrolling row · [ ] 3B [REC] Two rows · [ ] 3C Playback centred on the picture
+- [ ] 4A [REC] Phone says "Open Nexus on the TV" · [x] 4B "Display over other apps" permission
 
-Status: AWAITING VOTE.
+Status: VOTED 1A, 2A, 3A, 4B (2026-12-26).
 
 ---
 

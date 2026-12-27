@@ -67,7 +67,7 @@ class CastSession(ctx: Context, private val scope: CoroutineScope) {
                 dao.get(d.deviceId)?.let { dao.upsert(it.copy(lastConnectedTimestamp = System.currentTimeMillis())) }
             } else {
                 engine.close()
-                error.value = if (d.pairToken == null && pin == null) "Enter the PIN shown on the TV" else "Could not connect. Check the PIN or that the TV is on."
+                error.value = if (d.pairToken == null && pin == null) "Enter the PIN shown on the TV" else "Could not connect. Check that the TV is on. After five wrong PINs, wait 30 seconds and enter the new PIN."
             }
             busy.value = false
             onResult(ok)
@@ -77,7 +77,7 @@ class CastSession(ctx: Context, private val scope: CoroutineScope) {
     /** Hand the current stream to the TV at [positionMs]. */
     fun cast(req: StreamRequest, positionMs: Long) {
         scope.launch {
-            val sent = engine.send(CastCommand.Play(req.uri, req.headers, positionMs, null, req.subtitles))
+            val sent = engine.send(CastCommand.Play(req.uri, req.headers, positionMs, null, req.subtitles, req.title))
             casting.value = sent
             if (!sent) error.value = "Lost the TV connection. Try again."
         }

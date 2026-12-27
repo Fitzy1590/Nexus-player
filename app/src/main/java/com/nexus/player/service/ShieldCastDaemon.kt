@@ -51,9 +51,11 @@ class ShieldCastDaemon : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("headers", c.headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
                 .putExtra("position", c.startPositionMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                .putExtra("title", c.title)
                 .putExtra("subs", c.subtitles.map { Uri.parse(it.uri) }.toTypedArray())
                 .putExtra("subs.name", c.subtitles.map { it.name ?: "" }.toTypedArray())
-            // Background activity starts can be blocked by the OS; verify on a Shield (SPEC §24).
+            // From the background Android drops this silently unless the user allowed "display over other apps" (SPEC §36 4B).
+            if (CastBus.heartbeat == null) DiagLog.log("cast") { "play: overlayAllowed=${android.provider.Settings.canDrawOverlays(this)}" }
             runCatching { startActivity(i) }.onFailure { DiagLog.log("cast") { "start failed: ${it.javaClass.simpleName}" } }
         } else CastBus.commands.tryEmit(c)
     }

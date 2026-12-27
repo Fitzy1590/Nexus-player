@@ -108,7 +108,10 @@ class MainActivity : ComponentActivity() {
                 // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
                 else if (c != null) key(c) {
                     PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
-                        onCast = if (isTv()) null else ({ castSheet = true }))
+                        onCast = if (isTv()) null else ({
+                            if (CastRules.isCastable(c.request.uri)) castSheet = true
+                            else android.widget.Toast.makeText(this, "This video is on your phone, so the TV can't open it.", android.widget.Toast.LENGTH_LONG).show()
+                        }))
                 }
                 else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
                 if (castSheet && c != null) CastSheet(cast, onDismiss = { castSheet = false }, onConnected = { castSheet = false; c.pause(); cast.cast(c.request, c.positionMs) })
@@ -214,6 +217,7 @@ private fun Home(onOpen: () -> Unit) {
             val castPin by CastBus.pin.collectAsStateWithLifecycle()
             castPin?.let { Text("CAST PIN  $it", style = Hud.Mono.copy(fontSize = 16.sp, color = Hud.Cyan)) }
             HudButton(onOpen, Modifier.focusRequester(focus)) { Text("Open local file") }
+            if (castPin != null) CastOpenRow()
             HudButton({ settings = !settings }, selected = settings) { Text("Settings") }
             var crash by remember { mutableStateOf(CrashLog.read(ctx)) }
             crash?.let { c ->
@@ -230,4 +234,23 @@ private fun Home(onOpen: () -> Unit) {
             else UpdateRow()
         }
     }
+}
+
+/** TV only: a cast can open Nexus from the background only with "display over other apps" (SPEC §36 4B). Hidden once allowed. */
+@Composable
+private fun CastOpenRow() {
+    val ctx = LocalContext.current
+    var allowed by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(ctx)) }
+    var noScreen by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = android.provider.Settings.canDrawOverlays(ctx)
+        onPauseOrDispose { }
+    }
+    if (allowed) return
+    Text("To let a cast open Nexus when it is closed, allow \"Display over other apps\".", style = Hud.Ui)
+    HudButton({
+        val i = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+        noScreen = runCatching { ctx.startActivity(i) }.isFailure
+    }) { Text("Allow casts to open Nexus") }
+    if (noScreen) Text("This TV has no screen for it. From a computer: adb shell appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow", style = Hud.Ui.copy(color = Hud.Amber))
 }

@@ -35,3 +35,10 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 
 ## 8. Release build smoke test (F6)
 1. Install the minified release APK; play one file, open Settings, export diagnostics, run AI subtitles if supported. Any crash with `ClassNotFoundException`/`NoSuchMethodError` means a missing R8 keep rule.
+
+## 9. HTTP, subtitles Off and casting (SPEC §36)
+1. Open an `http://` stream. It must play, with no `CLEARTEXT` error.
+2. Turn subtitles Off, play for 15 s, leave and reopen the same video: they stay off.
+3. Enter a wrong cast PIN five times: the TV shows a new PIN, and it works after 30 s.
+4. On the phone, open a stored file and tap Cast: a message says the TV can't open it.
+5. On the TV home screen choose **Allow casts to open Nexus**, allow it, press Home, then cast from the phone: Nexus opens and shows the title. Report whether the settings screen exists on the Shield.

@@ -23,6 +23,7 @@
 
 ### Trust boundaries
 - `MainActivity` and `ShareActivity` are exported: every URI, header and subtitle extra is untrusted.
+- Plain HTTP is allowed for streams; the app's own endpoints are fixed HTTPS addresses.
 - Cast socket: LAN, token or PIN required, plain `ws://`. Stream headers and the token are readable on the local network.
 - Updates: HTTPS from this repository; Android refuses an APK with another signing key.
 
