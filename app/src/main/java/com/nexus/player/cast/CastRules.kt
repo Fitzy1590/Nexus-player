@@ -12,12 +12,17 @@ object CastRules {
     const val MAX_FRAME_BYTES = 64 * 1024L
     const val HEARTBEAT_MS = 1_000L
     const val MAX_SUBTITLES = 8
+    const val MAX_TITLE = 200
 
     /** Only http(s) with a host: the TV fetches this URL itself (SPEC P5, C4). */
     fun isAllowedUrl(url: String): Boolean = runCatching {
         val u = java.net.URI(url)
         u.scheme?.lowercase() in setOf("http", "https") && !u.host.isNullOrEmpty()
     }.getOrDefault(false)
+
+    /** Phone side: false for files on the phone and for its own loopback address, which the TV cannot reach. */
+    fun isCastable(url: String): Boolean = isAllowedUrl(url) &&
+        java.net.URI(url).host.lowercase().let { it != "localhost" && it != "[::1]" && it != "0.0.0.0" && !it.startsWith("127.") }
 
     fun clampSeek(targetMs: Long, durationMs: Long): Long =
         targetMs.coerceIn(0L, durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)

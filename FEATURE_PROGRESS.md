@@ -397,3 +397,12 @@
 
 ## Review pass (SPEC §35, 2026-12-26)
 - [x] Bug, memory and UI fixes with tests; governance and docs updated. Device behaviour unverified.
+
+## Phase 1 audit (SPEC §36, 2026-12-26)
+- [x] Audit N1–N10; `cargo test` 63 pass; 0.7.4 APK manifest checked.
+- [x] Rules corrected and re-scoped; `ARCHITECTURE.md` playback path and trust boundaries; DEVICE_TEST section 3 (libmpv was removed in 0.4.12).
+- [x] Token-skill repositories reviewed, nothing vendored.
+- [x] `VOTING_CARD.html` and `.claude/VOTING_CARD.md`.
+- [x] Owner vote: 1A, 2A, 3A, 4B (2026-12-26).
+- [x] Phase 2 code and tests for 1A and 4B (SPEC §36.4).
+- [ ] Nothing run on a device; no Android SDK in this container.

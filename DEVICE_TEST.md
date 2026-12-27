@@ -13,11 +13,10 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 1. Start playback; check `[governor] targetBytes=… fwdMs=… backMs=15000` and the `engine=… cacheBytes=…` state line (100–500 MB, never above heap/2).
 2. Open several heavy apps, then return. Look for `[governor] trim level=… critical=true`. After that, buffer ahead should stop growing past ~15 s and back-buffer is released.
 
-## 3. libmpv fallback
-1. Open a file Exo cannot decode on your device (e.g. AV1 10-bit, VC-1, or DTS-HD MA/TrueHD where unsupported).
-2. Expect `[player] decoder/format error: falling back to libmpv`, then `[mpv] start …`, then the picture continues from the same position.
-3. Check: play/pause, seek, speed, volume (max 100 %), Audio and Subs menus list tracks, subtitles render, DSP shows PASSTHROUGH.
-4. Report: does the picture show? Does audio play? Do subtitles render (needs libass in the build)?
+## 3. Software audio (FFmpeg)
+1. Play a file with DTS, TrueHD or E-AC3 audio with **Passthrough** set to Off.
+2. Expect sound, and `[audio] track enc=… passthrough=false` in the log. Change speed to 1.25× and check the pitch and lip sync.
+3. Report any `No playable audio track` message with the format it names.
 
 ## 4. Scrub thumbnails (local files only)
 1. Open a local video via the file picker; wait ~10 s. Look for `[sprites] frames=60/60 ms=…`.
@@ -36,3 +35,10 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 
 ## 8. Release build smoke test (F6)
 1. Install the minified release APK; play one file, open Settings, export diagnostics, run AI subtitles if supported. Any crash with `ClassNotFoundException`/`NoSuchMethodError` means a missing R8 keep rule.
+
+## 9. HTTP, subtitles Off and casting (SPEC §36)
+1. Open an `http://` stream. It must play, with no `CLEARTEXT` error.
+2. Turn subtitles Off, play for 15 s, leave and reopen the same video: they stay off.
+3. Enter a wrong cast PIN five times: the TV shows a new PIN, and it works after 30 s.
+4. On the phone, open a stored file and tap Cast: a message says the TV can't open it.
+5. On the TV home screen choose **Allow casts to open Nexus**, allow it, press Home, then cast from the phone: Nexus opens and shows the title. Report whether the settings screen exists on the Shield.

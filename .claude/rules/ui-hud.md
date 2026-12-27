@@ -1,7 +1,7 @@
 ---
 paths:
-  - "app/src/**/ui/**"
-  - "src/**"
+  - "app/src/**/ui/remote/**"
+  - "app/src/**/ui/cast/**"
 ---
 # Smart Remote HUD Rules (SPEC §24)
 - Design passes, in order, on every new remote component: `taste` (design-taste-frontend) → `unslop` → `impeccable`. Skills are installed as plugins; invoke with the Skill tool. They target web, so apply their principles to Compose.

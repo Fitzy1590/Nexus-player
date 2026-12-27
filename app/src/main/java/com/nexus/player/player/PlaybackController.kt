@@ -435,7 +435,8 @@ class PlaybackController(
             tracks.groups.firstOrNull { g -> g.type == type && (0 until g.length).any { i -> g.getTrackFormat(i).id == id } }
         }
         find(C.TRACK_TYPE_AUDIO, s.audioTrackId)?.let { b.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
-        find(C.TRACK_TYPE_TEXT, s.subtitleTrackId)?.let { b.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
+        if (s.subtitleTrackId == PlaybackState.SUBS_OFF) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        else find(C.TRACK_TYPE_TEXT, s.subtitleTrackId)?.let { b.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
         player.trackSelectionParameters = b.build()
     }
 
@@ -449,7 +450,7 @@ class PlaybackController(
         val state = PlaybackState(
             mediaKey = key, positionMs = if (completed) 0 else pos, durationMs = dur,
             completed = completed || (dur > 0 && pos >= dur * 0.95),
-            audioTrackId = selectedId(C.TRACK_TYPE_AUDIO), subtitleTrackId = selectedId(C.TRACK_TYPE_TEXT),
+            audioTrackId = selectedId(C.TRACK_TYPE_AUDIO), subtitleTrackId = PlaybackState.textTrackToSave(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes, selectedId(C.TRACK_TYPE_TEXT)),
             speed = if (perItemSpeed) speed else null, updatedAt = System.currentTimeMillis(),
             zoom = zoom.takeIf { it != 1f },
         )

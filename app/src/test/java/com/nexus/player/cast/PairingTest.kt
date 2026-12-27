@@ -39,12 +39,24 @@ class PairingTest {
         assertEquals(Pairing.Result.Denied, p.authorize("deadbeef", null))
     }
 
-    @Test fun pinLocksAfterFiveFailures() {
-        val real = p.pin
-        val wrong = if (real == "000000") "000001" else "000000"
-        repeat(Pairing.MAX_PIN_FAILS) { assertEquals(Pairing.Result.Denied, p.authorize(null, wrong)) }
-        assertEquals(Pairing.Result.Denied, p.authorize(null, real)) // locked even for the right PIN
-        p.rotatePin()
-        assertTrue(p.authorize(null, p.pin) is Pairing.Result.Ok)
+    /** Regression: five wrong PINs refused every later PIN until the receiver restarted. */
+    @Test fun fiveFailuresShowNewPinAndPairingRecovers() {
+        var now = 0L
+        var shown = ""
+        val q = Pairing(Mem(), onPinChange = { shown = it }, nowMs = { now })
+        val old = q.pin
+        val wrong = if (old == "000000") "000001" else "000000"
+        repeat(Pairing.MAX_PIN_FAILS) { assertEquals(Pairing.Result.Denied, q.authorize(null, wrong)) }
+        assertEquals(q.pin, shown)
+        now = Pairing.LOCK_MS - 1
+        assertEquals(Pairing.Result.Denied, q.authorize(null, q.pin)) // guessing stays slow
+        now = Pairing.LOCK_MS
+        assertTrue(q.authorize(null, q.pin) is Pairing.Result.Ok)
+    }
+
+    @Test fun savedTokenWorksWhilePinIsLocked() {
+        val t = (p.authorize(null, p.pin) as Pairing.Result.Ok).token
+        repeat(Pairing.MAX_PIN_FAILS) { p.authorize(null, "wrong") }
+        assertTrue(p.authorize(t, null) is Pairing.Result.Ok)
     }
 }

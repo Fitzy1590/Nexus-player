@@ -39,4 +39,10 @@ class CallerHandoffTest {
         assertEquals("user", r.getStringExtra("end_by"))
         assertEquals(600_000, r.getIntExtra("position", -1))
     }
+
+    /** Regression: http:// streams were blocked by the platform default for targetSdk 28+. */
+    @Test fun manifestAllowsPlainHttpStreams() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertTrue(app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC != 0)
+    }
 }

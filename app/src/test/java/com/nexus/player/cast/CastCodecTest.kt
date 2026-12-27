@@ -63,4 +63,14 @@ class CastCodecTest {
         assertFalse(play.toString().contains("s3cret"))
         assertTrue(play.toString().contains("[REDACTED]"))
     }
+
+    @Test fun titleRoundTripsAndIsCapped() {
+        assertEquals("Film", (CastCodec.decode(CastCodec.encode(play.copy(title = "Film"))) as CastCommand.Play).title)
+        assertEquals(CastRules.MAX_TITLE, (CastCodec.decode(CastCodec.encode(play.copy(title = "x".repeat(999)))) as CastCommand.Play).title!!.length)
+    }
+
+    @Test fun onlyStreamsTheTvCanReachAreCastable() {
+        for (u in listOf("http://192.168.1.4:8080/a.mkv", "https://cdn.example/v.mkv")) assertTrue(u, CastRules.isCastable(u))
+        for (u in listOf("content://x/1", "file:///sdcard/a.mkv", "http://127.0.0.1:11470/x", "http://LOCALHOST/x", "http://[::1]/x")) assertFalse(u, CastRules.isCastable(u))
+    }
 }

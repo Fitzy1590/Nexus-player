@@ -18,7 +18,7 @@ data class PlaybackState(
     val positionMs: Long,
     val durationMs: Long,
     val completed: Boolean,
-    /** Format.id of the selected audio / text track (container-stable). Null = default selection. */
+    /** Format.id of the selected audio / text track (container-stable). Null = default selection; text may be [SUBS_OFF]. */
     val audioTrackId: String?,
     val subtitleTrackId: String?,
     /** Per-item speed override; null = use global speed. */
@@ -26,7 +26,13 @@ data class PlaybackState(
     val updatedAt: Long,
     /** Per-item video zoom (1.0–3.0); null = 100 %. Added in DB v2. */
     val zoom: Float? = null,
-)
+) {
+    companion object {
+        /** Stored text track id when the user turned subtitles off. */
+        const val SUBS_OFF = "nexus:off"
+        fun textTrackToSave(disabled: Boolean, selectedId: String?): String? = if (disabled) SUBS_OFF else selectedId
+    }
+}
 
 @Dao
 interface PlaybackStateDao {

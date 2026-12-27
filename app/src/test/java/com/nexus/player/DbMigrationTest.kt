@@ -41,6 +41,12 @@ class DbMigrationTest {
         } finally { room.close() }
     }
 
+    @Test fun subtitlesOffIsStoredApartFromDefault() {
+        assertEquals(PlaybackState.SUBS_OFF, PlaybackState.textTrackToSave(disabled = true, selectedId = null))
+        assertNull(PlaybackState.textTrackToSave(disabled = false, selectedId = null))
+        assertEquals("s2", PlaybackState.textTrackToSave(disabled = false, selectedId = "s2"))
+    }
+
     @Test fun newRowsDefaultToNoZoom() =
         assertNull(PlaybackState("k", 0, 0, false, null, null, null, 0).zoom)
 
