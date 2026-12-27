@@ -5,13 +5,13 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 
 ## 1. Seek latency (target < 30 ms inside the buffer; unverified)
 1. Play any 1080p/4K file or stream for 60 s so the buffer fills.
-2. Seek back 5 s ten times (inside the 15 s back-buffer), then forward 10 s ten times.
+2. Seek forward 10 s ten times. Then set Disk buffer to 2 GB, reopen, play 60 s and repeat.
 3. Read `[seek] latency stage=ready` and `stage=first-frame`. `first-frame` may not fire after every seek [UNCERTAIN]; use `ready` then.
-4. Pass: back-seeks inside 15 s show no new `[http]` line with a `range=` header; median latency is recorded in FEATURE_PROGRESS.md (no pass/fail threshold is claimed until measured).
+4. Pass: with the disk buffer on, seeks into downloaded video show no new `[http]` line; median latency is recorded in FEATURE_PROGRESS.md (no pass/fail threshold is claimed until measured).
 
 ## 2. Memory governor
-1. Start playback; check `[governor] targetBytes=… fwdMs=… backMs=15000` and the `engine=… cacheBytes=…` state line (100–500 MB, never above heap/2).
-2. Open several heavy apps, then return. Look for `[governor] trim level=… critical=true`. After that, buffer ahead should stop growing past ~15 s and back-buffer is released.
+1. Start playback; check `[governor] targetBytes=… fwdMs=… backMs=0` and the `engine=… cacheBytes=…` state line (100–500 MB, never above heap/2).
+2. Open several heavy apps, then return. Look for `[governor] trim level=… critical=true`. After that, buffer ahead should stop growing past ~15 s.
 
 ## 3. Software audio (FFmpeg)
 1. Play a file with DTS, TrueHD or E-AC3 audio with **Passthrough** set to Off.

@@ -19,6 +19,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import com.nexus.player.audio.DspEngine
 import com.nexus.player.audio.NexusAudioProcessor
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.media.DiskBufferDataSource
+import com.nexus.player.media.StartPolicy
 import com.nexus.player.media.DemuxerMemoryGovernor
 import com.nexus.player.media.ParallelDataSource
 import okhttp3.OkHttpClient
@@ -26,9 +28,8 @@ import java.util.concurrent.TimeUnit
 
 @UnstableApi
 object PlayerFactory {
-    /** Ahead needed to start after opening or seeking outside the buffer; at 250 ms large files stalled a split second later. */
+    /** Ahead needed to start after opening or seeking outside the buffer on a slow link; at 250 ms large files stalled a split second later. */
     const val START_AHEAD_MS = 3_000
-    /** Covers several back-steps (10–30 s) so rewinds replay from memory instead of re-downloading. */
     const val BACK_BUFFER_MS = DemuxerMemoryGovernor.BACK_BUFFER_MS
     private const val MAX_TARGET_BYTES = 768L * 1024 * 1024
 
@@ -73,23 +74,25 @@ object PlayerFactory {
         DiagLog.log("governor") { "targetBytes=${cacheBytes(ctx)} fwdMs=$forwardMs backMs=$BACK_BUFFER_MS" }
         return DemuxerMemoryGovernor(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(forwardMs, forwardMs, START_AHEAD_MS, 500)
-                .setBackBuffer(BACK_BUFFER_MS, true)
+                .setBufferDurationsMs(forwardMs, forwardMs, StartPolicy.MIN_AHEAD_MS.toInt(), 500)
+                .setBackBuffer(BACK_BUFFER_MS, false)
                 .setTargetBufferBytes(cacheBytes(ctx))
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
             forwardMs.toLong(),
+            START_AHEAD_MS.toLong(),
         )
     }
 
-    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false), fastSink: AudioSink? = null, parallel: Boolean = false): ExoPlayer {
+    fun create(ctx: Context, dsp: DspEngine, headers: Map<String, String>, loadControl: LoadControl, allowPassthrough: Boolean = true, tunneled: Boolean = false, forcePcm: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false), fastSink: AudioSink? = null, parallel: Boolean = false, disk: DiskBufferDataSource.Store? = null): ExoPlayer {
 
         val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
         // OkHttp: pooled keep-alive connections + HTTP/2, so seek range-requests skip TCP/TLS setup.
         val http = OkHttpDataSource.Factory(if (parallel) okHttpParallel else okHttp)
             .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", true) })
             .apply { if (ua != null) setUserAgent(ua) }
-        val dataSource = DefaultDataSource.Factory(ctx, if (parallel) ParallelDataSource.Factory(http, reuseRedirect = headers.keys.all { it.equals("User-Agent", true) }) else http)
+        val network = if (parallel) ParallelDataSource.Factory(http, reuseRedirect = headers.keys.all { it.equals("User-Agent", true) }) else http
+        val dataSource = DefaultDataSource.Factory(ctx, if (disk != null) DiskBufferDataSource.Factory(network, disk) else network)
 
         val renderers = object : DefaultRenderersFactory(ctx) {
             override fun buildAudioSink(
@@ -112,6 +115,7 @@ object PlayerFactory {
                 out.add(io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
             }
         }.setEnableDecoderFallback(true)
+            .forceEnableMediaCodecAsynchronousQueueing() // on by default only from Android 12; the Shield runs 11
 
         return ExoPlayer.Builder(ctx, renderers)
             .setLoadControl(loadControl)

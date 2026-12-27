@@ -548,3 +548,12 @@ Status: **VOTED: 1A, 2A, 3A, 4B (owner, 2026-12-26).** N6 and N7 stay as they ar
 - N5 `CAST_PLAY` carries `title` (max 200 characters).
 - 4B The TV home screen offers "Display over other apps" until it is allowed. Some Android TVs lack that screen; then it shows the `adb` command. The receiver still starts only after Nexus has been opened once since the TV booted.
 - Not run on a device.
+
+## 37. Speed changes (owner request, 2026-12-27)
+Owner: "Build 1 2 3 and 5. Not 4." and remove or minimise the backward buffer, since they only seek forward.
+- [x] Back-buffer removed (0 s). Any rewind reloads unless the disk buffer still holds it. Replaces the 15 s back-buffer of P-series buffering.
+- [x] Asynchronous MediaCodec queueing forced on (default only from Android 12).
+- [x] Start after open/unbuffered seek at 1 s when media arrives at 3× playback rate or faster, else 3 s (`StartPolicy`).
+- [x] Disk buffer, Settings → Disk buffer: Off (default) / 2 GB / 4 GB. HTTP files of 32 MB or more with range support; downloads ahead from the playhead, serves jumps into downloaded bytes without a request, deletes on exit.
+- Not done: scrubbing mode (owner said no). The seek bar still shows only the memory buffer.
+- Not run on a device.

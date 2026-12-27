@@ -19,7 +19,7 @@
 - Network: OkHttp (pooled, HTTP/2) or `ParallelDataSource` (opt-in, HTTP/1.1 ranges) → Media3 extractors → `DemuxerMemoryGovernor` buffer → MediaCodec → Surface. There is no GL layer.
 - Audio: MediaCodec or FFmpeg → `NexusAudioProcessor` (PCM only) → sink. Passthrough and tunneled playback skip the DSP.
 - Seek: input → `SeekAccumulator` (80 ms settle) → `seekParams` (keyframe choice by hop size) → player. Inside the buffer there is no request.
-- One byte cap covers back-buffer and read-ahead together, so at a high bitrate the 15 s back-buffer takes space from read-ahead (SPEC §36.1).
+- There is no back-buffer: the whole byte cap is read-ahead (SPEC §37). Longer read-ahead comes from the optional disk buffer.
 
 ### Trust boundaries
 - `MainActivity` and `ShareActivity` are exported: every URI, header and subtitle extra is untrusted.

@@ -1,6 +1,7 @@
 package com.nexus.player.media
 
 import android.content.ComponentCallbacks2
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.LoadControl
@@ -14,9 +15,17 @@ import androidx.media3.exoplayer.analytics.PlayerId
  * [TRIM_FORWARD_MS] ahead and releases the back-buffer; already-buffered forward data drains as it plays.
  */
 @UnstableApi
-class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L) : LoadControl by inner {
+class DemuxerMemoryGovernor(
+    inner: LoadControl,
+    forwardCeilingMs: Long = 60_000L,
+    /** Ahead needed to start after opening or seeking, unless the download is fast ([StartPolicy]); 0 leaves it to [inner]. */
+    private val startAheadMs: Long = 0L,
+) : LoadControl by inner {
     private val delegate = inner
     val stall = StallPolicy(forwardCeilingMs)
+    private val start = StartPolicy()
+    /** The inner control stopped loading (byte cap full), so waiting for more would never end. */
+    @Volatile private var loadingStopped = false
     @Volatile private var criticalUntilMs = 0L
     val critical: Boolean get() = isCritical(System.currentTimeMillis())
 
@@ -32,7 +41,8 @@ class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L
         if (isCritical(nowMs)) minOf(stall.targetMs, TRIM_FORWARD_MS) else stall.targetMs
 
     override fun shouldContinueLoading(loadParameters: LoadControl.Parameters): Boolean =
-        !(critical && loadParameters.bufferedDurationUs >= TRIM_FORWARD_MS * 1000L) && delegate.shouldContinueLoading(loadParameters)
+        (!(critical && loadParameters.bufferedDurationUs >= TRIM_FORWARD_MS * 1000L) && delegate.shouldContinueLoading(loadParameters))
+            .also { loadingStopped = !it }
 
     override fun getBackBufferDurationUs(playerId: PlayerId): Long =
         if (critical) 0L else delegate.getBackBufferDurationUs(playerId)
@@ -48,7 +58,14 @@ class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L
     /** After a stall (`rebuffering` is false for initial loads and seeks) wait until [StallPolicy.targetMs] is buffered. */
     override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean {
         val now = System.currentTimeMillis()
-        if (!p.rebuffering) { stall.onResume(now); return delegate.shouldStartPlayback(p) }
+        if (!p.rebuffering) {
+            stall.onResume(now)
+            val bufferedMs = p.bufferedDurationUs / 1000L
+            val fast = start.fast(bufferedMs, now, p.playbackSpeed)
+            // A short live offset asks for less than [startAheadMs]; never require more than the stream can hold.
+            val need = if (p.targetLiveOffsetUs == C.TIME_UNSET) startAheadMs else minOf(startAheadMs, p.targetLiveOffsetUs / 2000L)
+            return delegate.shouldStartPlayback(p) && (fast || loadingStopped || bufferedMs >= need)
+        }
         stall.onStallStart(now)
         val ok = delegate.shouldStartPlayback(p) && p.bufferedDurationUs >= requiredAheadMs(now) * 1000L
         if (ok) stall.onResume(now)
@@ -58,7 +75,8 @@ class DemuxerMemoryGovernor(inner: LoadControl, forwardCeilingMs: Long = 60_000L
         delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
 
     companion object {
-        const val BACK_BUFFER_MS = 15_000
+        /** None: the owner only seeks forward, and every byte kept behind is one not read ahead. */
+        const val BACK_BUFFER_MS = 0
         const val TRIM_FORWARD_MS = 15_000L
         const val CRITICAL_HOLD_MS = 30_000L
         const val MIN_BYTES = 100L * 1024 * 1024

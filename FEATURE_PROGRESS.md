@@ -406,3 +406,7 @@
 - [x] Owner vote: 1A, 2A, 3A, 4B (2026-12-26).
 - [x] Phase 2 code and tests for 1A and 4B (SPEC §36.4).
 - [ ] Nothing run on a device; no Android SDK in this container.
+
+## Speed changes (SPEC §37, 2026-12-27)
+- [x] No back-buffer, async decoder queueing, 1 s start on fast downloads, optional disk buffer. DiskBuffer and StartPolicy tests pass with standalone kotlinc.
+- [ ] Nothing run on a device.

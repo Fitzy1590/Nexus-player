@@ -22,6 +22,10 @@ class Prefs(ctx: Context) {
     var bufferMin: Int
         get() = sp.getInt("buffer_min", 10)
         set(v) = sp.edit().putInt("buffer_min", v).apply()
+    /** Read-ahead kept on storage, in GB; 0 is off. Next playback. */
+    var diskBufferGb: Int
+        get() = sp.getInt("disk_buffer_gb", 0)
+        set(v) = sp.edit().putInt("disk_buffer_gb", v).apply()
     /** Download large files over several connections. Off by default; next playback. */
     var parallelDownload: Boolean
         get() = sp.getBoolean("parallel_dl", false)
