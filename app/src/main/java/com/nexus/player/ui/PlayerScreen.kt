@@ -516,7 +516,7 @@ private fun StatsPanel(c: PlaybackController, pos: Long, buf: Long, modifier: Mo
         "VIDEO" to (v?.let { "${it.width}×${it.height} · ${it.sampleMimeType?.substringAfter('/')} · ${fmt3(it.frameRate)}" } ?: "—"),
         "BITRATE" to (v?.bitrate?.takeIf { it > 0 }?.let { "${fmt1(it / 1e6f)} Mbps" } ?: "—"),
         "NETWORK" to (if (c.bandwidthBps > 0) "${fmt1(c.bandwidthBps / 1e6f)} Mbps" else "—"),
-        "BUFFER" to "${fmt1((buf - pos).coerceAtLeast(0) / 1000f)} s / ${c.prefs.bufferMin * 60} s · back ${PlayerFactory.BACK_BUFFER_MS / 1000} s",
+        "BUFFER" to "${fmt1((buf - pos).coerceAtLeast(0) / 1000f)} s / ${c.prefs.bufferMin * 60} s",
         "AUDIO" to (a?.let { "${it.sampleMimeType?.substringAfter('/')} · ${it.channelCount} ch" + if (c.passthrough) " · passthrough" else " · PCM" } ?: "—"),
         "DISPLAY" to "${fmt3(c.displayHz)} Hz" + if (c.prefs.afr) " · AFR" else "",
         "HDR" to c.displayHdr,
@@ -663,6 +663,7 @@ internal fun SettingsPanel(
     var step by remember { mutableIntStateOf(prefs.seekStepSec) }
     var buf by remember { mutableIntStateOf(prefs.bufferMin) }
     var par by remember { mutableStateOf(prefs.parallelDownload) }
+    var disk by remember { mutableIntStateOf(prefs.diskBufferGb) }
     var tun by remember { mutableStateOf(prefs.tunneling) }
     var pass by remember { mutableStateOf(prefs.passthroughAuto) }
     var auto by remember { mutableStateOf(prefs.autoResume) }
@@ -688,6 +689,10 @@ internal fun SettingsPanel(
             HudButton({ par = true; prefs.parallelDownload = true }, selected = par) { Text("Parallel") }
         }
         Hint("parallel", explain)
+        SettingRow("Disk buffer") {
+            listOf(0, 2, 4).forEach { g -> HudButton({ disk = g; prefs.diskBufferGb = g }, selected = disk == g) { Text(if (g == 0) "Off" else "$g GB") } }
+        }
+        Hint("disk", explain)
         SettingRow("Tunneled") {
             HudButton({ tun = false; prefs.tunneling = false }, selected = !tun) { Text("Off") }
             HudButton({ tun = true; prefs.tunneling = true }, selected = tun) { Text("Auto · off when DSP on") }

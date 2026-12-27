@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import com.nexus.player.media.DiskBufferDataSource
 import com.nexus.player.media.FallbackPolicy
 import com.nexus.player.media.RetryPolicy
 import com.nexus.player.media.seek.TrickplaySprites
@@ -62,7 +63,8 @@ class PlaybackController(
     private val forcePcm = java.util.concurrent.atomic.AtomicBoolean(!(prefs.passthroughAuto && prefs.globalSpeed == 1f)) // PCM-only sink (passthrough blocked) at runtime-changeable state
     private var passthroughRetried = false
     private var pcmUnavailable = false // set once Exo proved this audio has no PCM decoder: speed ≠ 1× cannot work
-    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm, parallel = prefs.parallelDownload)
+    private val disk = DiskBufferDataSource.Store.open(activity.cacheDir, prefs.diskBufferGb)
+    val player: ExoPlayer = PlayerFactory.create(activity, dsp, request.headers, governor, true, tunneled = startTunneled, forcePcm = forcePcm, parallel = prefs.parallelDownload, disk = disk)
     private val dao = NexusDb.get(activity).playbackState()
     private val key = NexusDb.keyFor(request.uri)
     private var saved: PlaybackState? = null
@@ -504,7 +506,7 @@ class PlaybackController(
         val wall = android.os.SystemClock.elapsedRealtime() - rateWall
         val measured = if (player.isPlaying && wall > 2000) "%.3f".format((player.currentPosition - ratePos).toFloat() / wall) else "n/a"
         appendLine("playerSpeed=${player.playbackParameters.speed} audioTrackEnc=$audioEnc measuredRate=$measured (media s per wall s since last seek/pause/speed change, ${wall}ms window)")
-        appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} parallel=${prefs.parallelDownload} critical=${governor.critical}")
+        appendLine("engine=exo bufferMin=${prefs.bufferMin} cacheBytes=${PlayerFactory.cacheBytes(activity)} backMs=${PlayerFactory.BACK_BUFFER_MS} parallel=${prefs.parallelDownload} diskGb=${prefs.diskBufferGb} diskAheadMb=${disk?.aheadBytes?.div(1_000_000) ?: 0} critical=${governor.critical}")
         appendLine(stats.summary(player.currentPosition, governor.stall.stalls, decoderName, displayHz, com.nexus.player.diag.SessionStats.gcCount()))
         appendLine("error=$error")
     }
@@ -539,6 +541,7 @@ class PlaybackController(
         if (afrApplied) runCatching { activity.window.attributes = activity.window.attributes.also { it.preferredDisplayModeId = 0 } }
         released = true
         player.release()
+        disk?.release()
     }
 
     companion object {
