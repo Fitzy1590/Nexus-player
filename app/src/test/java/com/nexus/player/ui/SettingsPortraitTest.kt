@@ -47,8 +47,8 @@ class SettingsPortraitTest {
 
     @get:Rule val chain: RuleChain = RuleChain.outerRule(hostActivity).around(compose)
     @Test fun pillsAreNotSqueezedInPortrait() {
-        compose.setContent { Box(Modifier.width(300.dp)) { SettingsPanel(Prefs(ApplicationProvider.getApplicationContext()), {}, {}) } }
-        listOf("30 min", "Base", "Upload to GitHub").forEach {
+        compose.setContent { Box(Modifier.width(300.dp)) { SettingsPanel(Prefs(ApplicationProvider.getApplicationContext()), {}) } }
+        listOf("30 min", "Base", "Export Diagnostic Package").forEach {
             val height = compose.onNodeWithText(it).getUnclippedBoundsInRoot().height
             assertTrue("$it is $height tall", height <= 80.dp)
         }
