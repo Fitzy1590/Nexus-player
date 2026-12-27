@@ -64,6 +64,7 @@ import androidx.tv.material3.Text
 import com.nexus.player.audio.DspParams
 import com.nexus.player.audio.Preset
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.diag.GithubUpload
 import com.nexus.player.player.PlaybackController
 import com.nexus.player.player.PlayerFactory
 import com.nexus.player.player.Prefs
@@ -105,7 +106,7 @@ private const val SWIPE_SEEK_SPAN_MS = 120_000L
 
 @UnstableApi
 @Composable
-fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploadDiagnostics: (() -> Unit)? = null, onCast: (() -> Unit)? = null) {
+fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onCast: (() -> Unit)? = null) {
     val player = c.player
     var overlay by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
@@ -391,7 +392,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 Text(err, style = Hud.Mono.copy(color = Hud.TextC))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HudButton(c::retry) { Text("Retry") }
-                    HudButton(onExportDiagnostics) { Text("Export diagnostics") }
+                    HudButton(onExportDiagnostics) { Text(if (GithubUpload.available) "Send diagnostics" else "Save diagnostics") }
                 }
             }
         }
@@ -457,7 +458,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                                 SubtitleStylePanel(c)
                             }
                             Panel.SPEED -> SpeedPanel(c)
-                            Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics, onUploadDiagnostics)
+                            Panel.SETTINGS -> SettingsPanel(c.prefs, onExportDiagnostics)
                             Panel.NONE -> Unit
                         }
                     }
@@ -657,7 +658,6 @@ private val FONT_MIME_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "appl
 internal fun SettingsPanel(
     prefs: Prefs,
     onExport: () -> Unit,
-    onUpload: (() -> Unit)? = null,
     modifier: Modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
 ) {
     var step by remember { mutableIntStateOf(prefs.seekStepSec) }
@@ -717,8 +717,7 @@ internal fun SettingsPanel(
             HudButton({ diag = !diag; DiagLog.enabled = diag; prefs.diagnostics = diag }, selected = diag) {
                 Text(if (diag) "Logging on" else "Logging off")
             }
-            HudButton(onExport) { Text("Export Diagnostic Package") }
-            onUpload?.let { HudButton(it) { Text("Upload to GitHub") } }
+            HudButton(onExport) { Text(if (GithubUpload.available) "Send to GitHub" else "Export Diagnostic Package") }
         }
         Hint("diag", explain)
         UpdateRow()
