@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     private var castSheet by mutableStateOf(false)
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) play(StreamRequest(uri.toString(), null, null, emptyMap()))
+        if (uri != null) playNew(StreamRequest(uri.toString(), null, null, emptyMap()))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,7 +133,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        IntentParser.parse(intent)?.let(::play)
+        IntentParser.parse(intent)?.let(::playNew)
+    }
+
+    /** A video opened while casting goes to the TV too; it must not start unseen behind the remote. */
+    private fun playNew(req: StreamRequest) {
+        play(req)
+        if (!castLazy.isInitialized() || !cast.casting.value) return
+        if (CastRules.isCastable(req.uri)) { controller?.pause(); cast.cast(req, req.startPositionMs) }
+        else cast.stop()
     }
 
     private fun play(req: StreamRequest) {
@@ -167,7 +175,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         com.nexus.player.media.MemoryReaper.cancel(this)
         // Reaped while backgrounded: rebuild the player; Room resume restores the position.
-        reapedRequest?.let { reapedRequest = null; play(it) }
+        reapedRequest?.let { reapedRequest = null; play(it); controller?.pause() } // come back paused, as an unreaped player does
     }
 
     override fun onStop() {

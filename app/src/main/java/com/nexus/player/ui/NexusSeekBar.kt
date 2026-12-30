@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
+import com.nexus.player.player.endsAtMs
 import com.nexus.player.ui.theme.HandleStyle
 import com.nexus.player.ui.theme.NexusThemeManager
 import com.nexus.player.ui.theme.NexusTokens
@@ -145,8 +146,10 @@ internal fun NexusSeekBar(
     pos: Long, buf: Long, dur: Long, scrubbing: Boolean,
     onNudge: (Int, Int) -> Unit, onScrub: (Long, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    speed: Float = 1f,
 ) {
     val t = NexusThemeManager.tokens
+    val clock = android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current)
     var focused by remember { mutableStateOf(false) }
     var dragX by remember { mutableFloatStateOf(0f) }
     val (pf, bf) = SeekMath.fractions(pos, buf, dur)
@@ -165,7 +168,8 @@ internal fun NexusSeekBar(
             }
             Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
                 Text("−${tc((dur - pos).coerceAtLeast(0))}", style = Hud.Num.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
-                Text(" left", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
+                val ends = endsAtMs(System.currentTimeMillis(), pos, dur, speed)
+                Text(if (ends == null) " left" else " left · ends ${clock.format(java.util.Date(ends))}", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
             }
         }
         Canvas(
@@ -221,4 +225,4 @@ private fun BufferChip(pos: Long, buf: Long, dur: Long) {
     )
 }
 
-private const val INSET_DP = 10
+private const val INSET_DP = 8

@@ -5,7 +5,7 @@
 |---|---|---|---|
 | `MainActivity` | one `PlaybackController` per request, caller result | `controller`, `reapedRequest` | `play()` replaces both |
 | `intent`, `share` | VIEW / SEND parsing | none | `StreamRequest`; http, https, content, file only |
-| `player` | ExoPlayer, seek, speed, prefs | `Prefs` (SharedPreferences `nexus`) | `IntentParser.resultIntent` (MX + VLC extras) |
+| `player` | ExoPlayer, seek, speed, prefs, picture mode, sleep timer | `Prefs` (SharedPreferences `nexus`) | `IntentParser.resultIntent` (MX + VLC extras) |
 | `media` | buffers, retry, stall, parallel download, reaper | in memory | pure policy classes, unit-tested |
 | `audio`, `afr` | DSP processor, refresh matching | `DspParams` | `.claude/rules/audio-dsp.md` |
 | `cast`, `service` | TV server, phone client, pairing | prefs `cast`, Room `cast_device` | WebSocket :8942, JSON `action` |
