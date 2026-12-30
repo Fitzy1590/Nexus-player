@@ -557,3 +557,13 @@ Owner: "Build 1 2 3 and 5. Not 4." and remove or minimise the backward buffer, s
 - [x] Disk buffer, Settings → Disk buffer: Off (default) / 2 GB / 4 GB. HTTP files of 32 MB or more with range support; downloads ahead from the playhead, serves jumps into downloaded bytes without a request, deletes on exit.
 - Not done: scrubbing mode (owner said no). The seek bar still shows only the memory buffer.
 - Not run on a device.
+
+## 38. Full audit and three features (owner request, 2026-12-30)
+Owner asked for an end-to-end audit, UI pass and the three most useful missing features. Projection Booth and the single serif (§30–§32) stay: the request's palette and fonts would undo the owner's later picks.
+- [x] Fix: a video opened while casting played unseen behind the phone remote. It now goes to the TV (a phone-only file ends the cast).
+- [x] Fix: a player rebuilt after the background memory reap started playing by itself; it now returns paused.
+- [x] Picture button: Fit / Crop / Stretch (TV remotes cannot pinch).
+- [x] Sleep timer: off / 15 / 30 / 60 / 90 min, pauses playback, survives the next episode.
+- [x] Seek bar shows the clock time the video ends at the current speed.
+- [x] Seek bar inset and title padding 10 → 8 dp.
+- Acceptance: CI compile, unit tests and lint pass. Nothing run on a device; no screenshots (no Android SDK in cloud sessions).

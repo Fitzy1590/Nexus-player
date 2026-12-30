@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import android.os.SystemClock
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.common.text.Cue
 import androidx.media3.ui.PlayerView
@@ -64,9 +66,11 @@ import androidx.tv.material3.Text
 import com.nexus.player.audio.DspParams
 import com.nexus.player.audio.Preset
 import com.nexus.player.diag.DiagLog
+import com.nexus.player.player.PictureMode
 import com.nexus.player.player.PlaybackController
 import com.nexus.player.player.PlayerFactory
 import com.nexus.player.player.Prefs
+import com.nexus.player.player.SleepTimer
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -130,6 +134,9 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
     var pending by remember { mutableStateOf<Long?>(null) }
     var seekJob by remember { mutableStateOf<Job?>(null) }
     var zoom by c::zoom
+    var picture by remember { mutableStateOf(c.prefs.picture) }
+    var sleepLeftMin by remember { mutableIntStateOf(0) }
+    fun sleepMinutesLeft() = ((SleepTimer.remainingMs(SystemClock.elapsedRealtime()) + 59_999L) / 60_000L).toInt()
     var zoomHudAt by remember { mutableLongStateOf(0L) }
     var lastEdgeTapAt by remember { mutableLongStateOf(0L) }
     var lastEdgeZone by remember { mutableIntStateOf(0) }
@@ -174,6 +181,8 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
             c.startSprites()
             playing = c.playing
             stallTarget = c.stallResumeAheadMs
+            if (SleepTimer.expire(SystemClock.elapsedRealtime())) { c.pause(); lastInput = t; overlay = true }
+            sleepLeftMin = sleepMinutesLeft()
             if (overlay && panel == Panel.NONE && now - lastInput > OVERLAY_TIMEOUT_MS && c.playing) overlay = false
             delay(250)
         }
@@ -237,6 +246,11 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
             },
             update = { v ->
                 v.keepScreenOn = playing // no screen dim or Shield daydream mid-video
+                (v as? PlayerView)?.resizeMode = when (picture) {
+                    PictureMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    PictureMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    PictureMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                }
                 val s = c.subtitleStyle
                 (v as? PlayerView)?.subtitleView?.apply {
                     val edge = if (s.outline) CaptionStyleCompat.EDGE_TYPE_OUTLINE else if (s.shadow) CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW else CaptionStyleCompat.EDGE_TYPE_NONE
@@ -465,12 +479,13 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                 Column(Modifier.fillMaxWidth().transportSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val booth = NexusThemeManager.current == ThemeId.PROJECTION_BOOTH
                     if (booth) c.request.title?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = Hud.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                        Text(it, style = Hud.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
                     }
                     NexusSeekBar(
                         pos = pending ?: position, buf = buffered, dur = duration, scrubbing = pending != null,
                         onNudge = { dir, repeat -> queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(repeat)) },
                         onScrub = ::scrub,
+                        speed = c.speed,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
@@ -487,6 +502,13 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                             item { HudButton({ toggle(Panel.AUDIO) }, selected = panel == Panel.AUDIO, icon = HudIcons.Audio.takeUnless { booth }, label = "Audio") }
                             item { HudButton({ toggle(Panel.SUBS) }, selected = panel == Panel.SUBS, icon = HudIcons.Subs.takeUnless { booth }, label = if (booth) "Subtitles" else "Subs") }
                             item { HudButton({ toggle(Panel.SPEED) }, selected = panel == Panel.SPEED, icon = HudIcons.Speed.takeUnless { booth }, label = if (booth && c.speed == 1f) "Speed" else "${fmt2(c.speed)}×") }
+                            item { HudButton({ picture = picture.next(); c.prefs.picture = picture }, label = "Picture: ${picture.label}") }
+                            item {
+                                HudButton(
+                                    { SleepTimer.cycle(SystemClock.elapsedRealtime()); sleepLeftMin = sleepMinutesLeft() },
+                                    selected = sleepLeftMin > 0, label = if (sleepLeftMin > 0) "Sleep: $sleepLeftMin min" else "Sleep: off",
+                                )
+                            }
                             if (zoom != 1f) item { HudButton({ zoom = 1f; zoomHudAt = System.currentTimeMillis() }) { Text("Zoom ${Math.round(zoom * 100)}% · Reset") } }
                             onCast?.let { cast -> item { HudButton(cast, icon = HudIcons.Cast, label = "Cast") } }
                             item { HudButton({ stats = !stats }, selected = stats, icon = HudIcons.Stats, label = "Stats") }

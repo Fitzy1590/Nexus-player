@@ -49,6 +49,9 @@ class Prefs(ctx: Context) {
     var aiSubModel: Int
         get() = sp.getInt("ai_sub_model", 0).coerceIn(0, 1)
         set(v) = sp.edit().putInt("ai_sub_model", v).apply()
+    var picture: PictureMode
+        get() = PictureMode.entries.getOrElse(sp.getInt("picture", 0)) { PictureMode.FIT }
+        set(v) = sp.edit().putInt("picture", v.ordinal).apply()
     var diagnostics: Boolean
         get() = sp.getBoolean("diag", false)
         set(v) = sp.edit().putBoolean("diag", v).apply()

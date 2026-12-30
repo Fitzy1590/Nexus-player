@@ -410,3 +410,7 @@
 ## Speed changes (SPEC §37, 2026-12-27)
 - [x] No back-buffer, async decoder queueing, 1 s start on fast downloads, optional disk buffer. DiskBuffer and StartPolicy tests pass with standalone kotlinc.
 - [ ] Nothing run on a device.
+
+## Audit and features (SPEC §38, 2026-12-30)
+- [x] Two cast/resume bug fixes, Picture mode, sleep timer, ends-at time.
+- [ ] Not run on a device.
