@@ -42,3 +42,11 @@ Tags below are what to look for in the log. Header values and tokens are redacte
 3. Enter a wrong cast PIN five times: the TV shows a new PIN, and it works after 30 s.
 4. On the phone, open a stored file and tap Cast: a message says the TV can't open it.
 5. On the TV home screen choose **Allow casts to open Nexus**, allow it, press Home, then cast from the phone: Nexus opens and shows the title. Report whether the settings screen exists on the Shield.
+
+## 10. Casting a video stored on the phone (SPEC §39)
+1. Install the same build on phone and Shield.
+2. On the phone, open a local video, press Cast and pick the Shield. It should play from the same position.
+3. Test play/pause, seek, double-tap and volume keys on the phone, then play/pause and seek on the Shield remote.
+4. Turn the phone screen off for 5 minutes, then seek. Playback should continue.
+5. Pause on the Shield for 10 minutes, then resume.
+6. Press Stop on the phone. The Shield pauses and the phone notification disappears.

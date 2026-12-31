@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -141,6 +143,7 @@ internal fun DrawScope.drawNexusBar(t: NexusTokens, x0: Float, w: Float, cy: Flo
  * scrubs and commits on release. Position and buffer edge glide between the 250 ms samples; both are read in the
  * draw phase, so animating never recomposes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NexusSeekBar(
     pos: Long, buf: Long, dur: Long, scrubbing: Boolean,
@@ -161,8 +164,9 @@ internal fun NexusSeekBar(
     val bufA = animateFloatAsState(if (entered) bf else 0f, tween(if (settled) 450 else 700, easing = FastOutSlowInEasing), label = "buf")
     val focusA = animateFloatAsState(if (focused) 1f else 0f, tween(140), label = "focus")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = INSET_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+        // Wraps to two lines on a narrow (portrait) screen instead of squeezing one side to a character per line.
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = INSET_DP.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(tc(pos), style = Hud.Num.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (scrubbing) Hud.Amber else Hud.TextC))
                 Text("  /  ${tc(dur)}", style = Hud.Num.copy(fontSize = 14.sp, color = Hud.Muted), modifier = Modifier.padding(bottom = 2.dp))
             }

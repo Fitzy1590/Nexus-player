@@ -567,3 +567,9 @@ Owner asked for an end-to-end audit, UI pass and the three most useful missing f
 - [x] Seek bar shows the clock time the video ends at the current speed.
 - [x] Seek bar inset and title padding 10 → 8 dp.
 - Acceptance: CI compile, unit tests and lint pass. Nothing run on a device; no screenshots (no Android SDK in cloud sessions).
+
+## 39. Cast videos stored on the phone (owner request, 2026-12-31)
+- [x] Cast a `content:`/`file:` video: the phone serves it over HTTP with byte ranges, under a random token path, only for the length of the cast. Replaces the "phone never proxies media" limit of §24 for local files.
+- [x] Controls: the existing phone remote; Shield remote media keys now also work while the player controls are showing.
+- [x] Portrait time readout wraps instead of squeezing to one character per line.
+- Limits: the phone must stay on the same Wi-Fi with Nexus running; swiping the app away ends the cast. Not device-tested.

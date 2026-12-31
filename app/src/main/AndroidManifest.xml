@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Keeps the phone awake while it serves a cast file to the TV. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- TV only, granted by the user: lets a cast open the player from the background (SPEC §36 4B). No overlay is ever drawn. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -72,6 +74,11 @@
 
         <service
             android:name=".service.ShieldCastDaemon"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name=".service.CastShareService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
