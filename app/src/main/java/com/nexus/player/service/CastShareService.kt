@@ -17,6 +17,7 @@ import com.nexus.player.MainActivity
  * Phone side: keeps the process, CPU and Wi-Fi awake while [com.nexus.player.cast.FileShare] serves the TV, so the
  * video does not stall when the screen turns off. [com.nexus.player.cast.CastSession] starts and stops it.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) // opens MainActivity
 class CastShareService : Service() {
     private var cpu: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
