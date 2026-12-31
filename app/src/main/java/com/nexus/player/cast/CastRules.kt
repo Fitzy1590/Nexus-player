@@ -24,6 +24,9 @@ object CastRules {
     fun isCastable(url: String): Boolean = isAllowedUrl(url) &&
         java.net.URI(url).host.lowercase().let { it != "localhost" && it != "[::1]" && it != "0.0.0.0" && !it.startsWith("127.") }
 
+    /** A file on this phone: castable only by serving it to the TV ([FileShare]). */
+    fun isLocal(url: String): Boolean = url.substringBefore(':').lowercase() in setOf("content", "file")
+
     fun clampSeek(targetMs: Long, durationMs: Long): Long =
         targetMs.coerceIn(0L, durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
 

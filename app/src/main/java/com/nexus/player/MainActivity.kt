@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.verticalScroll
@@ -104,13 +105,18 @@ class MainActivity : ComponentActivity() {
             NexusFonts {
                 val c = controller
                 val casting by cast.casting.collectAsStateWithLifecycle()
-                if (c != null && casting) SmartRemoteHUD(cast, c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
+                if (c != null && casting) {
+                    // Leaving the app must not end the cast: a phone file is served from this process.
+                    BackHandler { moveTaskToBack(true) }
+                    val shared by cast.castTitle.collectAsStateWithLifecycle()
+                    SmartRemoteHUD(cast, shared ?: c.request.title ?: android.net.Uri.parse(c.request.uri).host.orEmpty(), onStop = { cast.stop() })
+                }
                 // Keyed on the controller: a new VIEW intent must rebuild the video surface, gestures and UI clock for the new player.
                 else if (c != null) key(c) {
                     PlayerScreen(c, onExportDiagnostics = { exportDiagnostics(c) }, onUploadDiagnostics = { com.nexus.player.diag.GithubUpload.upload(this, c.diagnosticState()) },
                         onCast = if (isTv()) null else ({
-                            if (CastRules.isCastable(c.request.uri)) castSheet = true
-                            else android.widget.Toast.makeText(this, "This video is on your phone, so the TV can't open it.", android.widget.Toast.LENGTH_LONG).show()
+                            if (canCast(c.request.uri)) castSheet = true
+                            else android.widget.Toast.makeText(this, "This link only works on this phone, so the TV can't open it.", android.widget.Toast.LENGTH_LONG).show()
                         }))
                 }
                 else Home { openDocument.launch(arrayOf("video/*", "audio/*")) }
@@ -140,9 +146,11 @@ class MainActivity : ComponentActivity() {
     private fun playNew(req: StreamRequest) {
         play(req)
         if (!castLazy.isInitialized() || !cast.casting.value) return
-        if (CastRules.isCastable(req.uri)) { controller?.pause(); cast.cast(req, req.startPositionMs) }
+        if (canCast(req.uri)) { controller?.pause(); cast.cast(req, req.startPositionMs) }
         else cast.stop()
     }
+
+    private fun canCast(uri: String) = CastRules.isCastable(uri) || CastRules.isLocal(uri)
 
     private fun play(req: StreamRequest) {
         controller?.release()

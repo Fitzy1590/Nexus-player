@@ -206,6 +206,15 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                     (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) { swallowCenterUp = false; return@onPreviewKeyEvent true }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (c.resumePrompt != null || c.aiSubs.prompt) return@onPreviewKeyEvent false
+                // The remote's transport keys work whether or not the controls are showing.
+                when (e.key) {
+                    Key.MediaPlayPause -> { if (c.playing) c.pause() else c.play(); return@onPreviewKeyEvent true }
+                    Key.MediaPlay -> { c.play(); return@onPreviewKeyEvent true }
+                    Key.MediaPause -> { c.pause(); return@onPreviewKeyEvent true }
+                    Key.MediaFastForward -> { queueSeek(c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); return@onPreviewKeyEvent true }
+                    Key.MediaRewind -> { queueSeek(-c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); return@onPreviewKeyEvent true }
+                    else -> Unit
+                }
                 if (overlay) {
                     if (e.key == Key.Back) { if (panel != Panel.NONE) panel = Panel.NONE else overlay = false; true } else false
                 } else when (e.key) {
@@ -216,11 +225,7 @@ fun PlayerScreen(c: PlaybackController, onExportDiagnostics: () -> Unit, onUploa
                         queueSeek(dir * c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> { swallowCenterUp = e.key != Key.Menu; showOverlay(); true }
-                    Key.MediaPlayPause, Key.Spacebar -> { if (c.playing) c.pause() else c.play(); true }
-                    Key.MediaPlay -> { c.play(); true }
-                    Key.MediaPause -> { c.pause(); true }
-                    Key.MediaFastForward -> { queueSeek(c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true }
-                    Key.MediaRewind -> { queueSeek(-c.stepMs * SeekAccumulator.multiplier(e.nativeKeyEvent.repeatCount)); true }
+                    Key.Spacebar -> { if (c.playing) c.pause() else c.play(); true }
                     else -> false
                 }
             }
