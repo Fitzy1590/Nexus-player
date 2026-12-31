@@ -59,8 +59,11 @@ class DeviceDiscoveryManager(ctx: Context) {
                 scope.launch { resolve(s)?.let { trySend(it) } }
             }
         }
+        // Wi-Fi drops multicast (mDNS) unless a MulticastLock is held; without it the TV is never found.
+        val wifi = app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        val lock = wifi.createMulticastLock("nexus:cast-discovery").apply { setReferenceCounted(false); acquire() }
         nsd.discoverServices(CastRules.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l)
-        awaitClose { runCatching { nsd.stopServiceDiscovery(l) } }
+        awaitClose { runCatching { nsd.stopServiceDiscovery(l) }; if (lock.isHeld) lock.release() }
     }
 
     @Suppress("DEPRECATION") // resolveService is deprecated on API 34+ but still works; verify on a 34+ device (device-discovery.md)
